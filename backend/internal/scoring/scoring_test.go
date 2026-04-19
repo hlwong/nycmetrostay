@@ -1,0 +1,131 @@
+package scoring
+
+import (
+	"testing"
+
+	"nycmetrostay/backend/internal/models"
+)
+
+func TestLocationFitBands(t *testing.T) {
+	apartment := &models.Apartment{}
+	apartment.CommutePayloadJSON = `{"minutes":38}`
+	apartment.SubwayScoringPayloadJSON = `{"nearestMinutes":7,"nearbyLines":2}`
+	apartment.POIScoringPayloadJSON = `{"nearestMinutes":{"grocery":6,"pharmacy":11},"essentialsNearbyCount":3}`
+	apartment.POIDisplayPayloadJSON = `{"radiusMiles":1,"counts":{"grocery":2,"pharmacy":1},"nearestMinutes":{"grocery":6,"pharmacy":11}}`
+	Apply(apartment, models.DefaultPreferences())
+
+	if apartment.LocationFit != 36 {
+		t.Fatalf("expected location fit 36, got %d", apartment.LocationFit)
+	}
+}
+
+func TestApartmentSpecFitUnknownMustHave(t *testing.T) {
+	prefs := models.DefaultPreferences()
+	apartment := &models.Apartment{
+		Rent:        3800,
+		Bedrooms:    2,
+		Bathrooms:   1.5,
+		SquareFeet:  800,
+		Elevator:    models.FeatureUnknown,
+		Laundry:     models.LaundryInBuilding,
+		Dishwasher:  models.FeatureUnknown,
+		Doorman:     models.FeatureUnknown,
+		LiveInSuper: models.FeatureUnknown,
+	}
+	Apply(apartment, prefs)
+	if apartment.MustHaveState != models.MustHaveUnresolved {
+		t.Fatalf("expected unresolved must-have, got %s", apartment.MustHaveState)
+	}
+	if apartment.ApartmentSpecFit <= 0 {
+		t.Fatalf("expected positive apartment spec fit, got %d", apartment.ApartmentSpecFit)
+	}
+}
+
+func TestReviewAdjustment(t *testing.T) {
+	apartment := &models.Apartment{LayoutSpaceRating: 2, BuildingCommonRating: 4, StreetNoiseRating: 1, ValueAfterSeeingRating: 3}
+	Apply(apartment, models.DefaultPreferences())
+	if apartment.ReviewAdjustment == nil || *apartment.ReviewAdjustment != -6 {
+		t.Fatalf("expected review adjustment -6, got %v", apartment.ReviewAdjustment)
+	}
+}
+
+func TestNoReviewLeavesFinalDecisionNil(t *testing.T) {
+	apartment := &models.Apartment{Rent: 3600, Bedrooms: 2, Bathrooms: 1.5, SquareFeet: 850, Elevator: models.FeatureYes, Laundry: models.LaundryInBuilding, Doorman: models.FeatureUnknown, LiveInSuper: models.FeatureUnknown, Dishwasher: models.FeatureYes}
+	Apply(apartment, models.DefaultPreferences())
+	if apartment.ReviewAdjustment != nil {
+		t.Fatalf("expected nil review adjustment without review data, got %v", apartment.ReviewAdjustment)
+	}
+	if apartment.FinalDecisionScore != nil {
+		t.Fatalf("expected nil final decision score without review data, got %v", apartment.FinalDecisionScore)
+	}
+}
+
+func TestConfidenceFallsWhenMajorInputsMissing(t *testing.T) {
+	apartment := &models.Apartment{}
+	Apply(apartment, models.DefaultPreferences())
+	if apartment.Confidence != models.ConfidenceLow {
+		t.Fatalf("expected low confidence, got %s", apartment.Confidence)
+	}
+
+	apartment.SubwayScoringPayloadJSON = `{"nearestMinutes":9,"nearbyLines":2}`
+	apartment.POIScoringPayloadJSON = `{"nearestMinutes":{"grocery":7},"essentialsNearbyCount":1}`
+	Apply(apartment, models.DefaultPreferences())
+	if apartment.Confidence != models.ConfidenceMedium {
+		t.Fatalf("expected medium confidence, got %s", apartment.Confidence)
+	}
+}
+
+func TestScoringIgnoresLegacyPayloadWhenDedicatedExists(t *testing.T) {
+	prefs := models.DefaultPreferences()
+	apartment := &models.Apartment{}
+
+	// Legacy shared payloads contain different values.
+	apartment.SubwayPayloadJSON = `{"nearestMinutes":3,"nearbyLines":5}`
+	apartment.POIPayloadJSON = `{"nearestMinutes":{"grocery":2,"pharmacy":4},"essentialsNearbyCount":10}`
+
+	// Dedicated scoring payloads have distinct, intentionally different values.
+	apartment.SubwayScoringPayloadJSON = `{"nearestMinutes":11,"nearbyLines":1}`
+	apartment.POIScoringPayloadJSON = `{"nearestMinutes":{"grocery":14,"pharmacy":9},"essentialsNearbyCount":1}`
+
+	Apply(apartment, prefs)
+
+	if apartment.Computed.NearestSubwayMinutes != 11 {
+		t.Fatalf("expected subway nearestMinutes 11 from dedicated payload, got %d", apartment.Computed.NearestSubwayMinutes)
+	}
+
+	if apartment.Computed.NearestGroceryMinutes != 14 {
+		t.Fatalf("expected grocery nearestMinutes 14 from dedicated payload, got %d", apartment.Computed.NearestGroceryMinutes)
+	}
+
+	if apartment.Computed.NearestPharmacyMinutes != 9 {
+		t.Fatalf("expected pharmacy nearestMinutes 9 from dedicated payload, got %d", apartment.Computed.NearestPharmacyMinutes)
+	}
+
+	if apartment.Computed.EssentialsNearbyCount != 1 {
+		t.Fatalf("expected essentialsNearbyCount 1 from dedicated payload, got %d", apartment.Computed.EssentialsNearbyCount)
+	}
+}
+
+func TestLegacyPayloadUsedWhenDedicatedIsAbsent(t *testing.T) {
+	prefs := models.DefaultPreferences()
+	apartment := &models.Apartment{}
+
+	// Only legacy shared payloads are populated.
+	apartment.SubwayPayloadJSON = `{"nearestMinutes":8,"nearbyLines":3}`
+	apartment.POIPayloadJSON = `{"nearestMinutes":{"grocery":7,"pharmacy":6},"essentialsNearbyCount":2}`
+	apartment.POIDisplayPayloadJSON = `{"radiusMiles":1,"counts":{},"nearestMinutes":{}}`
+
+	Apply(apartment, prefs)
+
+	if apartment.Computed.NearestSubwayMinutes != 8 {
+		t.Fatalf("expected subway nearestMinutes 8 from legacy fallback, got %d", apartment.Computed.NearestSubwayMinutes)
+	}
+
+	if apartment.Computed.NearestGroceryMinutes != 7 {
+		t.Fatalf("expected grocery nearestMinutes 7 from legacy fallback, got %d", apartment.Computed.NearestGroceryMinutes)
+	}
+
+	if apartment.Computed.EssentialsNearbyCount != 2 {
+		t.Fatalf("expected essentialsNearbyCount 2 from legacy fallback, got %d", apartment.Computed.EssentialsNearbyCount)
+	}
+}

@@ -1,0 +1,645 @@
+package integrations
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"math"
+	"net/http"
+	"net/url"
+	"sort"
+	"strings"
+	"time"
+
+	"nycmetrostay/backend/internal/models"
+)
+
+type Clients struct {
+	httpClient          *http.Client
+	geoapifyKey         string
+	googleMapsKey       string
+	openRouteServiceKey string
+	rentCastKey         string
+}
+
+const (
+	scoringCandidateRadiusMiles  = 1.0
+	scoringRedundancyRadiusMiles = 0.5
+	routeCandidateLimit          = 5
+)
+
+func NewClients(geoapifyKey, googleMapsKey, openRouteServiceKey, rentCastKey string) *Clients {
+	return &Clients{httpClient: &http.Client{Timeout: 20 * time.Second}, geoapifyKey: geoapifyKey, googleMapsKey: googleMapsKey, openRouteServiceKey: openRouteServiceKey, rentCastKey: rentCastKey}
+}
+
+func (c *Clients) Refresh(ctx context.Context, apartment *models.Apartment, prefs models.Preferences, domains []models.RefreshDomain) error {
+	if len(domains) == 0 {
+		domains = []models.RefreshDomain{models.RefreshVendor, models.RefreshGeocode, models.RefreshCommute, models.RefreshSubway, models.RefreshPOI}
+	}
+	domainSet := map[models.RefreshDomain]bool{}
+	for _, domain := range domains {
+		domainSet[domain] = true
+	}
+	now := time.Now().UTC()
+	previousLat := apartment.Latitude
+	previousLon := apartment.Longitude
+	if domainSet[models.RefreshVendor] {
+		if vendor, err := c.fetchRentCast(ctx, apartment.AddressInput); err == nil {
+			apartment.VendorPayloadJSON = mustJSON(vendor)
+			apartment.VendorSuggestion = &vendor
+			apartment.VendorRefreshedAt = &now
+		}
+	}
+	if domainSet[models.RefreshGeocode] {
+		if geocode, err := c.geocode(ctx, apartment.AddressInput); err == nil {
+			apartment.AddressNormalized = geocode.NormalizedAddress
+			apartment.Latitude = geocode.Latitude
+			apartment.Longitude = geocode.Longitude
+			apartment.GeocodePayloadJSON = mustJSON(geocode)
+			apartment.GeocodedAt = &now
+		}
+	}
+	if coordinatesChanged(previousLat, previousLon, apartment.Latitude, apartment.Longitude) {
+		apartment.CommutePayloadJSON = ""
+		apartment.CommuteRefreshedAt = nil
+		apartment.SubwayScoringPayloadJSON = ""
+		apartment.SubwayPayloadJSON = ""
+		apartment.SubwayRefreshedAt = nil
+		apartment.POIScoringPayloadJSON = ""
+		apartment.POIScoringRefreshedAt = nil
+		apartment.POIDisplayPayloadJSON = ""
+		apartment.POIPayloadJSON = ""
+		apartment.POIDisplayRefreshedAt = nil
+		apartment.POIRefreshedAt = nil
+	}
+	if apartment.Latitude == 0 || apartment.Longitude == 0 {
+		return nil
+	}
+	if domainSet[models.RefreshCommute] {
+		if commute, err := c.commute(ctx, apartment.Latitude, apartment.Longitude, prefs); err == nil {
+			apartment.CommutePayloadJSON = mustJSON(commute)
+			apartment.CommuteRefreshedAt = &now
+		}
+	}
+	if domainSet[models.RefreshSubway] {
+		if subway, err := c.subwayScoring(ctx, apartment.Latitude, apartment.Longitude); err == nil {
+			apartment.SubwayScoringPayloadJSON = mustJSON(subway)
+			apartment.SubwayPayloadJSON = apartment.SubwayScoringPayloadJSON
+			apartment.SubwayRefreshedAt = &now
+		}
+	}
+	if domainSet[models.RefreshPOI] {
+		if scoringPOI, err := c.poiScoring(ctx, apartment.Latitude, apartment.Longitude); err == nil {
+			apartment.POIScoringPayloadJSON = mustJSON(scoringPOI)
+			apartment.POIScoringRefreshedAt = &now
+		}
+		if displayPOI, err := c.poiDisplay(ctx, apartment.Latitude, apartment.Longitude, prefs.POIRadiusMiles); err == nil {
+			apartment.POIDisplayPayloadJSON = mustJSON(displayPOI)
+			apartment.POIDisplayRefreshedAt = &now
+			apartment.POIRefreshedAt = &now
+		}
+	}
+	return nil
+}
+
+func (c *Clients) fetchRentCast(ctx context.Context, address string) (models.VendorResult, error) {
+	if c.rentCastKey == "" || strings.TrimSpace(address) == "" {
+		return models.VendorResult{}, fmt.Errorf("rentcast unavailable")
+	}
+	endpoint := "https://api.rentcast.io/v1/properties"
+	query := url.Values{}
+	query.Set("address", address)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint+"?"+query.Encode(), nil)
+	if err != nil {
+		return models.VendorResult{}, err
+	}
+	req.Header.Set("X-Api-Key", c.rentCastKey)
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return models.VendorResult{}, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		return models.VendorResult{}, fmt.Errorf("rentcast status %d", resp.StatusCode)
+	}
+	var payload []map[string]any
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		return models.VendorResult{}, err
+	}
+	if len(payload) == 0 {
+		return models.VendorResult{}, fmt.Errorf("rentcast empty")
+	}
+	item := payload[0]
+	result := models.VendorResult{Provider: "rentcast", SourceName: "RentCast", Confidence: models.ConfidenceMedium}
+	result.SourceListingID = asString(item["id"])
+	result.Rent = asFloat(item["rent"])
+	result.Bedrooms = asFloat(item["bedrooms"])
+	result.Bathrooms = asFloat(item["bathrooms"])
+	result.SquareFeet = asFloat(item["squareFootage"])
+	result.UnitNumber = asString(item["unitNumber"])
+	return result, nil
+}
+
+func (c *Clients) geocode(ctx context.Context, address string) (models.GeocodeResult, error) {
+	if strings.TrimSpace(address) == "" {
+		return models.GeocodeResult{}, fmt.Errorf("missing address")
+	}
+	if c.geoapifyKey != "" {
+		query := url.Values{}
+		query.Set("text", address)
+		query.Set("apiKey", c.geoapifyKey)
+		query.Set("format", "json")
+		url := "https://api.geoapify.com/v1/geocode/search?" + query.Encode()
+		resp, err := c.httpClient.Get(url)
+		if err == nil && resp.StatusCode < 300 {
+			defer resp.Body.Close()
+			var payload struct {
+				Results []struct {
+					Formatted string  `json:"formatted"`
+					Lat       float64 `json:"lat"`
+					Lon       float64 `json:"lon"`
+				} `json:"results"`
+			}
+			if err := json.NewDecoder(resp.Body).Decode(&payload); err == nil && len(payload.Results) > 0 {
+				return models.GeocodeResult{Provider: "geoapify", NormalizedAddress: payload.Results[0].Formatted, Latitude: payload.Results[0].Lat, Longitude: payload.Results[0].Lon}, nil
+			}
+		}
+	}
+	query := url.Values{}
+	query.Set("q", address)
+	query.Set("format", "jsonv2")
+	query.Set("limit", "1")
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "https://nominatim.openstreetmap.org/search?"+query.Encode(), nil)
+	req.Header.Set("User-Agent", "NYCMetroStay/0.1")
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return models.GeocodeResult{}, err
+	}
+	defer resp.Body.Close()
+	var payload []struct {
+		DisplayName string `json:"display_name"`
+		Lat         string `json:"lat"`
+		Lon         string `json:"lon"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		return models.GeocodeResult{}, err
+	}
+	if len(payload) == 0 {
+		return models.GeocodeResult{}, fmt.Errorf("no geocode result")
+	}
+	return models.GeocodeResult{Provider: "nominatim", NormalizedAddress: payload[0].DisplayName, Latitude: asFloat(payload[0].Lat), Longitude: asFloat(payload[0].Lon)}, nil
+}
+
+func (c *Clients) commute(ctx context.Context, lat, lon float64, prefs models.Preferences) (models.CommuteResult, error) {
+	if prefs.CommuteDestination == "" {
+		return models.CommuteResult{}, fmt.Errorf("missing commute destination")
+	}
+	if c.googleMapsKey == "" {
+		return models.CommuteResult{}, fmt.Errorf("google directions unavailable")
+	}
+	geocode, err := c.geocode(ctx, prefs.CommuteDestination)
+	if err != nil {
+		return models.CommuteResult{}, err
+	}
+	depart := nextWeekdayArrival(prefs.CommuteArriveByHour, prefs.CommuteArriveByMinute)
+	query := url.Values{}
+	query.Set("origin", fmt.Sprintf("%f,%f", lat, lon))
+	query.Set("destination", fmt.Sprintf("%f,%f", geocode.Latitude, geocode.Longitude))
+	query.Set("mode", "transit")
+	query.Set("arrival_time", fmt.Sprintf("%d", depart.Unix()))
+	query.Set("key", c.googleMapsKey)
+	resp, err := c.httpClient.Get("https://maps.googleapis.com/maps/api/directions/json?" + query.Encode())
+	if err != nil {
+		return models.CommuteResult{}, err
+	}
+	defer resp.Body.Close()
+	var payload struct {
+		Routes []struct {
+			Legs []struct {
+				Duration struct {
+					Value int    `json:"value"`
+					Text  string `json:"text"`
+				} `json:"duration"`
+			} `json:"legs"`
+		} `json:"routes"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		return models.CommuteResult{}, err
+	}
+	if len(payload.Routes) == 0 || len(payload.Routes[0].Legs) == 0 {
+		return models.CommuteResult{}, fmt.Errorf("no route")
+	}
+	leg := payload.Routes[0].Legs[0]
+	return models.CommuteResult{Provider: "google_directions", Minutes: int(math.Round(float64(leg.Duration.Value) / 60.0)), Summary: leg.Duration.Text}, nil
+}
+
+func (c *Clients) subwayScoring(ctx context.Context, lat, lon float64) (models.SubwayScoringResult, error) {
+	query := `[out:json][timeout:20];(node["station"="subway"](around:1800,` + fmt.Sprintf("%f,%f", lat, lon) + `);node["railway"="station"]["subway"="yes"](around:1800,` + fmt.Sprintf("%f,%f", lat, lon) + `););out tags center;`
+	payload, err := c.overpass(ctx, query)
+	if err != nil {
+		return models.SubwayScoringResult{}, err
+	}
+	if len(payload.Elements) == 0 {
+		return models.SubwayScoringResult{}, fmt.Errorf("no subway stations")
+	}
+	candidates := make([]candidate, 0, len(payload.Elements))
+	for idx, element := range payload.Elements {
+		candidates = append(candidates, candidate{
+			Identifier: fmt.Sprintf("subway-%d", idx),
+			Name:       firstNonEmpty(element.Tags["name"], "Subway station"),
+			Latitude:   element.Latitude(),
+			Longitude:  element.Longitude(),
+			Distance:   float64(haversineMinutes(lat, lon, element.Latitude(), element.Longitude())),
+			Lines:      parseLines(element.Tags),
+		})
+	}
+	routed, err := c.routeTopCandidates(ctx, lat, lon, candidates, routeCandidateLimit)
+	if err != nil {
+		return models.SubwayScoringResult{}, err
+	}
+	best := routed[0].RouteMinutes
+	lineSet := map[string]struct{}{}
+	for _, item := range routed {
+		if item.RouteMinutes <= 10 {
+			for _, line := range item.Lines {
+				lineSet[line] = struct{}{}
+			}
+		}
+	}
+	if len(lineSet) == 0 {
+		for _, line := range routed[0].Lines {
+			lineSet[line] = struct{}{}
+		}
+	}
+	return models.SubwayScoringResult{Provider: "route-based", Candidates: toRoutedCandidates(routed), NearestMinutes: best, NearbyLines: len(lineSet), Summary: "Route-based top-candidate subway lookup"}, nil
+}
+
+func (c *Clients) poiDisplay(ctx context.Context, lat, lon, radius float64) (models.POIDisplayResult, error) {
+	meters := int(radius * 1609.34)
+	query := fmt.Sprintf(`[out:json][timeout:25];(
+		node(around:%d,%f,%f)[shop];
+		node(around:%d,%f,%f)[amenity];
+		node(around:%d,%f,%f)[tourism];
+		node(around:%d,%f,%f)[leisure];
+		node(around:%d,%f,%f)[sport];
+		node(around:%d,%f,%f)[aeroway];
+		way(around:%d,%f,%f)[shop];
+		way(around:%d,%f,%f)[amenity];
+		way(around:%d,%f,%f)[tourism];
+		way(around:%d,%f,%f)[leisure];
+		way(around:%d,%f,%f)[sport];
+		way(around:%d,%f,%f)[aeroway];
+	);out tags center;`, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon)
+	payload, err := c.overpass(ctx, query)
+	if err != nil {
+		return models.POIDisplayResult{}, err
+	}
+	result := models.POIDisplayResult{Provider: "overpass", RadiusMiles: radius, Counts: map[string]int{}, NearestMinutes: map[string]int{}}
+	for _, element := range payload.Elements {
+		category := classifyPOI(element.Tags)
+		if category == "" {
+			continue
+		}
+		result.Counts[category]++
+		minutes := haversineMinutes(lat, lon, element.Latitude(), element.Longitude())
+		if current, ok := result.NearestMinutes[category]; !ok || minutes < current {
+			result.NearestMinutes[category] = minutes
+		}
+	}
+	return result, nil
+}
+
+func (c *Clients) poiScoring(ctx context.Context, lat, lon float64) (models.POIScoringResult, error) {
+	meters := int(math.Round(scoringCandidateRadiusMiles * 1609.34))
+	query := fmt.Sprintf(`[out:json][timeout:25];(
+		node(around:%d,%f,%f)[shop];
+		node(around:%d,%f,%f)[amenity];
+		way(around:%d,%f,%f)[shop];
+		way(around:%d,%f,%f)[amenity];
+	);out tags center;`, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon)
+	payload, err := c.overpass(ctx, query)
+	if err != nil {
+		return models.POIScoringResult{}, err
+	}
+	var groceryCandidates []candidate
+	var pharmacyCandidates []candidate
+	essentialsNearbyCount := 0
+	for idx, element := range payload.Elements {
+		category := classifyPOI(element.Tags)
+		if category != "grocery" && category != "pharmacy" {
+			continue
+		}
+		distance := float64(haversineMinutes(lat, lon, element.Latitude(), element.Longitude()))
+		if distance <= (scoringRedundancyRadiusMiles/4.8)*60 {
+			essentialsNearbyCount++
+		}
+		cand := candidate{Identifier: fmt.Sprintf("%s-%d", category, idx), Name: firstNonEmpty(element.Tags["name"], strings.Title(category)), Latitude: element.Latitude(), Longitude: element.Longitude(), Distance: distance}
+		if category == "grocery" {
+			groceryCandidates = append(groceryCandidates, cand)
+		} else {
+			pharmacyCandidates = append(pharmacyCandidates, cand)
+		}
+	}
+	groceryRouted, _ := c.routeTopCandidates(ctx, lat, lon, groceryCandidates, routeCandidateLimit)
+	pharmacyRouted, _ := c.routeTopCandidates(ctx, lat, lon, pharmacyCandidates, routeCandidateLimit)
+	nearest := map[string]int{}
+	if len(groceryRouted) > 0 {
+		nearest["grocery"] = groceryRouted[0].RouteMinutes
+	}
+	if len(pharmacyRouted) > 0 {
+		nearest["pharmacy"] = pharmacyRouted[0].RouteMinutes
+	}
+	return models.POIScoringResult{Provider: "route-based", CandidateRadiusMiles: scoringCandidateRadiusMiles, RedundancyRadiusMiles: scoringRedundancyRadiusMiles, GroceryCandidates: toRoutedCandidates(groceryRouted), PharmacyCandidates: toRoutedCandidates(pharmacyRouted), NearestMinutes: nearest, EssentialsNearbyCount: essentialsNearbyCount}, nil
+}
+
+type overpassResponse struct {
+	Elements []overpassElement `json:"elements"`
+}
+type overpassElement struct {
+	Lat    float64 `json:"lat"`
+	Lon    float64 `json:"lon"`
+	Center *struct {
+		Lat float64 `json:"lat"`
+		Lon float64 `json:"lon"`
+	} `json:"center,omitempty"`
+	Tags map[string]string `json:"tags"`
+}
+
+func (e overpassElement) Latitude() float64 {
+	if e.Center != nil {
+		return e.Center.Lat
+	}
+	return e.Lat
+}
+func (e overpassElement) Longitude() float64 {
+	if e.Center != nil {
+		return e.Center.Lon
+	}
+	return e.Lon
+}
+
+func (c *Clients) overpass(ctx context.Context, query string) (overpassResponse, error) {
+	requestBody := "data=" + url.QueryEscape(query)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://overpass-api.de/api/interpreter", bytes.NewBufferString(requestBody))
+	if err != nil {
+		return overpassResponse{}, err
+	}
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return overpassResponse{}, err
+	}
+	defer resp.Body.Close()
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return overpassResponse{}, err
+	}
+	if resp.StatusCode >= 300 {
+		return overpassResponse{}, fmt.Errorf("overpass status %d", resp.StatusCode)
+	}
+	var payload overpassResponse
+	if err := json.Unmarshal(body, &payload); err != nil {
+		return overpassResponse{}, err
+	}
+	return payload, nil
+}
+
+func classifyPOI(tags map[string]string) string {
+	shop := tags["shop"]
+	amenity := tags["amenity"]
+	tourism := tags["tourism"]
+	leisure := tags["leisure"]
+	sport := tags["sport"]
+	aeroway := tags["aeroway"]
+	switch {
+	case shop == "supermarket" || shop == "grocery":
+		return "grocery"
+	case shop == "convenience":
+		return "bodega"
+	case amenity == "pharmacy":
+		return "pharmacy"
+	case amenity == "restaurant" || amenity == "cafe" || amenity == "fast_food" || amenity == "bar":
+		return "restaurant"
+	case leisure == "fitness_centre" || leisure == "sports_centre" || amenity == "gym":
+		return "gym"
+	case sport == "tennis":
+		return "tennis"
+	case amenity == "library":
+		return "library"
+	case aeroway == "aerodrome":
+		return "airport"
+	case tourism == "museum":
+		return "museum"
+	case shop == "books":
+		return "bookstore"
+	case shop != "" && shop != "supermarket" && shop != "grocery" && shop != "convenience" && shop != "books":
+		return "shopping"
+	default:
+		return ""
+	}
+}
+
+func parseLineCount(tags map[string]string) int {
+	lines := parseLines(tags)
+	if len(lines) > 0 {
+		return len(lines)
+	}
+	return 1
+}
+
+func parseLines(tags map[string]string) []string {
+	set := map[string]struct{}{}
+	for _, key := range []string{"route_ref", "ref", "lines"} {
+		if value := strings.TrimSpace(tags[key]); value != "" {
+			parts := strings.FieldsFunc(value, func(r rune) bool { return r == ',' || r == ';' || r == ' ' || r == '/' })
+			for _, part := range parts {
+				part = strings.TrimSpace(part)
+				if part != "" {
+					set[part] = struct{}{}
+				}
+			}
+		}
+	}
+	lines := make([]string, 0, len(set))
+	for line := range set {
+		lines = append(lines, line)
+	}
+	sort.Strings(lines)
+	return lines
+}
+
+func haversineMinutes(lat1, lon1, lat2, lon2 float64) int {
+	const earth = 6371.0
+	dLat := radians(lat2 - lat1)
+	dLon := radians(lon2 - lon1)
+	a := math.Sin(dLat/2)*math.Sin(dLat/2) + math.Cos(radians(lat1))*math.Cos(radians(lat2))*math.Sin(dLon/2)*math.Sin(dLon/2)
+	c := 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
+	km := earth * c
+	return int(math.Round((km / 4.8) * 60))
+}
+
+func radians(v float64) float64 { return v * math.Pi / 180 }
+
+type candidate struct {
+	Identifier   string
+	Name         string
+	Latitude     float64
+	Longitude    float64
+	Distance     float64
+	Lines        []string
+	RouteMinutes int
+}
+
+func (c *Clients) routeTopCandidates(ctx context.Context, originLat, originLon float64, candidates []candidate, limit int) ([]candidate, error) {
+	return routeTopCandidatesWith(candidates, limit, func(candidate candidate) (int, error) {
+		return c.routeWalkingMinutes(ctx, originLat, originLon, candidate.Latitude, candidate.Longitude)
+	})
+}
+
+func routeTopCandidatesWith(candidates []candidate, limit int, route func(candidate) (int, error)) ([]candidate, error) {
+	if len(candidates) == 0 {
+		return nil, fmt.Errorf("no candidates")
+	}
+	sort.Slice(candidates, func(i, j int) bool { return candidates[i].Distance < candidates[j].Distance })
+	if limit > len(candidates) {
+		limit = len(candidates)
+	}
+	routed := make([]candidate, 0, limit)
+	for _, candidate := range candidates[:limit] {
+		minutes, err := route(candidate)
+		if err != nil {
+			continue
+		}
+		candidate.RouteMinutes = minutes
+		routed = append(routed, candidate)
+	}
+	if len(routed) == 0 {
+		return nil, fmt.Errorf("no routed candidates")
+	}
+	sort.Slice(routed, func(i, j int) bool { return routed[i].RouteMinutes < routed[j].RouteMinutes })
+	return routed, nil
+}
+
+func (c *Clients) routeWalkingMinutes(ctx context.Context, originLat, originLon, destinationLat, destinationLon float64) (int, error) {
+	if c.openRouteServiceKey != "" {
+		body := map[string]any{"coordinates": [][]float64{{originLon, originLat}, {destinationLon, destinationLat}}}
+		encoded, _ := json.Marshal(body)
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.openrouteservice.org/v2/directions/foot-walking/json", bytes.NewReader(encoded))
+		if err == nil {
+			req.Header.Set("Authorization", c.openRouteServiceKey)
+			req.Header.Set("Content-Type", "application/json")
+			resp, err := c.httpClient.Do(req)
+			if err == nil {
+				defer resp.Body.Close()
+				if resp.StatusCode < 300 {
+					var payload struct {
+						Routes []struct {
+							Summary struct {
+								Duration float64 `json:"duration"`
+							} `json:"summary"`
+						} `json:"routes"`
+					}
+					if err := json.NewDecoder(resp.Body).Decode(&payload); err == nil && len(payload.Routes) > 0 {
+						return int(math.Round(payload.Routes[0].Summary.Duration / 60)), nil
+					}
+				}
+			}
+		}
+	}
+	query := fmt.Sprintf("https://router.project-osrm.org/route/v1/foot/%f,%f;%f,%f?overview=false", originLon, originLat, destinationLon, destinationLat)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, query, nil)
+	if err != nil {
+		return 0, err
+	}
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return 0, err
+	}
+	defer resp.Body.Close()
+	var payload struct {
+		Routes []struct {
+			Duration float64 `json:"duration"`
+		} `json:"routes"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		return 0, err
+	}
+	if len(payload.Routes) == 0 {
+		return 0, fmt.Errorf("no walking route")
+	}
+	return int(math.Round(payload.Routes[0].Duration / 60)), nil
+}
+
+func toRoutedCandidates(values []candidate) []models.RoutedCandidate {
+	result := make([]models.RoutedCandidate, 0, len(values))
+	for _, item := range values {
+		result = append(result, models.RoutedCandidate{
+			Name:         item.Name,
+			Identifier:   item.Identifier,
+			Latitude:     item.Latitude,
+			Longitude:    item.Longitude,
+			DistanceRank: item.Distance,
+			RouteMinutes: item.RouteMinutes,
+			Lines:        item.Lines,
+		})
+	}
+	return result
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if strings.TrimSpace(value) != "" {
+			return value
+		}
+	}
+	return ""
+}
+
+func coordinatesChanged(previousLat, previousLon, nextLat, nextLon float64) bool {
+	return math.Abs(previousLat-nextLat) > 0.00001 || math.Abs(previousLon-nextLon) > 0.00001
+}
+
+func mustJSON(value any) string {
+	encoded, _ := json.Marshal(value)
+	return string(encoded)
+}
+
+func nextWeekdayArrival(hour, minute int) time.Time {
+	now := time.Now().Add(24 * time.Hour)
+	for now.Weekday() == time.Saturday || now.Weekday() == time.Sunday {
+		now = now.Add(24 * time.Hour)
+	}
+	return time.Date(now.Year(), now.Month(), now.Day(), hour, minute, 0, 0, now.Location())
+}
+
+func asString(value any) string {
+	switch typed := value.(type) {
+	case string:
+		return typed
+	case fmt.Stringer:
+		return typed.String()
+	default:
+		return fmt.Sprintf("%v", value)
+	}
+}
+
+func asFloat(value any) float64 {
+	switch typed := value.(type) {
+	case float64:
+		return typed
+	case float32:
+		return float64(typed)
+	case int:
+		return float64(typed)
+	case int64:
+		return float64(typed)
+	case string:
+		var out float64
+		fmt.Sscan(typed, &out)
+		return out
+	default:
+		return 0
+	}
+}
