@@ -12,6 +12,7 @@ export const defaultVisibleRows = [
   'finalDecision',
   'locationFit',
   'apartmentSpecFit',
+  'commuteScenario',
   'commute',
   'subway',
   'essentials',
