@@ -44,6 +44,10 @@ import {
 } from "./workbench"
 import type { SortDimension } from "./workbench"
 
+// Scoring-critical POI categories that directly affect Location Fit.
+// All other categories (bodega, shopping, parks, etc.) are context-only and should be visually muted.
+const scoringCategories = new Set(["grocery", "pharmacy"])
+
 const defaultFilters: FiltersState = {
     showRejected: false,
     hideMustHaveFailures: false,
@@ -810,7 +814,7 @@ function App({ initialApartments, initialSource }: AppProps) {
                                         ).map(([label, count]) => (
                                             <div
                                                 key={label}
-                                                className="poi-item"
+                                                className={`poi-item${scoringCategories.has(label) ? '' : ' context-only'}`}
                                             >
                                                 <strong>{label}</strong>
                                                 <span>{count} nearby</span>
