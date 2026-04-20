@@ -36,7 +36,6 @@ func NewServer(cfg Config) (*http.Server, error) {
 	mux.HandleFunc("GET /api/apartments/{id}", srv.handleGetApartment)
 	mux.HandleFunc("PATCH /api/apartments/{id}", srv.handleUpdateApartment)
 	mux.HandleFunc("POST /api/apartments/{id}/refresh", srv.handleRefreshApartment)
-	mux.HandleFunc("POST /api/apartments/refresh-batch", srv.handleRefreshBatch)
 	mux.HandleFunc("PATCH /api/apartments/{id}/review", srv.handleReviewApartment)
 	mux.HandleFunc("GET /api/preferences", srv.handleGetPreferences)
 	mux.HandleFunc("PUT /api/preferences", srv.handlePutPreferences)
