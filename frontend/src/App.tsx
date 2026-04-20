@@ -394,6 +394,15 @@ function App({ initialApartments, initialSource }: AppProps) {
         )
     }
 
+    async function handleRefreshVisible() {
+        if (sortedAndFilteredApartments.length === 0) {
+            return
+        }
+
+        const ids = sortedAndFilteredApartments.map((a) => a.id)
+        await handleRefresh(ids)
+    }
+
     async function handleSavePreferences(nextPreferences: Preferences) {
         const { source } = await savePreferences(nextPreferences)
         setPreferences(nextPreferences)
@@ -626,6 +635,14 @@ function App({ initialApartments, initialSource }: AppProps) {
                         sortedAndFilteredApartments.length > 0
                             ? "Clear visible selection"
                             : "Select visible"}
+                    </button>
+                    <button
+                        className="secondary-button"
+                        type="button"
+                        onClick={handleRefreshVisible}
+                        disabled={sortedAndFilteredApartments.length === 0}
+                    >
+                        Refresh all visible ({sortedAndFilteredApartments.length})
                     </button>
                     <span className="helper-copy">
                         Default rows: {defaultVisibleRows.length} visible.
