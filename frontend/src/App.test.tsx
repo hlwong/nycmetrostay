@@ -2,7 +2,7 @@ import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import App from './App';
 import { demoApartments } from './data';
-import { compareApartments, filterApartments } from './workbench';
+import { compareApartments, computeReviewAdjustment, filterApartments } from './workbench';
 
 describe('comparison workbench', () => {
   it('uses the default sort order and hides rejected apartments by default', () => {
@@ -72,5 +72,23 @@ describe('comparison workbench', () => {
     expect(screen.getAllByText(/current preference: 2.0 mi/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/refresh to update/i).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/still based on the last.*mi refresh/i).length).toBeGreaterThan(0);
+  });
+
+  it('clamps review adjustment to [-20, +20]', () => {
+    const maxPositive = { layoutSpaceRating: 5, buildingCommonRating: 5, streetNoiseRating: 5, valueAfterSeeingRating: 5 };
+    // 7*1 + 5*1 + 5*1 + 3*1 = 20 → clamped to 20
+    expect(computeReviewAdjustment(maxPositive as any)).toBe(20);
+
+    const maxNegative = { layoutSpaceRating: 1, buildingCommonRating: 1, streetNoiseRating: 1, valueAfterSeeingRating: 1 };
+    // 7*(-1) + 5*(-1) + 5*(-1) + 3*(-1) = -20 → clamped to -20
+    expect(computeReviewAdjustment(maxNegative as any)).toBe(-20);
+
+    const noRatings = { layoutSpaceRating: 0, buildingCommonRating: 0, streetNoiseRating: 0, valueAfterSeeingRating: 0 };
+    expect(computeReviewAdjustment(noRatings as any)).toBeNull();
+
+    // Partial ratings within bounds
+    const partial = { layoutSpaceRating: 4, buildingCommonRating: 3, streetNoiseRating: 2, valueAfterSeeingRating: 4 };
+    // 7*0.5 + 5*0 + 5*(-0.5) + 3*0.5 = 3.5 + 0 - 2.5 + 1.5 = 2.5 → rounds to 3
+    expect(computeReviewAdjustment(partial as any)).toBe(3);
   });
 });

@@ -208,7 +208,8 @@ export function computeReviewAdjustment(apartment: Apartment): number | null {
     (ratingFactor[apartment.streetNoiseRating] ?? 0) * reviewWeights.streetNoiseRating +
     (ratingFactor[apartment.valueAfterSeeingRating] ?? 0) * reviewWeights.valueAfterSeeingRating;
 
-  return Math.round(total);
+  const clamped = Math.max(-20, Math.min(20, total));
+  return Math.round(clamped);
 }
 
 export function computeFinalDecisionScore(apartment: Apartment): number | null {
