@@ -124,6 +124,8 @@ export async function refreshApartments(apartmentIds: number[], domains: Refresh
         geocodedAt: domains.includes('geocode') ? now : apartment.geocodedAt,
         commuteRefreshedAt: domains.includes('commute') ? now : apartment.commuteRefreshedAt,
         subwayRefreshedAt: domains.includes('subway') ? now : apartment.subwayRefreshedAt,
+        poiScoringRefreshedAt: domains.includes('poi') ? now : apartment.poiScoringRefreshedAt,
+        poiDisplayRefreshedAt: domains.includes('poi') ? now : apartment.poiDisplayRefreshedAt,
         poiRefreshedAt: domains.includes('poi') ? now : apartment.poiRefreshedAt,
       };
     });

@@ -69,6 +69,8 @@ export interface Apartment {
   geocodedAt: string | null;
   commuteRefreshedAt: string | null;
   subwayRefreshedAt: string | null;
+  poiScoringRefreshedAt: string | null;
+  poiDisplayRefreshedAt: string | null;
   poiRefreshedAt: string | null;
   reviewedAt: string | null;
   vendorSuggestion?: VendorSuggestion | null;

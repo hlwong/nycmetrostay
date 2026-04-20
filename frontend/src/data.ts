@@ -59,6 +59,8 @@ export const demoApartments: Apartment[] = [
     geocodedAt: '2026-04-17T18:00:00.000Z',
     commuteRefreshedAt: '2026-04-17T18:05:00.000Z',
     subwayRefreshedAt: '2026-04-17T18:05:00.000Z',
+    poiScoringRefreshedAt: '2026-04-17T18:05:00.000Z',
+    poiDisplayRefreshedAt: '2026-04-17T18:05:00.000Z',
     poiRefreshedAt: '2026-04-17T18:05:00.000Z',
     reviewedAt: '2026-04-18T13:20:00.000Z',
     computed: {
@@ -115,6 +117,8 @@ export const demoApartments: Apartment[] = [
     geocodedAt: '2026-04-16T17:20:00.000Z',
     commuteRefreshedAt: '2026-04-16T17:23:00.000Z',
     subwayRefreshedAt: '2026-04-16T17:23:00.000Z',
+    poiScoringRefreshedAt: '2026-04-16T17:23:00.000Z',
+    poiDisplayRefreshedAt: '2026-04-16T17:23:00.000Z',
     poiRefreshedAt: '2026-04-16T17:23:00.000Z',
     reviewedAt: '2026-04-18T11:30:00.000Z',
     computed: {
@@ -171,6 +175,8 @@ export const demoApartments: Apartment[] = [
     geocodedAt: '2026-04-18T08:00:00.000Z',
     commuteRefreshedAt: '2026-04-18T08:04:00.000Z',
     subwayRefreshedAt: '2026-04-18T08:04:00.000Z',
+    poiScoringRefreshedAt: '2026-04-18T08:04:00.000Z',
+    poiDisplayRefreshedAt: '2026-04-18T08:04:00.000Z',
     poiRefreshedAt: '2026-04-18T08:04:00.000Z',
     reviewedAt: null,
     computed: {
@@ -227,6 +233,8 @@ export const demoApartments: Apartment[] = [
     geocodedAt: '2026-04-15T17:00:00.000Z',
     commuteRefreshedAt: '2026-04-15T17:05:00.000Z',
     subwayRefreshedAt: '2026-04-15T17:05:00.000Z',
+    poiScoringRefreshedAt: '2026-04-15T17:05:00.000Z',
+    poiDisplayRefreshedAt: '2026-04-15T17:05:00.000Z',
     poiRefreshedAt: '2026-04-15T17:05:00.000Z',
     reviewedAt: '2026-04-17T19:00:00.000Z',
     computed: {

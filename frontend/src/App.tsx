@@ -76,6 +76,8 @@ function createBlankApartment(nextId: number): ApartmentDraft {
     geocodedAt: null,
     commuteRefreshedAt: null,
     subwayRefreshedAt: null,
+    poiScoringRefreshedAt: null,
+    poiDisplayRefreshedAt: null,
     poiRefreshedAt: null,
     reviewedAt: null,
     computed: {
