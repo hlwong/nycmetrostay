@@ -129,3 +129,39 @@ func TestLegacyPayloadUsedWhenDedicatedIsAbsent(t *testing.T) {
 		t.Fatalf("expected essentialsNearbyCount 2 from legacy fallback, got %d", apartment.Computed.EssentialsNearbyCount)
 	}
 }
+
+func TestLocationFitNormalizesWhenCommuteMissing(t *testing.T) {
+    // All inputs present: should give same result as before (36)
+    apartment := &models.Apartment{}
+    apartment.CommutePayloadJSON = `{"minutes":38}`
+    apartment.SubwayScoringPayloadJSON = `{"nearestMinutes":7,"nearbyLines":2}`
+    apartment.POIScoringPayloadJSON = `{"nearestMinutes":{"grocery":6,"pharmacy":11},"essentialsNearbyCount":3}`
+    apartment.POIDisplayPayloadJSON = `{"radiusMiles":1,"counts":{},"nearestMinutes":{}}`
+    Apply(apartment, models.DefaultPreferences())
+
+    if apartment.LocationFit != 36 {
+        t.Fatalf("expected location fit 36 with all inputs, got %d", apartment.LocationFit)
+    }
+
+    // Commute missing: should normalize using only subway+essentials
+    apartment2 := &models.Apartment{}
+    apartment2.SubwayScoringPayloadJSON = `{"nearestMinutes":7,"nearbyLines":2}`
+    apartment2.POIScoringPayloadJSON = `{"nearestMinutes":{"grocery":6,"pharmacy":11},"essentialsNearbyCount":3}`
+    apartment2.POIDisplayPayloadJSON = `{"radiusMiles":1,"counts":{},"nearestMinutes":{}}`
+    Apply(apartment2, models.DefaultPreferences())
+
+    // subwayPoints=10 (8+2), essentialsPoints=10 (6+2+2)
+    // earned=20, available=30 → 50*20/30 = 33.33 → rounds to 33
+    if apartment2.LocationFit != 33 {
+        t.Fatalf("expected location fit 33 with commute missing (normalized), got %d", apartment2.LocationFit)
+    }
+
+    // All inputs missing: should be 0
+    apartment3 := &models.Apartment{}
+    apartment3.POIDisplayPayloadJSON = `{"radiusMiles":1,"counts":{},"nearestMinutes":{}}`
+    Apply(apartment3, models.DefaultPreferences())
+
+    if apartment3.LocationFit != 0 {
+        t.Fatalf("expected location fit 0 with no inputs, got %d", apartment3.LocationFit)
+    }
+}

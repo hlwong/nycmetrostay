@@ -63,7 +63,36 @@ func locationFit(c models.ComputedBreakdown) (total, commutePoints, subwayPoints
 	commutePoints = commuteBand(c.CommuteMinutes)
 	subwayPoints = subwayTimeBand(c.NearestSubwayMinutes) + lineBand(c.NearbyLinesCount)
 	essentialsPoints = groceryBand(c.NearestGroceryMinutes) + pharmacyBand(c.NearestPharmacyMinutes) + redundancyBand(c.EssentialsNearbyCount)
-	total = clampInt(commutePoints+subwayPoints+essentialsPoints, 0, 50)
+
+	// Normalize when inputs are unavailable: exclude missing components from both numerator and denominator.
+	const (
+		maxCommutePoints   = 20
+		maxSubwayTimePoints = 12
+		maxLineBonus       = 3
+		maxGroceryPoints   = 8
+		maxPharmacyPoints  = 4
+		maxRedundancy      = 3
+	)
+	var earned, available float64
+	if c.CommuteMinutes > 0 {
+		earned += float64(commutePoints)
+		available += maxCommutePoints
+	}
+	if c.NearestSubwayMinutes > 0 {
+		earned += float64(subwayPoints)
+		available += float64(maxSubwayTimePoints + maxLineBonus)
+	}
+	nonZeroEssentials := groceryBand(c.NearestGroceryMinutes) + pharmacyBand(c.NearestPharmacyMinutes) + redundancyBand(c.EssentialsNearbyCount)
+	if c.NearestGroceryMinutes > 0 || c.NearestPharmacyMinutes > 0 {
+		earned += float64(nonZeroEssentials)
+		available += float64(maxGroceryPoints + maxPharmacyPoints + maxRedundancy)
+	}
+
+	if available == 0 {
+		return 0, commutePoints, subwayPoints, essentialsPoints
+	}
+
+	total = clampInt(int(math.Round(50*earned/available)), 0, 50)
 	return
 }
 
