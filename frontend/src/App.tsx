@@ -988,6 +988,9 @@ function PreferencesPanel({
                     placeholder="Office address"
                 />
             </label>
+            <div className="arrive-display">
+                <span className="arrive-label">Arrive {formatTime(draft.commuteArriveByHour, draft.commuteArriveByMinute)}</span>
+            </div>
             <div className="field-row">
                 <label>
                     Arrive hour
