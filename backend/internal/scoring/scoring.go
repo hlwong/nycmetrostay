@@ -326,9 +326,12 @@ func mustHaveState(apartment *models.Apartment, prefs models.Preferences) models
 	return state
 }
 
-// usedFallback returns true if any of the three major data sources used a non-route-based provider.
-// Empty Provider strings indicate haversine fallback (no API call was made).
-func usedFallback(commute models.CommuteResult, subway models.SubwayScoringResult, poi models.POIScoringResult) bool {
+// usedFallback returns true if any of the major data sources used a non-route-based provider.
+// Empty Provider strings indicate fallback (haversine for location, manual entry for vendor).
+func usedFallback(vendor models.VendorResult, commute models.CommuteResult, subway models.SubwayScoringResult, poi models.POIScoringResult) bool {
+	if vendor.Provider == "" {
+		return true
+	}
 	if commute.Provider == "" {
 		return true
 	}
@@ -362,7 +365,7 @@ func confidence(apartment *models.Apartment, vendor models.VendorResult, commute
 	}
 
 	// Medium: broadly scoreable but one or more important inputs used fallback logic or remained unresolved.
-	if usedFallback(commute, subway, poi) {
+	if usedFallback(vendor, commute, subway, poi) {
 		return models.ConfidenceMedium
 	}
 

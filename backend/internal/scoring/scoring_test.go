@@ -169,7 +169,7 @@ func TestLocationFitNormalizesWhenCommuteMissing(t *testing.T) {
 func TestConfidenceWithRouteBasedProviders(t *testing.T) {
 	apartment := &models.Apartment{}
 
-	// All inputs have route-based Providers → should be High confidence
+	// All inputs have route-based Providers including vendor → should be High confidence
 	commute := models.CommuteResult{Minutes: 38, Provider: "google_directions"}
 	subway := models.SubwayScoringResult{NearestMinutes: 7, NearbyLines: 2, Provider: "route-based"}
 	poi := models.POIScoringResult{
@@ -177,11 +177,12 @@ func TestConfidenceWithRouteBasedProviders(t *testing.T) {
 		EssentialsNearbyCount: 3,
 		Provider:              "route-based",
 	}
+	vendor := models.VendorResult{Provider: "rentcast"}
 
-	conf := confidence(apartment, models.VendorResult{}, commute, subway, poi)
+	conf := confidence(apartment, vendor, commute, subway, poi)
 
 	if conf != models.ConfidenceHigh {
-		t.Fatalf("expected high confidence with route-based providers, got %s", conf)
+		t.Fatalf("expected high confidence with route-based providers including vendor, got %s", conf)
 	}
 }
 
@@ -217,5 +218,65 @@ func TestConfidenceWithNoData(t *testing.T) {
 
 	if conf != models.ConfidenceLow {
 		t.Fatalf("expected low confidence with no data, got %s", conf)
+	}
+}
+
+func TestConfidenceManualOnlyWithGoodLocation(t *testing.T) {
+	// Manual-only apartment (no vendor enrichment) with good location data → Medium confidence
+	apartment := &models.Apartment{}
+
+	vendor := models.VendorResult{Provider: ""} // empty = manual entry, no RentCast enrichment
+	commute := models.CommuteResult{Minutes: 38, Provider: "google_directions"}
+	subway := models.SubwayScoringResult{NearestMinutes: 7, NearbyLines: 2, Provider: "route-based"}
+	poi := models.POIScoringResult{
+		NearestMinutes:        map[string]int{"grocery": 6, "pharmacy": 11},
+		EssentialsNearbyCount: 3,
+		Provider:              "route-based",
+	}
+
+	conf := confidence(apartment, vendor, commute, subway, poi)
+
+	if conf != models.ConfidenceMedium {
+		t.Fatalf("expected medium confidence for manual-only apartment with good location data, got %s", conf)
+	}
+}
+
+func TestConfidenceVendorEnrichedWithGoodLocation(t *testing.T) {
+	// Vendor-enriched apartment with good location data → High confidence
+	apartment := &models.Apartment{}
+
+	vendor := models.VendorResult{Provider: "rentcast"} // RentCast enrichment successful
+	commute := models.CommuteResult{Minutes: 38, Provider: "google_directions"}
+	subway := models.SubwayScoringResult{NearestMinutes: 7, NearbyLines: 2, Provider: "route-based"}
+	poi := models.POIScoringResult{
+		NearestMinutes:        map[string]int{"grocery": 6, "pharmacy": 11},
+		EssentialsNearbyCount: 3,
+		Provider:              "route-based",
+	}
+
+	conf := confidence(apartment, vendor, commute, subway, poi)
+
+	if conf != models.ConfidenceHigh {
+		t.Fatalf("expected high confidence for vendor-enriched apartment with good location data, got %s", conf)
+	}
+}
+
+func TestConfidenceVendorPartialEnrichment(t *testing.T) {
+	// Vendor returns partial data but Provider is set → still counts as verified source
+	apartment := &models.Apartment{}
+
+	vendor := models.VendorResult{Provider: "rentcast"} // RentCast provided some data (even if incomplete)
+	commute := models.CommuteResult{Minutes: 38, Provider: "google_directions"}
+	subway := models.SubwayScoringResult{NearestMinutes: 7, NearbyLines: 2, Provider: "route-based"}
+	poi := models.POIScoringResult{
+		NearestMinutes:        map[string]int{"grocery": 6, "pharmacy": 11},
+		EssentialsNearbyCount: 3,
+		Provider:              "route-based",
+	}
+
+	conf := confidence(apartment, vendor, commute, subway, poi)
+
+	if conf != models.ConfidenceHigh {
+		t.Fatalf("expected high confidence when vendor has Provider (partial enrichment still counts as verified), got %s", conf)
 	}
 }
