@@ -66,12 +66,12 @@ func locationFit(c models.ComputedBreakdown) (total, commutePoints, subwayPoints
 
 	// Normalize when inputs are unavailable: exclude missing components from both numerator and denominator.
 	const (
-		maxCommutePoints   = 20
+		maxCommutePoints    = 20
 		maxSubwayTimePoints = 12
-		maxLineBonus       = 3
-		maxGroceryPoints   = 8
-		maxPharmacyPoints  = 4
-		maxRedundancy      = 3
+		maxLineBonus        = 3
+		maxGroceryPoints    = 8
+		maxPharmacyPoints   = 4
+		maxRedundancy       = 3
 	)
 	var earned, available float64
 	if c.CommuteMinutes > 0 {
