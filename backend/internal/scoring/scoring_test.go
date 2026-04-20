@@ -165,3 +165,57 @@ func TestLocationFitNormalizesWhenCommuteMissing(t *testing.T) {
         t.Fatalf("expected location fit 0 with no inputs, got %d", apartment3.LocationFit)
     }
 }
+
+func TestConfidenceWithRouteBasedProviders(t *testing.T) {
+	apartment := &models.Apartment{}
+
+	// All inputs have route-based Providers → should be High confidence
+	commute := models.CommuteResult{Minutes: 38, Provider: "google_directions"}
+	subway := models.SubwayScoringResult{NearestMinutes: 7, NearbyLines: 2, Provider: "route-based"}
+	poi := models.POIScoringResult{
+		NearestMinutes:        map[string]int{"grocery": 6, "pharmacy": 11},
+		EssentialsNearbyCount: 3,
+		Provider:              "route-based",
+	}
+
+	conf := confidence(apartment, models.VendorResult{}, commute, subway, poi)
+
+	if conf != models.ConfidenceHigh {
+		t.Fatalf("expected high confidence with route-based providers, got %s", conf)
+	}
+}
+
+func TestConfidenceWithHaversineFallback(t *testing.T) {
+	// Create an apartment with non-zero data but empty Provider (simulating haversine fallback).
+	// We do this by constructing the result structs directly since the API layer
+	// is not invoked in unit tests.
+	apartment := &models.Apartment{}
+
+	commute := models.CommuteResult{Minutes: 38, Provider: ""} // empty = haversine fallback
+	subway := models.SubwayScoringResult{NearestMinutes: 7, NearbyLines: 2, Provider: "route-based"}
+	poi := models.POIScoringResult{
+		NearestMinutes: map[string]int{"grocery": 6, "pharmacy": 11},
+		EssentialsNearbyCount: 3,
+		Provider:          "", // empty = haversine fallback
+	}
+
+	// Call confidence directly (not via Apply which sets Provider from JSON)
+	conf := confidence(apartment, models.VendorResult{}, commute, subway, poi)
+
+	// Should be Medium because some inputs used fallback (empty Provider)
+	if conf != models.ConfidenceMedium {
+		t.Fatalf("expected medium confidence with haversine fallback, got %s", conf)
+	}
+}
+
+func TestConfidenceWithNoData(t *testing.T) {
+	apartment := &models.Apartment{}
+
+	// All zero values → should be Low
+	conf := confidence(apartment, models.VendorResult{},
+		models.CommuteResult{}, models.SubwayScoringResult{}, models.POIScoringResult{})
+
+	if conf != models.ConfidenceLow {
+		t.Fatalf("expected low confidence with no data, got %s", conf)
+	}
+}

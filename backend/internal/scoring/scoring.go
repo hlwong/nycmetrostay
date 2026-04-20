@@ -326,24 +326,48 @@ func mustHaveState(apartment *models.Apartment, prefs models.Preferences) models
 	return state
 }
 
+// usedFallback returns true if any of the three major data sources used a non-route-based provider.
+// Empty Provider strings indicate haversine fallback (no API call was made).
+func usedFallback(commute models.CommuteResult, subway models.SubwayScoringResult, poi models.POIScoringResult) bool {
+	if commute.Provider == "" {
+		return true
+	}
+	if subway.Provider == "" {
+		return true
+	}
+	if poi.Provider == "" {
+		return true
+	}
+	return false
+}
+
 func confidence(apartment *models.Apartment, vendor models.VendorResult, commute models.CommuteResult, subway models.SubwayScoringResult, poi models.POIScoringResult) models.Confidence {
 	majorAvailable := 0
-	if commute.Minutes > 0 {
+	hasCommute := commute.Minutes > 0
+	if hasCommute {
 		majorAvailable++
 	}
-	if subway.NearestMinutes > 0 {
+	hasSubway := subway.NearestMinutes > 0
+	if hasSubway {
 		majorAvailable++
 	}
-	if nearestMinutes(poi.NearestMinutes, "grocery") > 0 || nearestMinutes(poi.NearestMinutes, "pharmacy") > 0 {
+	hasEssentials := nearestMinutes(poi.NearestMinutes, "grocery") > 0 || nearestMinutes(poi.NearestMinutes, "pharmacy") > 0
+	if hasEssentials {
 		majorAvailable++
 	}
-	if majorAvailable == 3 {
-		return models.ConfidenceHigh
+
+	// Low: one or more major inputs were partial or unavailable.
+	if majorAvailable < 2 {
+		return models.ConfidenceLow
 	}
-	if majorAvailable >= 2 {
+
+	// Medium: broadly scoreable but one or more important inputs used fallback logic or remained unresolved.
+	if usedFallback(commute, subway, poi) {
 		return models.ConfidenceMedium
 	}
-	return models.ConfidenceLow
+
+	// High: all major scoring inputs were available without fallback.
+	return models.ConfidenceHigh
 }
 
 func commuteBand(minutes int) int {
