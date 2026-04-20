@@ -28,6 +28,16 @@ export const refreshDomainLabels: Record<RefreshDomain, string> = {
   poi: 'POI',
 };
 
+export type SortDimension = 'score' | 'price' | 'commute' | 'subway' | 'status';
+
+export const sortLabels: Record<SortDimension, string> = {
+  score: 'Score (best available)',
+  price: 'Price (lowest first)',
+  commute: 'Commute (shortest first)',
+  subway: 'Subway access (nearest first)',
+  status: 'Workflow status',
+};
+
 const reviewWeights = {
   layoutSpaceRating: 7,
   buildingCommonRating: 5,
@@ -70,6 +80,50 @@ export function compareApartments(left: Apartment, right: Apartment): number {
   }
 
   return left.addressNormalized.localeCompare(right.addressNormalized);
+}
+
+export function getSortComparator(dimension: SortDimension): (left: Apartment, right: Apartment) => number {
+  switch (dimension) {
+    case 'score':
+      return compareApartments;
+    case 'price':
+      return (left, right) => {
+        const leftRent = left.rent || Number.POSITIVE_INFINITY;
+        const rightRent = right.rent || Number.POSITIVE_INFINITY;
+        if (leftRent !== rightRent) return leftRent - rightRent;
+        return getBestAvailableScore(right) - getBestAvailableScore(left);
+      };
+    case 'commute':
+      return (left, right) => {
+        const leftCommute = left.computed.commuteMinutes || Number.POSITIVE_INFINITY;
+        const rightCommute = right.computed.commuteMinutes || Number.POSITIVE_INFINITY;
+        if (leftCommute !== rightCommute) return leftCommute - rightCommute;
+        return getBestAvailableScore(right) - getBestAvailableScore(left);
+      };
+    case 'subway':
+      return (left, right) => {
+        const leftSubway = left.computed.nearestSubwayMinutes || Number.POSITIVE_INFINITY;
+        const rightSubway = right.computed.nearestSubwayMinutes || Number.POSITIVE_INFINITY;
+        if (leftSubway !== rightSubway) return leftSubway - rightSubway;
+        return getBestAvailableScore(right) - getBestAvailableScore(left);
+      };
+    case 'status':
+      const statusOrder: Record<WorkflowStatus, number> = {
+        new: 0,
+        maybe: 1,
+        toured: 2,
+        shortlist: 3,
+        rejected: 4,
+      };
+      return (left, right) => {
+        const leftOrder = statusOrder[left.workflowStatus];
+        const rightOrder = statusOrder[right.workflowStatus];
+        if (leftOrder !== rightOrder) return leftOrder - rightOrder;
+        return getBestAvailableScore(right) - getBestAvailableScore(left);
+      };
+    default:
+      return compareApartments;
+  }
 }
 
 export function filterApartments(apartments: Apartment[], filters: FiltersState): Apartment[] {

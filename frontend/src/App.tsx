@@ -18,12 +18,15 @@ import {
   formatTimestamp,
   getBestAvailableLabel,
   getBestAvailableScore,
+  getSortComparator,
   joinTagString,
   mustHaveLabels,
   refreshDomainLabels,
+  sortLabels,
   splitTagString,
   workflowLabels,
 } from './workbench';
+import type { SortDimension } from './workbench';
 
 const defaultFilters: FiltersState = {
   showRejected: false,
@@ -143,6 +146,7 @@ function App({ initialApartments, initialSource }: AppProps) {
   const [dataSource, setDataSource] = useState<DataSource>(initialSource ?? 'demo');
   const [loading, setLoading] = useState<boolean>(initialApartments == null);
   const [filters, setFilters] = useState<FiltersState>(defaultFilters);
+  const [sortDimension, setSortDimension] = useState<SortDimension>('score');
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [refreshDomains, setRefreshDomains] = useState<RefreshDomain[]>(defaultRefreshDomains);
   const [preferences, setPreferences] = useState<Preferences>(defaultPreferences);
@@ -187,8 +191,8 @@ function App({ initialApartments, initialSource }: AppProps) {
   }, [initialApartments]);
 
   const sortedAndFilteredApartments = useMemo(() => {
-    return filterApartments([...apartments].sort(compareApartments), filters);
-  }, [apartments, filters]);
+    return filterApartments([...apartments].sort(getSortComparator(sortDimension)), filters);
+  }, [apartments, filters, sortDimension]);
 
   const selectedVisibleIds = selectedIds.filter((id) => sortedAndFilteredApartments.some((apartment) => apartment.id === id));
   const selectedCount = selectedIds.length;
@@ -366,6 +370,15 @@ function App({ initialApartments, initialSource }: AppProps) {
           <label><input aria-label="Filter: Hide must-have failures" type="checkbox" checked={filters.hideMustHaveFailures} onChange={(event) => updateFilter('hideMustHaveFailures', event.target.checked)} />Hide must-have failures</label>
           <label><input aria-label="Filter: Show only shortlisted" type="checkbox" checked={filters.showOnlyShortlisted} onChange={(event) => updateFilter('showOnlyShortlisted', event.target.checked)} />Show only shortlisted</label>
           <label><input aria-label="Filter: Show toured only" type="checkbox" checked={filters.showTouredOnly} onChange={(event) => updateFilter('showTouredOnly', event.target.checked)} />Show toured only</label>
+        </div>
+
+        <div className="control-group">
+          <span className="group-title">Sort by</span>
+          <select aria-label="Sort dimension" value={sortDimension} onChange={(event) => setSortDimension(event.target.value as SortDimension)}>
+            {Object.entries(sortLabels).map(([key, label]) => (
+              <option key={key} value={key}>{label}</option>
+            ))}
+          </select>
         </div>
 
         <div className="control-group">
