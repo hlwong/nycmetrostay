@@ -38,3 +38,7 @@ feat(frontend): add user-selectable sort dimension dropdown to comparison board
 - Medium changes next (UI controls, clamp logic)
 - Behavioral/scoring changes last (confidence normalization, commute fallback handling)
 - Each commit should be self-contained and buildable
+
+## Project Memory (`MEMORY.md`)
+
+Lightweight persistent scratchpad for decisions and deferred items that survive session boundaries. Format spec is inline in the file itself.

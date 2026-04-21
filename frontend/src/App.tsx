@@ -203,7 +203,19 @@ function App({ initialApartments, initialSource }: AppProps) {
         null
     )
     const [flashMessage, setFlashMessage] = useState<string>("")
+    const [errorState, setErrorState] = useState<{ message: string; retry?: () => void } | null>(null)
     const [saving, setSaving] = useState(false)
+
+    // Drawer Escape key handler
+    useEffect(() => {
+        function handleKeyDown(event: KeyboardEvent) {
+            if (event.key === 'Escape' && drawerOpen) {
+                onClose()
+            }
+        }
+        document.addEventListener('keydown', handleKeyDown)
+        return () => document.removeEventListener('keydown', handleKeyDown)
+    }, [drawerOpen, onClose])
 
     useEffect(() => {
         if (initialApartments != null) {
@@ -344,6 +356,7 @@ function App({ initialApartments, initialSource }: AppProps) {
         try {
             const normalized = normalizeApartment(draft)
             const { apartment, source } = await saveApartment(normalized, isNew)
+            setErrorState(null)
             setApartments((current) =>
                 isNew
                     ? [...current, apartment]
@@ -358,6 +371,11 @@ function App({ initialApartments, initialSource }: AppProps) {
                     : "Apartment updated."
             )
             closeDrawer()
+        } catch {
+            setErrorState({
+                message: `Failed to ${isNew ? 'add' : 'update'} apartment. Please try again.`,
+                retry: () => handleSaveApartment(draft, isNew),
+            })
         } finally {
             setSaving(false)
         }
@@ -368,30 +386,38 @@ function App({ initialApartments, initialSource }: AppProps) {
             return
         }
 
-        const { apartments: refreshed, source } = await refreshApartments(
-            apartmentIds,
-            refreshDomains
-        )
-        setDataSource(source)
+        try {
+            const { apartments: refreshed, source } = await refreshApartments(
+                apartmentIds,
+                refreshDomains
+            )
+            setErrorState(null)
+            setDataSource(source)
 
-        setApartments((current) => {
-            if (source === "api" && refreshed.length >= apartmentIds.length) {
-                const refreshedMap = new Map(
-                    refreshed.map((apartment) => [apartment.id, apartment])
-                )
-                return current.map(
-                    (apartment) => refreshedMap.get(apartment.id) ?? apartment
-                )
-            }
+            setApartments((current) => {
+                if (source === "api" && refreshed.length >= apartmentIds.length) {
+                    const refreshedMap = new Map(
+                        refreshed.map((apartment) => [apartment.id, apartment])
+                    )
+                    return current.map(
+                        (apartment) => refreshedMap.get(apartment.id) ?? apartment
+                    )
+                }
 
-            return refreshed
-        })
+                return refreshed
+            })
 
-        setFlashMessage(
-            apartmentIds.length === 1
-                ? "Apartment refresh requested."
-                : `Refresh requested for ${apartmentIds.length} apartments.`
-        )
+            setFlashMessage(
+                apartmentIds.length === 1
+                    ? "Apartment refresh requested."
+                    : `Refresh requested for ${apartmentIds.length} apartments.`
+            )
+        } catch {
+            setErrorState({
+                message: `Failed to refresh ${apartmentIds.length} apartment${apartmentIds.length > 1 ? 's' : ''}. Tap to retry.`,
+                retry: () => handleRefresh(apartmentIds),
+            })
+        }
     }
 
     async function handleRefreshVisible() {
@@ -656,8 +682,26 @@ function App({ initialApartments, initialSource }: AppProps) {
             </section>
 
             {flashMessage ? (
-                <div className="flash-banner">{flashMessage}</div>
+                <div className="flash-banner" onClick={() => setFlashMessage("")}>{flashMessage}</div>
             ) : null}
+            {errorState && (
+                <div
+                    className="flash-banner flash-banner-error"
+                    onClick={() => setErrorState(null)}
+                >
+                    <span>{errorState.message}</span>
+                    <button
+                        className="secondary-button"
+                        type="button"
+                        onClick={(e) => {
+                            e.stopPropagation()
+                            errorState.retry?.()
+                        }}
+                    >
+                        Retry
+                    </button>
+                </div>
+            )}
 
             <main className="board-shell">
                 {loading ? (
@@ -1472,7 +1516,11 @@ function ApartmentDrawer({
     }
 
     return (
-        <div className="drawer-backdrop" role="presentation">
+        <div
+          className="drawer-backdrop"
+          role="presentation"
+          onClick={onClose}
+        >
             <aside
                 className="drawer-panel"
                 aria-label={
