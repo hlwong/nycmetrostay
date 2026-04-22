@@ -1,4 +1,4 @@
-@RTK.md
+# AGENTS.md
 
 ## Commit Message Convention
 
@@ -11,6 +11,7 @@ Use [Conventional Commits](https://www.conventionalcommits.org/) format:
 ```
 
 **Types:**
+
 - `feat` — new feature or capability
 - `fix` — bug fix or spec compliance correction
 - `refactor` — code restructuring without behavior change
@@ -18,6 +19,7 @@ Use [Conventional Commits](https://www.conventionalcommits.org/) format:
 - `test` — adding or updating tests
 
 **Rules:**
+
 - Lowercase description (no period at end)
 - Imperative mood: "add sorting dropdown" not "added"
 - One logical change per commit
@@ -25,6 +27,7 @@ Use [Conventional Commits](https://www.conventionalcommits.org/) format:
 - Group related changes into a single commit; split unrelated ones
 
 **Examples:**
+
 ```
 fix(frontend): clamp review adjustment to [-20, +20]
 fix(backend): handle zero ratings with non-zero review_adjustment column in scanApartment
@@ -34,6 +37,7 @@ feat(frontend): add user-selectable sort dimension dropdown to comparison board
 ```
 
 **Commit order strategy:**
+
 - Small, low-risk changes first (type fixes, null corrections)
 - Medium changes next (UI controls, clamp logic)
 - Behavioral/scoring changes last (confidence normalization, commute fallback handling)
