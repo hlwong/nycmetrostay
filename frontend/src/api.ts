@@ -1,5 +1,5 @@
 import { demoApartments } from './data';
-import type { Apartment, Preferences, RefreshDomain } from './types';
+import type { Apartment, BatchRefreshResponse, Preferences, RefreshDomain, RefreshResultItem } from './types';
 
 const storageKey = 'nycmetrostay.frontend.apartments';
 const preferencesStorageKey = 'nycmetrostay.frontend.preferences';

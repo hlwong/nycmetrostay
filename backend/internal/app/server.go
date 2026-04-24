@@ -281,22 +281,32 @@ func (s *Server) handleRefreshBatch(w http.ResponseWriter, r *http.Request) {
 		internalError(w, err)
 		return
 	}
-	refreshed := []models.Apartment{}
+	results := make([]models.RefreshResultItem, 0, len(req.ApartmentIDs))
 	for _, id := range req.ApartmentIDs {
 		apartment, err := s.store.GetApartment(r.Context(), id)
 		if err != nil {
+			errMsg := "not found"
+			if errors.Is(err, data.ErrNotFound) {
+				errMsg = "not found"
+			}
+			results = append(results, models.RefreshResultItem{ID: id, Success: false, Error: errMsg})
 			continue
 		}
-		if err := s.clients.Refresh(r.Context(), apartment, prefs, req.Domains); err != nil {
-			// preserve cached state on partial failure
-		}
+		refreshErr := s.clients.Refresh(r.Context(), apartment, prefs, req.Domains)
 		scoring.Apply(apartment, prefs)
-		if err := s.store.SaveApartment(r.Context(), apartment); err == nil {
-			refreshed = append(refreshed, *apartment)
+		saveErr := s.store.SaveApartment(r.Context(), apartment)
+		if saveErr != nil {
+			results = append(results, models.RefreshResultItem{ID: id, Success: false, Error: "save failed"})
+			continue
 		}
+		item := models.RefreshResultItem{ID: id, Success: true, Apartment: apartment}
+		if refreshErr != nil {
+			item.Error = "partial: some external lookups failed"
+		}
+		results = append(results, item)
 	}
-	sort.Slice(refreshed, func(i, j int) bool { return refreshed[i].ID < refreshed[j].ID })
-	jsonResponse(w, http.StatusOK, refreshed)
+	sort.Slice(results, func(i, j int) bool { return results[i].ID < results[j].ID })
+	jsonResponse(w, http.StatusOK, models.BatchRefreshResponse{Results: results})
 }
 
 func (s *Server) refreshApartment(ctx context.Context, apartment *models.Apartment, domains []models.RefreshDomain) (*models.Apartment, error) {

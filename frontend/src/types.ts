@@ -124,4 +124,24 @@ export interface FiltersState {
   showTouredOnly: boolean;
 }
 
+export interface RefreshResultSuccess {
+  id: number;
+  success: true;
+  apartment: Apartment;
+  error?: string;
+}
+
+export interface RefreshResultFailure {
+  id: number;
+  success: false;
+  error: string;
+  apartment?: never;
+}
+
+export type RefreshResultItem = RefreshResultSuccess | RefreshResultFailure;
+
+export interface BatchRefreshResponse {
+  results: RefreshResultItem[];
+}
+
 export interface ApartmentDraft extends Apartment {}

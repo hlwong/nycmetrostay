@@ -344,6 +344,20 @@ type BatchRefreshRequest struct {
 	Domains      []RefreshDomain `json:"domains"`
 }
 
+// RefreshResultItem is a per-item result from batch refresh.
+// On success it contains the refreshed apartment. On failure it carries
+// the id and an error message.
+type RefreshResultItem struct {
+	ID        int64      `json:"id"`
+	Success   bool       `json:"success"`
+	Apartment *Apartment `json:"apartment,omitempty"`
+	Error     string     `json:"error,omitempty"`
+}
+
+type BatchRefreshResponse struct {
+	Results []RefreshResultItem `json:"results"`
+}
+
 type APIResponse[T any] struct {
 	Data T `json:"data"`
 }
