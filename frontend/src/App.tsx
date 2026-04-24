@@ -203,18 +203,21 @@ function App({ initialApartments, initialSource }: AppProps) {
         null
     )
     const [flashMessage, setFlashMessage] = useState<string>("")
-    const [errorState, setErrorState] = useState<{ message: string; retry?: () => void } | null>(null)
+    const [errorState, setErrorState] = useState<{
+        message: string
+        retry?: () => void
+    } | null>(null)
     const [saving, setSaving] = useState(false)
 
     // Drawer Escape key handler
     useEffect(() => {
         function handleKeyDown(event: KeyboardEvent) {
-            if (event.key === 'Escape' && drawerOpen) {
+            if (event.key === "Escape" && drawerOpen) {
                 onClose()
             }
         }
-        document.addEventListener('keydown', handleKeyDown)
-        return () => document.removeEventListener('keydown', handleKeyDown)
+        document.addEventListener("keydown", handleKeyDown)
+        return () => document.removeEventListener("keydown", handleKeyDown)
     }, [drawerOpen, onClose])
 
     useEffect(() => {
@@ -373,7 +376,7 @@ function App({ initialApartments, initialSource }: AppProps) {
             closeDrawer()
         } catch {
             setErrorState({
-                message: `Failed to ${isNew ? 'add' : 'update'} apartment. Please try again.`,
+                message: `Failed to ${isNew ? "add" : "update"} apartment. Please try again.`,
                 retry: () => handleSaveApartment(draft, isNew),
             })
         } finally {
@@ -387,34 +390,47 @@ function App({ initialApartments, initialSource }: AppProps) {
         }
 
         try {
-            const { apartments: refreshed, source } = await refreshApartments(
-                apartmentIds,
-                refreshDomains
-            )
+            const {
+                results,
+                apartments: refreshed,
+                source,
+            } = await refreshApartments(apartmentIds, refreshDomains)
             setErrorState(null)
             setDataSource(source)
 
-            setApartments((current) => {
-                if (source === "api" && refreshed.length >= apartmentIds.length) {
-                    const refreshedMap = new Map(
-                        refreshed.map((apartment) => [apartment.id, apartment])
-                    )
-                    return current.map(
-                        (apartment) => refreshedMap.get(apartment.id) ?? apartment
-                    )
+            // Build a map of successfully refreshed apartments.
+            const successMap = new Map<number, Apartment>()
+            let failedCount = 0
+            if (results) {
+                for (const item of results) {
+                    if (item.success) {
+                        successMap.set(item.id, item.apartment)
+                    } else {
+                        failedCount++
+                    }
                 }
+            }
 
-                return refreshed
+            setApartments((current) => {
+                return current.map(
+                    (apartment) => successMap.get(apartment.id) ?? apartment
+                )
             })
 
-            setFlashMessage(
-                apartmentIds.length === 1
-                    ? "Apartment refresh requested."
-                    : `Refresh requested for ${apartmentIds.length} apartments.`
-            )
+            if (failedCount > 0) {
+                setFlashMessage(
+                    `Refresh completed with ${failedCount} failure${failedCount > 1 ? "s" : ""}.`
+                )
+            } else {
+                setFlashMessage(
+                    apartmentIds.length === 1
+                        ? "Apartment refresh requested."
+                        : `Refresh requested for ${apartmentIds.length} apartments.`
+                )
+            }
         } catch {
             setErrorState({
-                message: `Failed to refresh ${apartmentIds.length} apartment${apartmentIds.length > 1 ? 's' : ''}. Tap to retry.`,
+                message: `Failed to refresh ${apartmentIds.length} apartment${apartmentIds.length > 1 ? "s" : ""}. Tap to retry.`,
                 retry: () => handleRefresh(apartmentIds),
             })
         }
@@ -668,7 +684,8 @@ function App({ initialApartments, initialSource }: AppProps) {
                         onClick={handleRefreshVisible}
                         disabled={sortedAndFilteredApartments.length === 0}
                     >
-                        Refresh all visible ({sortedAndFilteredApartments.length})
+                        Refresh all visible (
+                        {sortedAndFilteredApartments.length})
                     </button>
                     <span className="helper-copy">
                         Default rows: {defaultVisibleRows.length} visible.
@@ -682,7 +699,12 @@ function App({ initialApartments, initialSource }: AppProps) {
             </section>
 
             {flashMessage ? (
-                <div className="flash-banner" onClick={() => setFlashMessage("")}>{flashMessage}</div>
+                <div
+                    className="flash-banner"
+                    onClick={() => setFlashMessage("")}
+                >
+                    {flashMessage}
+                </div>
             ) : null}
             {errorState && (
                 <div
@@ -875,7 +897,7 @@ function App({ initialApartments, initialSource }: AppProps) {
                                         ).map(([label, count]) => (
                                             <div
                                                 key={label}
-                                                className={`poi-item${scoringCategories.has(label) ? '' : ' context-only'}`}
+                                                className={`poi-item${scoringCategories.has(label) ? "" : " context-only"}`}
                                             >
                                                 <strong>{label}</strong>
                                                 <span>{count} nearby</span>
@@ -1050,7 +1072,13 @@ function PreferencesPanel({
                 />
             </label>
             <div className="arrive-display">
-                <span className="arrive-label">Arrive {formatTime(draft.commuteArriveByHour, draft.commuteArriveByMinute)}</span>
+                <span className="arrive-label">
+                    Arrive{" "}
+                    {formatTime(
+                        draft.commuteArriveByHour,
+                        draft.commuteArriveByMinute
+                    )}
+                </span>
             </div>
             <div className="field-row">
                 <label>
@@ -1194,7 +1222,12 @@ function ComparisonRow({
             <div className="row-label">{labelMap[rowId]}</div>
             {apartmentColumns.map((apartment) => (
                 <div className="cell" key={`${rowId}-${apartment.id}`}>
-                    {renderCell(rowId, apartment, selectedPoiRadiusMiles, commuteScenario)}
+                    {renderCell(
+                        rowId,
+                        apartment,
+                        selectedPoiRadiusMiles,
+                        commuteScenario
+                    )}
                 </div>
             ))}
         </>
@@ -1516,11 +1549,7 @@ function ApartmentDrawer({
     }
 
     return (
-        <div
-          className="drawer-backdrop"
-          role="presentation"
-          onClick={onClose}
-        >
+        <div className="drawer-backdrop" role="presentation" onClick={onClose}>
             <aside
                 className="drawer-panel"
                 aria-label={

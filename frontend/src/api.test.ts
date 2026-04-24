@@ -195,8 +195,11 @@ describe('refreshApartments', () => {
 
   it('returns source api on batch apartment success', async () => {
     setupMockStorage();
-    const batchData: Apartment[] = [{ ...demoApartments[0], id: 501 }, { ...demoApartments[1], id: 502 }];
-    mockFetch({ data: batchData });
+    const batchResults = [
+      { id: 501, success: true, apartment: { ...demoApartments[0], id: 501 } },
+      { id: 502, success: true, apartment: { ...demoApartments[1], id: 502 } },
+    ];
+    mockFetch({ data: { results: batchResults } });
     const result = await api.refreshApartments([501, 502], ['vendor']);
     expect(result.source).toBe('api');
     expect(result.apartments).toEqual(batchData);
