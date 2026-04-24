@@ -296,6 +296,9 @@ func (s *Store) GetApartment(ctx context.Context, id int64) (*models.Apartment, 
 		from apartments where id=?`, id)
 	apartment, err := scanApartment(row)
 	if err != nil {
+		if errors.Is(err, sql.ErrNoRows) {
+			return nil, ErrNotFound
+		}
 		return nil, err
 	}
 	return apartment, nil

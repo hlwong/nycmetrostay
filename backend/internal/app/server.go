@@ -438,6 +438,10 @@ func internalError(w http.ResponseWriter, err error) {
 }
 
 func respondLookupError(w http.ResponseWriter, err error) {
+	if errors.Is(err, data.ErrNotFound) {
+		jsonError(w, http.StatusNotFound, err)
+		return
+	}
 	jsonError(w, http.StatusBadRequest, err)
 }
 
