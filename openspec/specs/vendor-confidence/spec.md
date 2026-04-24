@@ -1,22 +1,47 @@
 # vendor-confidence Specification
 
 ## Purpose
-TBD - created by archiving change vendor-confidence-scoring. Update Purpose after archive.
+
+Add vendor enrichment reliability as a signal in the top-level
+apartment confidence state.
+
+**Design note:** Vendor is treated as a *quality gate*, not an availability
+dimension. It downgrades High→Medium when `vendor.Provider` is empty but does
+not factor into the `< 2` threshold used to determine Low confidence — that
+threshold counts only the three location-based inputs (commute, subway,
+grocery/pharmacy). This keeps Low tied to whether there's enough routing data
+for a meaningful score, while vendor gates High based on factual verification.
+
 ## Requirements
-### Requirement: Confidence shall include vendor provider reliability as a major input
-The application SHALL track whether the vendor enrichment result came from a verified API source or manual entry by inspecting the `Provider` field in `VendorResult`.
 
-High confidence SHALL be returned only when all four major inputs (commute, subway, grocery/pharmacy, and vendor) have non-zero/verified values AND each has a route-based or API-sourced Provider string. An empty Provider on any input indicates fallback (manual entry for vendor, haversine for location).
+### Requirement: Vendor provider reliability in confidence
 
-Medium confidence SHALL be returned when data exists for at least 2 of the major inputs but one or more use an empty/missing Provider (fallback), including vendor enrichment from manual entry instead of RentCast API.
+The application SHALL track whether the vendor enrichment result came from a
+verified API source or manual entry by inspecting the `Provider` field in
+`VendorResult`.
 
-Low confidence SHALL mean fewer than 2 major inputs have non-zero values, regardless of provider status.
+High confidence SHALL be returned only when all three location inputs (commute,
+subway, grocery/pharmacy) have non-zero values with route-based Provider strings
+AND vendor.Provider is non-empty (verified API enrichment). An empty
+vendor.Provider indicates manual entry and downgrades confidence from High to
+Medium. An empty Provider on any location input also indicates fallback.
 
-#### Scenario: Manual-only apartment with good location data gets Medium confidence
-- **WHEN** commute, subway, and grocery/pharmacy all have route-based providers AND non-zero values, but vendor.Provider is empty (no RentCast enrichment)
+Medium confidence SHALL be returned when data exists for at least 2 of the 3
+location inputs but one or more use an empty/missing Provider (fallback), OR
+when vendor enrichment is missing/fallback even if all three location inputs are
+route-based and non-zero.
+
+Low confidence SHALL mean fewer than 2 of the 3 location inputs have non-zero
+values, regardless of provider status or vendor data.
+
+#### Scenario: Manual-only apartment gets Medium confidence
+
+- **WHEN** commute, subway, and grocery/pharmacy all have route-based providers
+  AND non-zero values, but vendor.Provider is empty (no RentCast enrichment)
 - **THEN** the system returns `Medium` confidence (not High)
 
-#### Scenario: Apartment enriched from RentCast with good location data gets High confidence
-- **WHEN** commute, subway, grocery/pharmacy have route-based providers AND non-zero values, and vendor.Provider = "rentcast"
-- **THEN** the system returns `High` confidence
+#### Scenario: RentCast-enriched apartment gets High confidence
 
+- **WHEN** commute, subway, grocery/pharmacy have route-based providers AND
+  non-zero values, and vendor.Provider = "rentcast"
+- **THEN** the system returns `High` confidence
