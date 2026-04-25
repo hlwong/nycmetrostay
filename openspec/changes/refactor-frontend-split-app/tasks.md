@@ -39,9 +39,9 @@
 
 ## 5. Final cleanup
 
-- [ ] 5.1 Move `createBlankApartment`, `normalizeApartment`, `applyVendorSuggestion` to a suitable home (e.g., `frontend/src/apartment-utils.ts` or into `workbench.ts`)
-- [ ] 5.2 Move module-level constants (`defaultFilters`, `scoringCategories`, `DrawerMode` type) to appropriate files
-- [ ] 5.3 Ensure `App.tsx` is clean orchestration: imports hooks, renders components, minimal inline logic
+- [x] 5.1 Move `createBlankApartment`, `normalizeApartment`, `applyVendorSuggestion` to a suitable home (e.g., `frontend/src/apartment-utils.ts` or into `workbench.ts`)
+- [x] 5.2 Move module-level constants (`defaultFilters`, `scoringCategories`, `DrawerMode` type) to appropriate files
+- [x] 5.3 Ensure `App.tsx` is clean orchestration: imports hooks, renders components, minimal inline logic
 - [ ] 5.4 Run `npx tsc -b` and `npm test`
 - [ ] 5.5 Run Prettier on all new/modified files
 - [ ] 5.6 Commit: `refactor(frontend): final cleanup, move utility functions and constants`

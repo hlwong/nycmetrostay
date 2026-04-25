@@ -21,7 +21,10 @@ import type {
 import ApartmentDrawer, { TagList } from "./components/ApartmentDrawer"
 import { PreferencesPanel } from "./components/PreferencesPanel"
 import ComparisonRow from "./components/comparison/ComparisonRow"
-import { renderContextFreshness, formatContextRadiusSummary } from "./components/comparison/CellRenderers"
+import {
+    renderContextFreshness,
+    formatContextRadiusSummary,
+} from "./components/comparison/CellRenderers"
 import {
     compareApartments,
     computeFinalDecisionScore,
@@ -49,10 +52,7 @@ import {
     workflowLabels,
 } from "./workbench"
 import type { SortDimension } from "./workbench"
-import {
-    createBlankApartment,
-    normalizeApartment,
-} from "./apartment-utils"
+import { createBlankApartment, normalizeApartment } from "./apartment-utils"
 
 // Scoring-critical POI categories that directly affect Location Fit.
 // All other categories (bodega, shopping, parks, etc.) are context-only and should be visually muted.
@@ -823,6 +823,5 @@ function App({ initialApartments, initialSource }: AppProps) {
         </div>
     )
 }
-
 
 export default App

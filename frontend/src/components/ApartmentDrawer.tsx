@@ -640,4 +640,3 @@ function RatingInput({
 }
 
 export default ApartmentDrawer
-

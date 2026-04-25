@@ -1,8 +1,5 @@
 import type { Apartment, ApartmentDraft } from "./types"
-import {
-    computeFinalDecisionScore,
-    computeReviewAdjustment,
-} from "./workbench"
+import { computeFinalDecisionScore, computeReviewAdjustment } from "./workbench"
 
 export function createBlankApartment(nextId: number): ApartmentDraft {
     return {
