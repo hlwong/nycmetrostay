@@ -10,9 +10,9 @@
 
 ## 2. Extract PreferencesPanel and PreferenceSelect
 
-- [ ] 2.1 Create `frontend/src/components/PreferencesPanel.tsx` and move `PreferencesPanel` (~220 lines, lines 939-1162) and `PreferenceSelect` (lines 1165-1187)
-- [ ] 2.2 Ensure imports are correct (types, workbench labels)
-- [ ] 2.3 Replace inline component in `App.tsx` with `import { PreferencesPanel } from "./components/PreferencesPanel"` and `<PreferencesPanel ... />` usage
+- [x] 2.1 Create `frontend/src/components/PreferencesPanel.tsx` and move `PreferencesPanel` (~220 lines, lines 939-1162) and `PreferenceSelect` (lines 1165-1187)
+- [x] 2.2 Ensure imports are correct (types, workbench labels)
+- [x] 2.3 Replace inline component in `App.tsx` with `import { PreferencesPanel } from "./components/PreferencesPanel"` and `<PreferencesPanel ... />` usage
 - [ ] 2.4 Run `npx tsc -b` and `npm test`
 - [ ] 2.5 Commit: `refactor(frontend): extract PreferencesPanel and PreferenceSelect to components/`
 
