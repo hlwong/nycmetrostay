@@ -1,7 +1,7 @@
 var _a;
 import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
-var backendTarget = (_a = process.env.VITE_BACKEND_TARGET) !== null && _a !== void 0 ? _a : 'http://localhost:8080';
+var backendTarget = (_a = process.env.VITE_BACKEND_TARGET) !== null && _a !== void 0 ? _a : 'http://localhost:8000';
 export default defineConfig({
     plugins: [react()],
     server: {
