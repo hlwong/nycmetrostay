@@ -149,4 +149,6 @@ export interface BatchRefreshResponse {
     results: RefreshResultItem[]
 }
 
+export type DrawerMode = "add" | "edit" | "review"
+
 export interface ApartmentDraft extends Apartment {}
