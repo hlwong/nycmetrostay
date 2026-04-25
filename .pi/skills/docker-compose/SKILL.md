@@ -5,6 +5,8 @@ license: MIT
 compatibility: Requires Docker Desktop (or compatible runtime) running with Compose plugin v2+.
 ---
 
+# Docker Compose Skill
+
 Build, start, stop, and inspect Docker Compose services for the full NYCMetroStay stack.
 
 ## When to Use
@@ -68,7 +70,7 @@ docker compose logs --tail=50
 
 ```bash
 # Check if backend API responds (from outside containers)
-curl http://localhost:8080/health || echo "Backend not reachable"
+curl http://localhost:8000/health || echo "Backend not reachable"
 
 # Check frontend dev server is listening
 curl -s -o /dev/null -w "%{http_code}" http://localhost:5173
