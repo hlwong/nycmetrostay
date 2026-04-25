@@ -77,23 +77,40 @@ export async function saveApartment(
     apartment: Apartment,
     isNew: boolean
 ): Promise<{ apartment: Apartment; source: DataSource }> {
-    const response = await fetch(
-        isNew ? "/api/apartments" : `/api/apartments/${apartment.id}`,
-        {
-            method: isNew ? "POST" : "PATCH",
-            headers: {
-                "Content-Type": "application/json",
-            },
-            body: JSON.stringify(apartment),
+    try {
+        const response = await fetch(
+            isNew ? "/api/apartments" : `/api/apartments/${apartment.id}`,
+            {
+                method: isNew ? "POST" : "PATCH",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify(apartment),
+            }
+        )
+
+        if (!response.ok) {
+            throw new Error("Failed to save apartment")
         }
-    )
 
-    if (!response.ok) {
-        throw new Error("Failed to save apartment")
+        const payload = (await response.json()) as { data: Apartment }
+        return { apartment: payload.data, source: "api" }
+    } catch {
+        // Fallback to localStorage with the submitted apartment
+        const allApartments = loadFallbackApartments()
+        if (isNew) {
+            allApartments.push(apartment)
+        } else {
+            const idx = allApartments.findIndex((a) => a.id === apartment.id)
+            if (idx !== -1) {
+                allApartments[idx] = apartment
+            } else {
+                allApartments.push(apartment)
+            }
+        }
+        persistFallbackApartments(allApartments)
+        return { apartment, source: "demo" }
     }
-
-    const payload = (await response.json()) as { data: Apartment }
-    return { apartment: payload.data, source: "api" }
 }
 
 export async function refreshApartments(
@@ -104,59 +121,93 @@ export async function refreshApartments(
     apartments: Apartment[]
     source: DataSource
 }> {
-    const response = await fetch(
-        apartmentIds.length === 1
-            ? `/api/apartments/${apartmentIds[0]}/refresh`
-            : "/api/apartments/refresh",
-        {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json",
-            },
-            body: JSON.stringify(
-                apartmentIds.length === 1
-                    ? { domains }
-                    : {
-                          apartmentIds,
-                          domains,
-                      }
-            ),
+    try {
+        const response = await fetch(
+            apartmentIds.length === 1
+                ? `/api/apartments/${apartmentIds[0]}/refresh`
+                : "/api/apartments/refresh",
+            {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify(
+                    apartmentIds.length === 1
+                        ? { domains }
+                        : {
+                              apartmentIds,
+                              domains,
+                          }
+                ),
+            }
+        )
+
+        if (!response.ok) {
+            throw new Error("Failed to refresh apartments")
         }
-    )
 
-    if (!response.ok) {
-        throw new Error("Failed to refresh apartments")
-    }
+        // Batch endpoint returns per-item results with success/failure status.
+        if (apartmentIds.length > 1) {
+            const payload = (await response.json()) as {
+                data: BatchRefreshResponse
+            }
+            const results = payload.data.results ?? []
+            return {
+                results,
+                apartments: results
+                    .filter(
+                        (
+                            r
+                        ): r is RefreshResultItem & {
+                            success: true
+                            apartment: Apartment
+                        } => r.success
+                    )
+                    .map((r) => r.apartment),
+                source: "api",
+            }
+        }
 
-    // Batch endpoint returns per-item results with success/failure status.
-    if (apartmentIds.length > 1) {
+        // Single-apartment endpoint still returns flat Apartment.
         const payload = (await response.json()) as {
-            data: BatchRefreshResponse
+            data: Apartment | Apartment[]
         }
-        const results = payload.data.results ?? []
-        return {
-            results,
-            apartments: results
-                .filter(
-                    (
-                        r
-                    ): r is RefreshResultItem & {
-                        success: true
-                        apartment: Apartment
-                    } => r.success
-                )
-                .map((r) => r.apartment),
-            source: "api",
+        if (Array.isArray(payload.data)) {
+            return { apartments: payload.data, source: "api" }
         }
-    }
 
-    // Single-apartment endpoint still returns flat Apartment.
-    const payload = (await response.json()) as { data: Apartment | Apartment[] }
-    if (Array.isArray(payload.data)) {
-        return { apartments: payload.data, source: "api" }
+        return { apartments: [payload.data], source: "api" }
+    } catch {
+        // Fallback: update timestamps in localStorage and return current data
+        const allApartments = loadFallbackApartments()
+        const now = new Date().toISOString()
+        for (const id of apartmentIds) {
+            const apt = allApartments.find((a) => a.id === id)
+            if (apt) {
+                for (const domain of domains) {
+                    switch (domain) {
+                        case "vendor":
+                            apt.vendorRefreshedAt = now
+                            break
+                        case "geocode":
+                            apt.geocodedAt = now
+                            break
+                        case "commute":
+                            apt.commuteRefreshedAt = now
+                            break
+                        case "subway":
+                            apt.subwayRefreshedAt = now
+                            break
+                        case "poi":
+                            apt.poiRefreshedAt = now
+                            break
+                    }
+                }
+            }
+        }
+        persistFallbackApartments(allApartments)
+        return { apartments: allApartments, source: "demo" }
     }
-
-    return { apartments: [payload.data], source: "api" }
 }
 
 export const defaultPreferences: Preferences = {

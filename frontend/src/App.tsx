@@ -213,12 +213,12 @@ function App({ initialApartments, initialSource }: AppProps) {
     useEffect(() => {
         function handleKeyDown(event: KeyboardEvent) {
             if (event.key === "Escape" && drawerOpen) {
-                onClose()
+                closeDrawer()
             }
         }
         document.addEventListener("keydown", handleKeyDown)
         return () => document.removeEventListener("keydown", handleKeyDown)
-    }, [drawerOpen, onClose])
+    }, [drawerOpen])
 
     useEffect(() => {
         if (initialApartments != null) {
