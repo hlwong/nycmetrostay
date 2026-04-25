@@ -1,147 +1,152 @@
-export type WorkflowStatus = 'new' | 'maybe' | 'toured' | 'shortlist' | 'rejected';
+export type WorkflowStatus =
+    | "new"
+    | "maybe"
+    | "toured"
+    | "shortlist"
+    | "rejected"
 
-export type MustHaveState = 'matches' | 'unresolved' | 'fails';
+export type MustHaveState = "matches" | "unresolved" | "fails"
 
-export type Confidence = 'high' | 'medium' | 'low';
+export type Confidence = "high" | "medium" | "low"
 
-export type RefreshDomain = 'vendor' | 'geocode' | 'commute' | 'subway' | 'poi';
+export type RefreshDomain = "vendor" | "geocode" | "commute" | "subway" | "poi"
 
-export type FeatureValue = 'yes' | 'no' | 'unknown';
+export type FeatureValue = "yes" | "no" | "unknown"
 
-export type LaundryValue = 'in_unit' | 'in_building' | 'none' | 'unknown';
+export type LaundryValue = "in_unit" | "in_building" | "none" | "unknown"
 
-export type Importance = 'must_have' | 'nice_to_have' | 'dont_care';
+export type Importance = "must_have" | "nice_to_have" | "dont_care"
 
 export interface POIContext {
-  radiusMiles: number;
-  counts: Record<string, number>;
-  nearestMinutes: Record<string, number>;
+    radiusMiles: number
+    counts: Record<string, number>
+    nearestMinutes: Record<string, number>
 }
 
 export interface ComputedBreakdown {
-  commutePoints: number;
-  subwayPoints: number;
-  essentialsPoints: number;
-  commuteMinutes: number;
-  nearestSubwayMinutes: number;
-  withinTenMinSubway: boolean;
-  nearbyLinesCount: number;
-  nearestGroceryMinutes: number;
-  nearestPharmacyMinutes: number;
-  essentialsNearbyCount: number;
-  displayContextStale: boolean;
-  poiContext: POIContext;
+    commutePoints: number
+    subwayPoints: number
+    essentialsPoints: number
+    commuteMinutes: number
+    nearestSubwayMinutes: number
+    withinTenMinSubway: boolean
+    nearbyLinesCount: number
+    nearestGroceryMinutes: number
+    nearestPharmacyMinutes: number
+    essentialsNearbyCount: number
+    displayContextStale: boolean
+    poiContext: POIContext
 }
 
 export interface Apartment {
-  id: number;
-  addressInput: string;
-  addressNormalized: string;
-  listingUrl: string;
-  sourceName: string;
-  sourceListingId: string;
-  rent: number | null;
-  bedrooms: number | null;
-  bathrooms: number | null;
-  squareFeet: number | null;
-  elevator: FeatureValue;
-  laundry: LaundryValue;
-  doorman: FeatureValue;
-  liveInSuper: FeatureValue;
-  dishwasher: FeatureValue;
-  workflowStatus: WorkflowStatus;
-  positiveTags: string[];
-  warningTags: string[];
-  shortNote: string;
-  detailedNote: string;
-  layoutSpaceRating: number;
-  buildingCommonRating: number;
-  streetNoiseRating: number;
-  valueAfterSeeingRating: number;
-  mustHaveState: MustHaveState;
-  confidence: Confidence;
-  searchFitScore: number | null;
-  locationFit: number | null;
-  apartmentSpecFit: number | null;
-  reviewAdjustment: number | null;
-  finalDecisionScore: number | null;
-  vendorRefreshedAt: string | null;
-  geocodedAt: string | null;
-  commuteRefreshedAt: string | null;
-  subwayRefreshedAt: string | null;
-  poiScoringRefreshedAt: string | null;
-  poiDisplayRefreshedAt: string | null;
-  poiRefreshedAt: string | null;
-  reviewedAt: string | null;
-  vendorSuggestion?: VendorSuggestion | null;
-  computed: ComputedBreakdown;
+    id: number
+    addressInput: string
+    addressNormalized: string
+    listingUrl: string
+    sourceName: string
+    sourceListingId: string
+    rent: number | null
+    bedrooms: number | null
+    bathrooms: number | null
+    squareFeet: number | null
+    elevator: FeatureValue
+    laundry: LaundryValue
+    doorman: FeatureValue
+    liveInSuper: FeatureValue
+    dishwasher: FeatureValue
+    workflowStatus: WorkflowStatus
+    positiveTags: string[]
+    warningTags: string[]
+    shortNote: string
+    detailedNote: string
+    layoutSpaceRating: number
+    buildingCommonRating: number
+    streetNoiseRating: number
+    valueAfterSeeingRating: number
+    mustHaveState: MustHaveState
+    confidence: Confidence
+    searchFitScore: number | null
+    locationFit: number | null
+    apartmentSpecFit: number | null
+    reviewAdjustment: number | null
+    finalDecisionScore: number | null
+    vendorRefreshedAt: string | null
+    geocodedAt: string | null
+    commuteRefreshedAt: string | null
+    subwayRefreshedAt: string | null
+    poiScoringRefreshedAt: string | null
+    poiDisplayRefreshedAt: string | null
+    poiRefreshedAt: string | null
+    reviewedAt: string | null
+    vendorSuggestion?: VendorSuggestion | null
+    computed: ComputedBreakdown
 }
 
 export interface VendorSuggestion {
-  provider: string;
-  sourceListingId: string;
-  sourceName: string;
-  rent: number;
-  bedrooms: number;
-  bathrooms: number;
-  squareFeet: number;
-  elevator: FeatureValue;
-  laundry: LaundryValue;
-  doorman: FeatureValue;
-  liveInSuper: FeatureValue;
-  dishwasher: FeatureValue;
-  unitNumber: string;
-  description: string;
-  listingStatus: string;
-  confidence: Confidence;
+    provider: string
+    sourceListingId: string
+    sourceName: string
+    rent: number
+    bedrooms: number
+    bathrooms: number
+    squareFeet: number
+    elevator: FeatureValue
+    laundry: LaundryValue
+    doorman: FeatureValue
+    liveInSuper: FeatureValue
+    dishwasher: FeatureValue
+    unitNumber: string
+    description: string
+    listingStatus: string
+    confidence: Confidence
 }
 
 export interface Preferences {
-  budgetMin: number;
-  budgetMax: number;
-  squareFeetMin: number;
-  squareFeetIdeal: number;
-  bedroomsMin: number;
-  bedroomsMax: number;
-  bathroomsMin: number;
-  bathroomsMax: number;
-  elevatorImportance: Importance;
-  laundryImportance: Importance;
-  laundryInUnitPreferred: boolean;
-  doormanImportance: Importance;
-  liveInSuperImportance: Importance;
-  dishwasherImportance: Importance;
-  poiRadiusMiles: number;
-  commuteDestination: string;
-  commuteArriveByHour: number;
-  commuteArriveByMinute: number;
+    budgetMin: number
+    budgetMax: number
+    squareFeetMin: number
+    squareFeetIdeal: number
+    bedroomsMin: number
+    bedroomsMax: number
+    bathroomsMin: number
+    bathroomsMax: number
+    elevatorImportance: Importance
+    laundryImportance: Importance
+    laundryInUnitPreferred: boolean
+    doormanImportance: Importance
+    liveInSuperImportance: Importance
+    dishwasherImportance: Importance
+    poiRadiusMiles: number
+    commuteDestination: string
+    commuteArriveByHour: number
+    commuteArriveByMinute: number
 }
 
 export interface FiltersState {
-  showRejected: boolean;
-  hideMustHaveFailures: boolean;
-  showOnlyShortlisted: boolean;
-  showTouredOnly: boolean;
+    showRejected: boolean
+    hideMustHaveFailures: boolean
+    showOnlyShortlisted: boolean
+    showTouredOnly: boolean
 }
 
 export interface RefreshResultSuccess {
-  id: number;
-  success: true;
-  apartment: Apartment;
-  error?: string;
+    id: number
+    success: true
+    apartment: Apartment
+    error?: string
 }
 
 export interface RefreshResultFailure {
-  id: number;
-  success: false;
-  error: string;
-  apartment?: never;
+    id: number
+    success: false
+    error: string
+    apartment?: never
 }
 
-export type RefreshResultItem = RefreshResultSuccess | RefreshResultFailure;
+export type RefreshResultItem = RefreshResultSuccess | RefreshResultFailure
 
 export interface BatchRefreshResponse {
-  results: RefreshResultItem[];
+    results: RefreshResultItem[]
 }
 
 export interface ApartmentDraft extends Apartment {}
