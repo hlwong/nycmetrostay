@@ -18,11 +18,11 @@
 
 ## 3. Extract comparison table components
 
-- [ ] 3.1 Create `frontend/src/components/comparison/` directory
-- [ ] 3.2 Move `ComparisonRow` (lines 1189-1236) to `ComparisonRow.tsx`
-- [ ] 3.3 Move `renderCell` (lines 1239-1460) and its helpers (`formatContextRadiusSummary`, `renderContextFreshness`) to `CellRenderers.tsx`
-- [ ] 3.4 Create a thin `ComparisonTable.tsx` wrapper for the main table JSX section in App (the `<table>` block with header, rows, footer) — or keep the table JSX in App.tsx and just extract the row/cell components if the table itself is tightly coupled to App state
-- [ ] 3.5 Update imports in `App.tsx`
+- [x] 3.1 Create `frontend/src/components/comparison/` directory
+- [x] 3.2 Move `ComparisonRow` (lines 1189-1236) to `ComparisonRow.tsx`
+- [x] 3.3 Move `renderCell` (lines 1239-1460) and its helpers (`formatContextRadiusSummary`, `renderContextFreshness`) to `CellRenderers.tsx`
+- [x] 3.4 Create a thin `ComparisonTable.tsx` wrapper for the main table JSX section in App (the `<table>` block with header, rows, footer) — or keep the table JSX in App.tsx and just extract the row/cell components if the table itself is tightly coupled to App state
+- [x] 3.5 Update imports in `App.tsx`
 - [ ] 3.6 Run `npx tsc -b` and `npm test`
 - [ ] 3.7 Commit: `refactor(frontend): extract comparison table components to components/comparison/`
 
