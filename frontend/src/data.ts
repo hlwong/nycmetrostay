@@ -1,4 +1,11 @@
-import type { Apartment, RefreshDomain } from "./types"
+import type { Apartment, FiltersState, RefreshDomain } from "./types"
+
+export const defaultFilters: FiltersState = {
+    showRejected: false,
+    hideMustHaveFailures: false,
+    showOnlyShortlisted: false,
+    showTouredOnly: false,
+}
 
 export const defaultRefreshDomains: RefreshDomain[] = [
     "vendor",
