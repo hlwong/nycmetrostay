@@ -17,7 +17,7 @@ import {
 } from "../workbench"
 import { applyVendorSuggestion } from "../apartment-utils"
 
-function TagList({
+export function TagList({
     tone,
     values,
 }: {
@@ -638,4 +638,6 @@ function RatingInput({
         </label>
     )
 }
+
+export default ApartmentDrawer
 

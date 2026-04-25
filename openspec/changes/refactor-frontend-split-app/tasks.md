@@ -1,10 +1,10 @@
 ## 1. Extract ApartmentDrawer (and its children)
 
-- [ ] 1.1 Create `frontend/src/components/ApartmentDrawer.tsx` and move the `ApartmentDrawer` function (~570 lines, lines 1524-2098 of App.tsx)
-- [ ] 1.2 Move `RatingInput` (lines 2101-2127) into the same file — it's used only by the drawer
-- [ ] 1.3 Move `TagList` (lines 1506-1522) into the same file — it's used only by the drawer
-- [ ] 1.4 Ensure all imports in the new file are correct (React hooks, types from `../types`, workbench functions from `../workbench`)
-- [ ] 1.5 Replace the inline component in `App.tsx` with `import { ApartmentDrawer } from "./components/ApartmentDrawer"` and `<ApartmentDrawer ... />` usage
+- [x] 1.1 Create `frontend/src/components/ApartmentDrawer.tsx` and move the `ApartmentDrawer` function (~570 lines, lines 1524-2098 of App.tsx)
+- [x] 1.2 Move `RatingInput` (lines 2101-2127) into the same file — it's used only by the drawer
+- [x] 1.3 Move `TagList` (lines 1506-1522) into the same file — it's used only by the drawer
+- [x] 1.4 Ensure all imports in the new file are correct (React hooks, types from `../types`, workbench functions from `../workbench`)
+- [x] 1.5 Replace the inline component in `App.tsx` with `import { ApartmentDrawer } from "./components/ApartmentDrawer"` and `<ApartmentDrawer ... />` usage
 - [ ] 1.6 Run `npx tsc -b` to verify no type errors, run `npm test` to verify tests pass
 - [ ] 1.7 Commit: `refactor(frontend): extract ApartmentDrawer, RatingInput, TagList to components/`
 
