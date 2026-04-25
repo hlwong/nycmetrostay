@@ -3,7 +3,7 @@ services:
     build:
       context: ./backend
     environment:
-      BACKEND_ADDRESS: :8080
+      BACKEND_ADDRESS: :8000
       FRONTEND_ORIGIN: http://localhost:5173
       DATABASE_PATH: /app/data/nycmetrostay.db
       GEOAPIFY_API_KEY: ${GEOAPIFY_API_KEY:-}
@@ -11,7 +11,7 @@ services:
       OPENROUTESERVICE_API_KEY: ${OPENROUTESERVICE_API_KEY:-}
       RENTCAST_API_KEY: ${RENTCAST_API_KEY:-}
     ports:
-      - "8080:8080"
+      - "8000:8000"
     volumes:
       - backend-data:/app/data
 
@@ -19,7 +19,7 @@ services:
     build:
       context: ./frontend
     environment:
-      VITE_BACKEND_TARGET: http://backend:8080
+      VITE_BACKEND_TARGET: http://backend:8000
     depends_on:
       - backend
     ports:

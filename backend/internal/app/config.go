@@ -19,7 +19,7 @@ func LoadConfig() Config {
 	wd, _ := os.Getwd()
 	dbPath := envOr("DATABASE_PATH", filepath.Join(wd, "data", "nycmetrostay.db"))
 	return Config{
-		Address:             envOr("BACKEND_ADDRESS", ":8080"),
+		Address:             envOr("BACKEND_ADDRESS", ":8000"),
 		FrontendOrigin:      envOr("FRONTEND_ORIGIN", "http://localhost:5173"),
 		DatabasePath:        dbPath,
 		GeoapifyAPIKey:      os.Getenv("GEOAPIFY_API_KEY"),
