@@ -131,39 +131,39 @@ func TestLegacyPayloadUsedWhenDedicatedIsAbsent(t *testing.T) {
 }
 
 func TestLocationFitNormalizesWhenCommuteMissing(t *testing.T) {
-    // All inputs present: should give same result as before (36)
-    apartment := &models.Apartment{}
-    apartment.CommutePayloadJSON = `{"minutes":38}`
-    apartment.SubwayScoringPayloadJSON = `{"nearestMinutes":7,"nearbyLines":2}`
-    apartment.POIScoringPayloadJSON = `{"nearestMinutes":{"grocery":6,"pharmacy":11},"essentialsNearbyCount":3}`
-    apartment.POIDisplayPayloadJSON = `{"radiusMiles":1,"counts":{},"nearestMinutes":{}}`
-    Apply(apartment, models.DefaultPreferences())
+	// All inputs present: should give same result as before (36)
+	apartment := &models.Apartment{}
+	apartment.CommutePayloadJSON = `{"minutes":38}`
+	apartment.SubwayScoringPayloadJSON = `{"nearestMinutes":7,"nearbyLines":2}`
+	apartment.POIScoringPayloadJSON = `{"nearestMinutes":{"grocery":6,"pharmacy":11},"essentialsNearbyCount":3}`
+	apartment.POIDisplayPayloadJSON = `{"radiusMiles":1,"counts":{},"nearestMinutes":{}}`
+	Apply(apartment, models.DefaultPreferences())
 
-    if apartment.LocationFit != 36 {
-        t.Fatalf("expected location fit 36 with all inputs, got %d", apartment.LocationFit)
-    }
+	if apartment.LocationFit != 36 {
+		t.Fatalf("expected location fit 36 with all inputs, got %d", apartment.LocationFit)
+	}
 
-    // Commute missing: should normalize using only subway+essentials
-    apartment2 := &models.Apartment{}
-    apartment2.SubwayScoringPayloadJSON = `{"nearestMinutes":7,"nearbyLines":2}`
-    apartment2.POIScoringPayloadJSON = `{"nearestMinutes":{"grocery":6,"pharmacy":11},"essentialsNearbyCount":3}`
-    apartment2.POIDisplayPayloadJSON = `{"radiusMiles":1,"counts":{},"nearestMinutes":{}}`
-    Apply(apartment2, models.DefaultPreferences())
+	// Commute missing: should normalize using only subway+essentials
+	apartment2 := &models.Apartment{}
+	apartment2.SubwayScoringPayloadJSON = `{"nearestMinutes":7,"nearbyLines":2}`
+	apartment2.POIScoringPayloadJSON = `{"nearestMinutes":{"grocery":6,"pharmacy":11},"essentialsNearbyCount":3}`
+	apartment2.POIDisplayPayloadJSON = `{"radiusMiles":1,"counts":{},"nearestMinutes":{}}`
+	Apply(apartment2, models.DefaultPreferences())
 
-    // subwayPoints=10 (8+2), essentialsPoints=10 (6+2+2)
-    // earned=20, available=30 → 50*20/30 = 33.33 → rounds to 33
-    if apartment2.LocationFit != 33 {
-        t.Fatalf("expected location fit 33 with commute missing (normalized), got %d", apartment2.LocationFit)
-    }
+	// subwayPoints=10 (8+2), essentialsPoints=10 (6+2+2)
+	// earned=20, available=30 → 50*20/30 = 33.33 → rounds to 33
+	if apartment2.LocationFit != 33 {
+		t.Fatalf("expected location fit 33 with commute missing (normalized), got %d", apartment2.LocationFit)
+	}
 
-    // All inputs missing: should be 0
-    apartment3 := &models.Apartment{}
-    apartment3.POIDisplayPayloadJSON = `{"radiusMiles":1,"counts":{},"nearestMinutes":{}}`
-    Apply(apartment3, models.DefaultPreferences())
+	// All inputs missing: should be 0
+	apartment3 := &models.Apartment{}
+	apartment3.POIDisplayPayloadJSON = `{"radiusMiles":1,"counts":{},"nearestMinutes":{}}`
+	Apply(apartment3, models.DefaultPreferences())
 
-    if apartment3.LocationFit != 0 {
-        t.Fatalf("expected location fit 0 with no inputs, got %d", apartment3.LocationFit)
-    }
+	if apartment3.LocationFit != 0 {
+		t.Fatalf("expected location fit 0 with no inputs, got %d", apartment3.LocationFit)
+	}
 }
 
 func TestConfidenceWithRouteBasedProviders(t *testing.T) {
@@ -195,9 +195,9 @@ func TestConfidenceWithHaversineFallback(t *testing.T) {
 	commute := models.CommuteResult{Minutes: 38, Provider: ""} // empty = haversine fallback
 	subway := models.SubwayScoringResult{NearestMinutes: 7, NearbyLines: 2, Provider: "route-based"}
 	poi := models.POIScoringResult{
-		NearestMinutes: map[string]int{"grocery": 6, "pharmacy": 11},
+		NearestMinutes:        map[string]int{"grocery": 6, "pharmacy": 11},
 		EssentialsNearbyCount: 3,
-		Provider:          "", // empty = haversine fallback
+		Provider:              "", // empty = haversine fallback
 	}
 
 	// Call confidence directly (not via Apply which sets Provider from JSON)
