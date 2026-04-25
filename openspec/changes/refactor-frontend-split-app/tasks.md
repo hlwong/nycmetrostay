@@ -28,13 +28,13 @@
 
 ## 4. Extract custom hooks
 
-- [ ] 4.1 Create `frontend/src/hooks/useApartments.ts` — extract apartment state (`apartments`, `dataSource`, `loading`), `loadApartments` effect, `handleSaveApartment`, `handleRefresh`, `handleRefreshVisible`
-- [ ] 4.2 Create `frontend/src/hooks/useFilters.ts` — extract `filters`, `sortDimension`, `selectedIds`, `updateFilter`, `toggleSelectVisible`, `toggleSelectedApartment`, `sortedAndFilteredApartments`
-- [ ] 4.3 Create `frontend/src/hooks/useDrawer.ts` — extract `drawerOpen`, `drawerMode`, `drawerApartmentId`, `openDrawer`, `closeDrawer`, `activeDrawerApartment`, Escape key effect
-- [ ] 4.4 Create `frontend/src/hooks/usePreferences.ts` — extract `preferences`, `handleSavePreferences` (or fold into useApartments if tightly coupled)
-- [ ] 4.5 Update `App.tsx` to use hooks: `const { apartments, save, refresh } = useApartments()`, etc.
-- [ ] 4.6 App.tsx should be ~200 lines at this point — primarily the render JSX with hooks providing data/actions
-- [ ] 4.7 Run `npx tsc -b` and `npm test`
+- [x] 4.1 Create `frontend/src/hooks/useApartments.ts` — extract apartment state (`apartments`, `dataSource`, `loading`), `loadApartments` effect, `handleSaveApartment`, `handleRefresh`, `handleRefreshVisible`
+- [x] 4.2 Create `frontend/src/hooks/useFilters.ts` — extract `filters`, `sortDimension`, `selectedIds`, `updateFilter`, `toggleSelectVisible`, `toggleSelectedApartment`, `sortedAndFilteredApartments`
+- [x] 4.3 Create `frontend/src/hooks/useDrawer.ts` — extract `drawerOpen`, `drawerMode`, `drawerApartmentId`, `openDrawer`, `closeDrawer`, `activeDrawerApartment`, Escape key effect
+- [x] 4.4 Create `frontend/src/hooks/usePreferences.ts` — extract `preferences`, `handleSavePreferences` (or fold into useApartments if tightly coupled)
+- [x] 4.5 Update `App.tsx` to use hooks: `const { apartments, save, refresh } = useApartments()`, etc.
+- [x] 4.6 App.tsx should be ~200 lines at this point — primarily the render JSX with hooks providing data/actions
+- [x] 4.7 Run `npx tsc -b` and `npm test`
 - [ ] 4.8 Commit: `refactor(frontend): extract custom hooks (useApartments, useFilters, useDrawer)`
 
 ## 5. Final cleanup

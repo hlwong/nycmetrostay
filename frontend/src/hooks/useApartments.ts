@@ -1,0 +1,199 @@
+import { useEffect, useState } from "react"
+import type {
+    Apartment,
+    ApartmentDraft,
+    RefreshDomain,
+    RefreshResultItem,
+} from "../types"
+import type { DataSource } from "../api"
+import { loadApartments, refreshApartments, saveApartment } from "../api"
+import { normalizeApartment } from "../apartment-utils"
+
+export interface UseApartmentsReturn {
+    apartments: Apartment[]
+    dataSource: DataSource
+    loading: boolean
+    saving: boolean
+    setSaving: (saving: boolean) => void
+    refreshDomains: RefreshDomain[]
+    setRefreshDomains: (domains: RefreshDomain[]) => void
+    handleSaveApartment: (
+        draft: ApartmentDraft,
+        isNew: boolean,
+        closeDrawer: () => void
+    ) => Promise<void>
+    handleRefresh: (
+        apartmentIds: number[],
+        domains: RefreshDomain[]
+    ) => Promise<void>
+    handleRefreshVisible: (
+        sortedAndFilteredApartments: Apartment[]
+    ) => Promise<void>
+}
+
+export function useApartments({
+    initialApartments,
+    initialSource,
+    setFlashMessage,
+    setErrorState,
+}: {
+    initialApartments?: Apartment[]
+    initialSource?: DataSource
+    setFlashMessage: (msg: string) => void
+    setErrorState: (
+        state: { message: string; retry?: () => void } | null
+    ) => void
+}): UseApartmentsReturn {
+    const [apartments, setApartments] = useState<Apartment[]>(
+        initialApartments ?? []
+    )
+    const [dataSource, setDataSource] = useState<DataSource>(
+        initialSource ?? "demo"
+    )
+    const [loading, setLoading] = useState<boolean>(initialApartments == null)
+    const [saving, setSaving] = useState(false)
+    const [refreshDomains, setRefreshDomains] = useState<RefreshDomain[]>([
+        "vendor",
+        "geocode",
+        "commute",
+        "subway",
+        "poi",
+    ])
+
+    // Load apartments on mount
+    useEffect(() => {
+        if (initialApartments != null) {
+            return
+        }
+
+        let cancelled = false
+        setLoading(true)
+
+        loadApartments()
+            .then(({ apartments: loadedApartments, source }) => {
+                if (cancelled) {
+                    return
+                }
+
+                setApartments(loadedApartments)
+                setDataSource(source)
+            })
+            .finally(() => {
+                if (!cancelled) {
+                    setLoading(false)
+                }
+            })
+
+        return () => {
+            cancelled = true
+        }
+    }, [initialApartments])
+
+    async function handleSaveApartment(
+        draft: ApartmentDraft,
+        isNew: boolean,
+        closeDrawer: () => void
+    ) {
+        setSaving(true)
+
+        try {
+            const normalized = normalizeApartment(draft)
+            const { apartment, source } = await saveApartment(normalized, isNew)
+            setDataSource(source)
+
+            setApartments((current) =>
+                isNew
+                    ? [...current, apartment]
+                    : current.map((item) =>
+                          item.id === apartment.id ? apartment : item
+                      )
+            )
+            setFlashMessage(
+                isNew
+                    ? "Apartment added to the workbench."
+                    : "Apartment updated."
+            )
+            closeDrawer()
+        } catch {
+            setErrorState({
+                message: `Failed to ${isNew ? "add" : "update"} apartment. Please try again.`,
+                retry: () => handleSaveApartment(draft, isNew, closeDrawer),
+            })
+        } finally {
+            setSaving(false)
+        }
+    }
+
+    async function handleRefresh(
+        apartmentIds: number[],
+        domains: RefreshDomain[]
+    ) {
+        if (apartmentIds.length === 0) {
+            return
+        }
+
+        try {
+            const result = await refreshApartments(apartmentIds, domains)
+            setDataSource(result.source)
+
+            // Build a map of successfully refreshed apartments.
+            const successMap = new Map<number, Apartment>()
+            let failedCount = 0
+            if (result.results) {
+                for (const item of result.results) {
+                    if (item.success) {
+                        successMap.set(item.id, item.apartment)
+                    } else {
+                        failedCount++
+                    }
+                }
+            }
+
+            setApartments((current) => {
+                return current.map(
+                    (apartment) => successMap.get(apartment.id) ?? apartment
+                )
+            })
+
+            if (failedCount > 0) {
+                setFlashMessage(
+                    `Refresh completed with ${failedCount} failure${failedCount > 1 ? "s" : ""}.`
+                )
+            } else {
+                setFlashMessage(
+                    apartmentIds.length === 1
+                        ? "Apartment refresh requested."
+                        : `Refresh requested for ${apartmentIds.length} apartments.`
+                )
+            }
+        } catch {
+            setErrorState({
+                message: `Failed to refresh ${apartmentIds.length} apartment${apartmentIds.length > 1 ? "s" : ""}. Tap to retry.`,
+                retry: () => handleRefresh(apartmentIds, domains),
+            })
+        }
+    }
+
+    async function handleRefreshVisible(
+        sortedAndFilteredApartments: Apartment[]
+    ) {
+        if (sortedAndFilteredApartments.length === 0) {
+            return
+        }
+        const ids = sortedAndFilteredApartments.map((a) => a.id)
+        await handleRefresh(ids, refreshDomains)
+    }
+
+    return {
+        apartments,
+        dataSource,
+        loading,
+        saving,
+        setSaving,
+        refreshDomains,
+        setRefreshDomains,
+        handleSaveApartment,
+        handleRefresh,
+        handleRefreshVisible,
+    }
+}

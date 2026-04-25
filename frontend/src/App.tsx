@@ -1,14 +1,6 @@
-import { useEffect, useMemo, useState } from "react"
+import { useState } from "react"
 import { defaultRefreshDomains, defaultVisibleRows } from "./data"
-import {
-    defaultPreferences,
-    loadApartments,
-    loadPreferences,
-    refreshApartments,
-    saveApartment,
-    savePreferences,
-    type DataSource,
-} from "./api"
+import { defaultPreferences, type DataSource } from "./api"
 import type {
     Apartment,
     ApartmentDraft,
@@ -26,15 +18,10 @@ import {
     formatContextRadiusSummary,
 } from "./components/comparison/CellRenderers"
 import {
-    compareApartments,
-    computeFinalDecisionScore,
-    computeReviewAdjustment,
     confidenceLabels,
-    filterApartments,
     formatBedsBaths,
     formatCount,
     formatCurrency,
-    formatPricePerSqft,
     formatFeatureValue,
     formatLaundryValue,
     formatMinutes,
@@ -43,16 +30,16 @@ import {
     formatTimestamp,
     getBestAvailableLabel,
     getBestAvailableScore,
-    getSortComparator,
-    joinTagString,
-    mustHaveLabels,
     refreshDomainLabels,
     sortLabels,
-    splitTagString,
     workflowLabels,
 } from "./workbench"
 import type { SortDimension } from "./workbench"
-import { createBlankApartment, normalizeApartment } from "./apartment-utils"
+import { useApartments } from "./hooks/useApartments"
+import { useFilters } from "./hooks/useFilters"
+import { useDrawer } from "./hooks/useDrawer"
+import { usePreferences } from "./hooks/usePreferences"
+import { useAppState } from "./hooks/useAppState"
 
 // Scoring-critical POI categories that directly affect Location Fit.
 // All other categories (bodega, shopping, parks, etc.) are context-only and should be visually muted.
@@ -71,279 +58,76 @@ interface AppProps {
 }
 
 function App({ initialApartments, initialSource }: AppProps) {
-    const [apartments, setApartments] = useState<Apartment[]>(
-        initialApartments ?? []
-    )
-    const [dataSource, setDataSource] = useState<DataSource>(
-        initialSource ?? "demo"
-    )
-    const [loading, setLoading] = useState<boolean>(initialApartments == null)
-    const [filters, setFilters] = useState<FiltersState>(defaultFilters)
-    const [sortDimension, setSortDimension] = useState<SortDimension>("score")
-    const [selectedIds, setSelectedIds] = useState<number[]>([])
-    const [refreshDomains, setRefreshDomains] = useState<RefreshDomain[]>(
-        defaultRefreshDomains
-    )
-    const [preferences, setPreferences] =
-        useState<Preferences>(defaultPreferences)
-    const [drawerOpen, setDrawerOpen] = useState(false)
-    const [drawerMode, setDrawerMode] = useState<DrawerMode>("add")
-    const [drawerApartmentId, setDrawerApartmentId] = useState<number | null>(
-        null
-    )
-    const [flashMessage, setFlashMessage] = useState<string>("")
-    const [errorState, setErrorState] = useState<{
-        message: string
-        retry?: () => void
-    } | null>(null)
-    const [saving, setSaving] = useState(false)
+    const {
+        apartments,
+        dataSource,
+        loading,
+        saving,
+        setSaving,
+        refreshDomains,
+        setRefreshDomains,
+        handleSaveApartment: handleSaveApartmentHook,
+        handleRefresh: handleRefreshHook,
+        handleRefreshVisible: handleRefreshVisibleHook,
+    } = useApartments({
+        initialApartments,
+        initialSource,
+        setFlashMessage: () => {},
+        setErrorState: () => {},
+    })
 
-    // Drawer Escape key handler
-    useEffect(() => {
-        function handleKeyDown(event: KeyboardEvent) {
-            if (event.key === "Escape" && drawerOpen) {
-                closeDrawer()
-            }
-        }
-        document.addEventListener("keydown", handleKeyDown)
-        return () => document.removeEventListener("keydown", handleKeyDown)
-    }, [drawerOpen])
+    const {
+        filters,
+        sortDimension,
+        setSortDimension,
+        selectedIds,
+        sortedAndFilteredApartments,
+        selectedVisibleIds,
+        selectedCount,
+        updateFilter,
+        toggleRefreshDomain,
+        toggleSelectedApartment,
+        toggleSelectVisible,
+    } = useFilters(apartments)
 
-    useEffect(() => {
-        if (initialApartments != null) {
-            return
-        }
+    const {
+        drawerOpen,
+        drawerMode,
+        activeDrawerApartment,
+        openDrawer,
+        closeDrawer,
+    } = useDrawer(apartments)
 
-        let cancelled = false
-        setLoading(true)
+    const {
+        preferences,
+        setPreferences,
+        handleSavePreferences: handleSavePreferencesHook,
+    } = usePreferences()
 
-        loadApartments()
-            .then(({ apartments: loadedApartments, source }) => {
-                if (cancelled) {
-                    return
-                }
+    const { flashMessage, errorState, setFlashMessage, setErrorState } =
+        useAppState()
 
-                setApartments(loadedApartments)
-                setDataSource(source)
-            })
-            .finally(() => {
-                if (!cancelled) {
-                    setLoading(false)
-                }
-            })
-
-        loadPreferences().then(({ preferences: loadedPreferences }) => {
-            if (!cancelled) {
-                setPreferences(loadedPreferences)
-            }
-        })
-
-        return () => {
-            cancelled = true
-        }
-    }, [initialApartments])
-
-    const sortedAndFilteredApartments = useMemo(() => {
-        return filterApartments(
-            [...apartments].sort(getSortComparator(sortDimension)),
-            filters
-        )
-    }, [apartments, filters, sortDimension])
-
-    const selectedVisibleIds = selectedIds.filter((id) =>
-        sortedAndFilteredApartments.some((apartment) => apartment.id === id)
-    )
-    const selectedCount = selectedIds.length
-
-    const activeDrawerApartment = useMemo(() => {
-        if (!drawerOpen) {
-            return null
-        }
-
-        if (drawerMode === "add") {
-            const nextId =
-                apartments.reduce(
-                    (max, apartment) => Math.max(max, apartment.id),
-                    100
-                ) + 1
-            return createBlankApartment(nextId)
-        }
-
-        return (
-            apartments.find(
-                (apartment) => apartment.id === drawerApartmentId
-            ) ?? null
-        )
-    }, [apartments, drawerApartmentId, drawerMode, drawerOpen])
-
-    function updateFilter<K extends keyof FiltersState>(
-        key: K,
-        value: FiltersState[K]
-    ) {
-        setFilters((current) => ({
-            ...current,
-            [key]: value,
-        }))
-    }
-
-    function toggleRefreshDomain(domain: RefreshDomain) {
-        setRefreshDomains((current) => {
-            if (current.includes(domain)) {
-                if (current.length === 1) {
-                    return current
-                }
-
-                return current.filter((item) => item !== domain)
-            }
-
-            return [...current, domain]
-        })
-    }
-
-    function toggleSelectedApartment(apartmentId: number) {
-        setSelectedIds((current) =>
-            current.includes(apartmentId)
-                ? current.filter((id) => id !== apartmentId)
-                : [...current, apartmentId]
-        )
-    }
-
-    function toggleSelectVisible() {
-        if (
-            selectedVisibleIds.length === sortedAndFilteredApartments.length &&
-            sortedAndFilteredApartments.length > 0
-        ) {
-            setSelectedIds((current) =>
-                current.filter((id) => !selectedVisibleIds.includes(id))
-            )
-            return
-        }
-
-        setSelectedIds((current) =>
-            Array.from(
-                new Set([
-                    ...current,
-                    ...sortedAndFilteredApartments.map(
-                        (apartment) => apartment.id
-                    ),
-                ])
-            )
-        )
-    }
-
-    function openDrawer(mode: DrawerMode, apartmentId?: number) {
-        setDrawerMode(mode)
-        setDrawerApartmentId(apartmentId ?? null)
-        setDrawerOpen(true)
-    }
-
-    function closeDrawer() {
-        setDrawerOpen(false)
-        setDrawerApartmentId(null)
-    }
-
+    // Wire hooks together for App-specific handlers
     async function handleSaveApartment(draft: ApartmentDraft, isNew: boolean) {
         setSaving(true)
-
-        try {
-            const normalized = normalizeApartment(draft)
-            const { apartment, source } = await saveApartment(normalized, isNew)
-            setErrorState(null)
-            setApartments((current) =>
-                isNew
-                    ? [...current, apartment]
-                    : current.map((item) =>
-                          item.id === apartment.id ? apartment : item
-                      )
-            )
-            setDataSource(source)
-            setFlashMessage(
-                isNew
-                    ? "Apartment added to the workbench."
-                    : "Apartment updated."
-            )
-            closeDrawer()
-        } catch {
-            setErrorState({
-                message: `Failed to ${isNew ? "add" : "update"} apartment. Please try again.`,
-                retry: () => handleSaveApartment(draft, isNew),
-            })
-        } finally {
-            setSaving(false)
-        }
+        await handleSaveApartmentHook(draft, isNew, closeDrawer)
+        setSaving(false)
     }
 
     async function handleRefresh(apartmentIds: number[]) {
-        if (apartmentIds.length === 0) {
-            return
-        }
-
-        try {
-            const {
-                results,
-                apartments: refreshed,
-                source,
-            } = await refreshApartments(apartmentIds, refreshDomains)
-            setErrorState(null)
-            setDataSource(source)
-
-            // Build a map of successfully refreshed apartments.
-            const successMap = new Map<number, Apartment>()
-            let failedCount = 0
-            if (results) {
-                for (const item of results) {
-                    if (item.success) {
-                        successMap.set(item.id, item.apartment)
-                    } else {
-                        failedCount++
-                    }
-                }
-            }
-
-            setApartments((current) => {
-                return current.map(
-                    (apartment) => successMap.get(apartment.id) ?? apartment
-                )
-            })
-
-            if (failedCount > 0) {
-                setFlashMessage(
-                    `Refresh completed with ${failedCount} failure${failedCount > 1 ? "s" : ""}.`
-                )
-            } else {
-                setFlashMessage(
-                    apartmentIds.length === 1
-                        ? "Apartment refresh requested."
-                        : `Refresh requested for ${apartmentIds.length} apartments.`
-                )
-            }
-        } catch {
-            setErrorState({
-                message: `Failed to refresh ${apartmentIds.length} apartment${apartmentIds.length > 1 ? "s" : ""}. Tap to retry.`,
-                retry: () => handleRefresh(apartmentIds),
-            })
-        }
+        await handleRefreshHook(apartmentIds, refreshDomains)
     }
 
     async function handleRefreshVisible() {
-        if (sortedAndFilteredApartments.length === 0) {
-            return
-        }
-
-        const ids = sortedAndFilteredApartments.map((a) => a.id)
-        await handleRefresh(ids)
+        await handleRefreshVisibleHook(sortedAndFilteredApartments)
     }
 
-    async function handleSavePreferences(nextPreferences: Preferences) {
-        const { source } = await savePreferences(nextPreferences)
-        setPreferences(nextPreferences)
-        setDataSource(source)
-        const { apartments: loadedApartments, source: apartmentSource } =
-            await loadApartments()
-        setApartments(loadedApartments)
-        setDataSource(apartmentSource)
-        setFlashMessage(
-            "Preferences saved. Apartments rescored using the latest settings."
+    async function handleSavePreferencesWrapper(nextPreferences: Preferences) {
+        await handleSavePreferencesHook(
+            nextPreferences,
+            () => {},
+            () => {},
+            setFlashMessage
         )
     }
 
@@ -583,7 +367,7 @@ function App({ initialApartments, initialSource }: AppProps) {
 
                 <PreferencesPanel
                     preferences={preferences}
-                    onSave={handleSavePreferences}
+                    onSave={handleSavePreferencesWrapper}
                 />
             </section>
 
