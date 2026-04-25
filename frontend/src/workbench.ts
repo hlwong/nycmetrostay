@@ -327,7 +327,17 @@ export function computeFinalDecisionScore(apartment: Apartment): number | null {
 }
 
 export function formatTime(hour: number, minute: number): string {
-    const period = hour >= 12 ? 'PM' : 'AM'
+    const period = hour >= 12 ? "PM" : "AM"
     const displayHour = hour % 12 === 0 ? 12 : hour % 12
-    return `${displayHour}:${String(minute).padStart(2, '0')} ${period}`
+    return `${displayHour}:${String(minute).padStart(2, "0")} ${period}`
+}
+
+export function formatPricePerSqft(
+    rent: number | null,
+    squareFeet: number | null
+): string {
+    if (rent == null || squareFeet == null || squareFeet <= 0) {
+        return "N/A"
+    }
+    return `$${Math.round(rent / squareFeet)}/sqft`
 }

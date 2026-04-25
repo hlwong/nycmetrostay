@@ -26,6 +26,7 @@ import {
     formatBedsBaths,
     formatCount,
     formatCurrency,
+    formatPricePerSqft,
     formatFeatureValue,
     formatLaundryValue,
     formatMinutes,
@@ -1199,6 +1200,7 @@ function ComparisonRow({
     const labelMap: Record<(typeof defaultVisibleRows)[number], string> = {
         address: "Address",
         rent: "Rent",
+        pricePerSqft: "Price/sqft",
         bedsBaths: "Beds/Baths",
         status: "Status",
         searchFit: "Search Fit",
@@ -1260,6 +1262,12 @@ function renderCell(
                     <strong>{formatCurrency(apartment.rent)}</strong>
                     <span>{formatCount(apartment.squareFeet, "sq ft")}</span>
                 </>
+            )
+        case "pricePerSqft":
+            return (
+                <span>
+                    {formatPricePerSqft(apartment.rent, apartment.squareFeet)}
+                </span>
             )
         case "bedsBaths":
             return (
