@@ -1,15 +1,11 @@
+---
+name: repo-doc
+description: Generate and maintain modular developer documentation by analyzing the codebase. Creates ARCHITECTURE.md, API.md, DATABASE.md, FRONTEND.md, and SCORING.md in docs/.
+---
+
 # Repo Doc
 
 Generate and maintain modular developer documentation by analyzing the codebase.
-
----
-
-name: repo-doc
-description: Generate and maintain modular developer documentation by analyzing
-  the codebase. Creates ARCHITECTURE.md, API.md, DATABASE.md, FRONTEND.md, and
-  SCORING.md in docs/.
-
----
 
 ## Usage
 
