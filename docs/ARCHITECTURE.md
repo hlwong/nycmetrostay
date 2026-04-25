@@ -21,7 +21,7 @@ The app has two services communicating via HTTP.
 └──────────────────────────┼───────────────────────────────────────┘
                            │
 ┌──────────────────────────▼───────────────────────────────────────┐
-│  Backend (Go, :8080)                                             │
+│  Backend (Go, :8000)                                             │
 │  ┌────────────┐  ┌────────────┐  ┌────────────┐  ┌────────────┐│
 │  │  app/      │  │  data/     │  │  integrations/│ │  models/ ││
 │  │  (HTTP     │  │  (SQLite   │  │  (external  │  │  (structs)││
@@ -47,7 +47,7 @@ The app has two services communicating via HTTP.
 | Service | Port | Purpose |
 |---------|------|---------|
 | Frontend | 5173 | React desktop UI, Vite dev server |
-| Backend | 8080 | Go API, SQLite persistence |
+| Backend | 8000 | Go API, SQLite persistence |
 
 ## Backend Packages
 

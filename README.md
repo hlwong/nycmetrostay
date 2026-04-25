@@ -3,12 +3,35 @@
 Desktop-first apartment comparison workbench for NYC rentals.
 
 The app has two parts:
+
 - `backend/`: Go API with SQLite persistence
 - `frontend/`: React/Vite desktop UI
 
 It can run:
+
 - through `docker-compose`
 - or directly on your machine for local development
+
+## Prerequisites
+
+### Docker mode
+
+| Tool | Version | Why |
+|---|---|---|
+| Docker Desktop (or podman) | Any with Compose plugin v2+ | Container orchestration |
+
+### Local development mode
+
+| Tool | Version | Why |
+|---|---|---|
+| Go | 1.26+ (matches `backend/Dockerfile`) | Backend compilation |
+| Node.js | 25+ (matches `frontend/Dockerfile`) | Frontend bundling |
+| npm | Bundled with Node | Dependency management |
+
+### Both modes
+
+- ~500 MB disk space
+- Network access (for `go mod download`, `npm install`, Docker image pulls)
 
 ## API Keys
 
@@ -22,6 +45,7 @@ The app supports these external providers:
 | `RENTCAST_API_KEY` | RentCast | listing enrichment | optional |
 
 The app still starts without API keys, but external lookups will fall back or remain unavailable:
+
 - no `GEOAPIFY_API_KEY`: geocoding falls back to Nominatim
 - no `GOOGLE_MAPS_API_KEY`: commute routing is unavailable
 - no `OPENROUTESERVICE_API_KEY`: walking-route lookups fall back to public OSRM
@@ -37,24 +61,57 @@ Copy the example file:
 cp .env.example .env
 ```
 
-Then fill in any API keys you want to use.
+Then fill in any API keys you want to use. (All keys are optional — the app starts fine without them.)
 
 ### 2. Start the stack
 
 ```bash
-docker-compose up --build
+docker compose up --build
 ```
 
-### 3. Open the app
+**Expected output:**
 
-- frontend: `http://localhost:5173`
-- backend health: `http://localhost:8080/api/healthz`
+```text
+ ✓ Network nycmetrostay_default      Created
+ ✓ Volume nycmetrostay_backend-data  Created
+ ✓ Container nycmetrostay-backend-1  Started
+ ✓ Container nycmetrostay-frontend-1 Started
+
+ Attaching to backend-1, frontend-1
+
+ backend-1  | 2026/04/25 12:00:00 backend listening on :8000
+ frontend-1|   VITE v5.4.10  ready in 342 ms
+ frontend-1|   ➜  Local:   http://localhost:5173/
+ frontend-1|   ➜  Network:  http://172.17.0.2:5173/
+```
+
+**How you know it worked:**
+
+- Terminal shows both services attached with live logs
+- Backend says "listening on :8000"
+- Frontend shows the Vite "ready" message
+
+### 3. Verify
+
+In a separate terminal:
+
+```bash
+curl http://localhost:8000/api/healthz
+# → {"data":{"status":"ok"}}
+```
+
+Then open the frontend:
+
+- `http://localhost:5173` — empty workbench (no apartments yet). This is correct!
 
 ### 4. Stop the stack
 
 ```bash
-docker-compose down
+# Ctrl+C in the compose terminal, or:
+docker compose down
 ```
+
+Use `make down` instead of typing the full command. See the [Makefile](#makefile) section for all shortcuts.
 
 ## Local Development Setup
 
@@ -63,11 +120,12 @@ docker-compose down
 From `backend/`:
 
 ```bash
+source ../.env   # load API keys into shell
 go mod download
 go run .
 ```
 
-By default the backend listens on `:8080` and writes SQLite data to:
+By default the backend listens on `:8000` and writes SQLite data to:
 
 ```text
 backend/data/nycmetrostay.db
@@ -88,7 +146,164 @@ By default the frontend runs on:
 http://localhost:5173
 ```
 
-The Vite dev server proxies `/api` to the backend.
+The Vite dev server proxies `/api` to the backend at `localhost:8000`.
+
+## Networking: Docker vs Local
+
+How does the frontend talk to the backend? The answer depends on which mode you're running.
+
+### Docker mode
+
+```text
+  Browser                              Frontend container
+     │                                     │
+     │  http://localhost:5173              │
+     ▼                                     │
+  ┌─────────────────────┐                  │
+  │  VITE_BACKEND_TARGET │                  │
+  │  = http://backend:8000│                  │
+  │  (Docker internal DNS)│                  │
+  └─────────────────────┘                  │
+     │                                     │
+     ▼ (Docker internal network)            │
+  ┌─────────────────────┐                  │
+  │   Backend container  │                  │
+  │   :8000              │                  │
+  └─────────────────────┘                  │
+```
+
+The `VITE_BACKEND_TARGET=http://backend:8000` variable uses **Docker's internal DNS** — the frontend container resolves `backend` to the backend container's IP directly.
+
+### Local mode
+
+```text
+  Browser                              Vite dev server
+     │                                     │
+     │  http://localhost:5173              │
+     ▼                                     │
+  ┌─────────────────────┐                  │
+  │  Vite proxy config  │                  │
+  │  /api → localhost:8000│                 │
+  └─────────────────────┘                  │
+     │                                     │
+     ▼ (localhost)                          │
+  ┌─────────────────────┐                  │
+  │   go run .           │                  │
+  │   :8000              │                  │
+  └─────────────────────┘                  │
+```
+
+Vite's `proxy` config in `vite.config.ts` forwards all `/api/*` requests to `localhost:8000`. No Docker DNS involved.
+
+### The `.env` difference
+
+```text
+Docker mode:  docker-compose auto-discovers .env → passes vars to containers
+Local mode:   you must source .env manually (or export vars in your shell)
+```
+
+## Database & Data Lifecycle
+
+### How it starts
+
+On first boot, the backend automatically:
+
+1. Creates the SQLite database file (if it doesn't exist)
+2. Creates the schema (`CREATE TABLE IF NOT EXISTS`)
+3. Seeds a default preferences row (`id=1`)
+
+On subsequent boots:
+
+1. Runs any pending column-level migrations (e.g., `ALTER TABLE ADD COLUMN`)
+2. Preserves all existing data
+
+### Where the data lives
+
+| Mode | Location |
+|---|---|
+| Docker | Docker volume `nycmetrostay_backend-data`, mounted at `/app/data` inside the container |
+| Local | `backend/data/nycmetrostay.db` — plain file in the project tree |
+
+### Resetting the database
+
+**Docker:**
+
+```bash
+docker compose down -v   # ⚠️ destroys the volume and all data
+docker compose up --build  # fresh DB on next start
+```
+
+**Local:**
+
+```bash
+rm backend/data/nycmetrostay.db
+go run .   # auto-creates on next start
+```
+
+**Inspecting the database:**
+The backend Docker image is built from `debian:stable-slim` which lacks `sqlite3`. For Docker, copy the volume to a local path first. With local mode, any SQLite browser works directly.
+
+## Development Workflow
+
+### When to use which mode
+
+```text
+Use LOCAL dev when:    Use DOCKER when:
+───────────────────────────────────────────────────────────
+• Editing code          • Verifying both services work together
+• Want instant reload   • Testing on a fresh machine
+• Debugging with        • Demonstrating to someone
+  native tools          • CI/CD pipeline
+```
+
+### Typical workflow
+
+```text
+Active coding  ──────→  Local dev mode (fast, hot-reload)
+                        2 terminal tabs:
+                          backend: go run .
+                          frontend: npm run dev
+
+Integration test ──→  Docker compose (end-to-end)
+                        docker compose up --build
+
+Before commit  ──────→  Tests + format
+                        make test
+                        make fmt
+```
+
+### Hot-reload caveat
+
+In Docker mode, there is **no hot-reload**. You must rebuild to see changes:
+
+```bash
+make rebuild    # rebuilds images and restarts containers
+```
+
+In local mode, Vite dev server hot-reloads automatically.
+
+## Makefile
+
+A `Makefile` is provided at the project root for ergonomic command shortcuts. Run `make help` to see all targets.
+
+Key targets:
+
+| Target | Description |
+|---|---|
+| `make up` | Start all services (build if needed) |
+| `make down` | Stop services (keep data) |
+| `make reset` | ⚠️ Stop and destroy database volume |
+| `make rebuild` | Force rebuild without cache |
+| `make log` | Follow backend logs |
+| `make log-fe` | Follow frontend logs |
+| `make status` | Show running containers |
+| `make test` | Run both backend and frontend tests |
+| `make test-be` | Backend tests only |
+| `make test-fe` | Frontend tests only |
+| `make fmt` | Format all code (Go + TypeScript) |
+| `make health` | Check backend health endpoint |
+| `make shell` | Shell into running backend container |
+| `make pre-commit` | Format + test (run before git commit) |
 
 ## Environment Variables
 
@@ -96,7 +311,7 @@ The Vite dev server proxies `/api` to the backend.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `BACKEND_ADDRESS` | `:8080` | backend bind address |
+| `BACKEND_ADDRESS` | `:8000` | backend bind address |
 | `FRONTEND_ORIGIN` | `http://localhost:5173` | CORS origin |
 | `DATABASE_PATH` | `backend/data/nycmetrostay.db` | SQLite file path |
 | `GEOAPIFY_API_KEY` | empty | geocoding |
@@ -108,7 +323,7 @@ The Vite dev server proxies `/api` to the backend.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `VITE_BACKEND_TARGET` | `http://localhost:8080` | API proxy target for local/dev or container runtime |
+| `VITE_BACKEND_TARGET` | `http://localhost:8000` | API proxy target for local/dev or container runtime |
 
 ## Example `.env`
 
@@ -164,6 +379,17 @@ Docker runtime:
 ```bash
 docker-compose up --build
 ```
+
+## Troubleshooting
+
+| Problem | How to fix |
+|---|---|
+| **Port already in use** (`bind: address already in use`) | Something else is on `:8000` or `:5173`. Run `lsof -i :8000` to find the offender, or change ports in `docker-compose.yml` |
+| **Container won't build** | Check `docker compose logs backend`. Common causes: Go module mismatch, missing `go.sum`, network issues during `mod download` |
+| **External features unavailable** | API keys are empty — the app starts fine but lookups fail. Add keys to `.env` and `docker compose down && docker compose up --build` |
+| **CORS errors** | Check `FRONTEND_ORIGIN` env var matches your frontend URL |
+| **"database is locked"** | SQLite concurrency issue — don't have two backends writing to the same DB |
+| **Volume permission errors** | `docker compose down -v && docker compose up --build` to recreate the volume |
 
 ## Notes
 

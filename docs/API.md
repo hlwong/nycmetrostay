@@ -2,7 +2,7 @@
 
 # API Reference
 
-Base URL: `http://localhost:8080`
+Base URL: `http://localhost:8000`
 
 ## Apartments
 
