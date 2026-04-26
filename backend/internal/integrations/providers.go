@@ -34,7 +34,7 @@ func NewClients(geoapifyKey, googleMapsKey, openRouteServiceKey, rentCastKey str
 	return &Clients{httpClient: &http.Client{Timeout: 20 * time.Second}, geoapifyKey: geoapifyKey, googleMapsKey: googleMapsKey, openRouteServiceKey: openRouteServiceKey, rentCastKey: rentCastKey}
 }
 
-func (c *Clients) Refresh(ctx context.Context, apartment *models.Apartment, prefs models.Preferences, domains []models.RefreshDomain) error {
+func (c *Clients) Refresh(ctx context.Context, apartment *models.Apartment, prefs models.Preferences, domains []models.RefreshDomain) (error, []string) {
 	if len(domains) == 0 {
 		domains = []models.RefreshDomain{models.RefreshVendor, models.RefreshGeocode, models.RefreshCommute, models.RefreshSubway, models.RefreshPOI}
 	}
@@ -42,6 +42,7 @@ func (c *Clients) Refresh(ctx context.Context, apartment *models.Apartment, pref
 	for _, domain := range domains {
 		domainSet[domain] = true
 	}
+	var failedDomains []string
 	now := time.Now().UTC()
 	previousLat := apartment.Latitude
 	previousLon := apartment.Longitude
@@ -50,6 +51,8 @@ func (c *Clients) Refresh(ctx context.Context, apartment *models.Apartment, pref
 			apartment.VendorPayloadJSON = mustJSON(vendor)
 			apartment.VendorSuggestion = &vendor
 			apartment.VendorRefreshedAt = &now
+		} else {
+			failedDomains = append(failedDomains, string(models.RefreshVendor))
 		}
 	}
 	if domainSet[models.RefreshGeocode] {
@@ -59,6 +62,8 @@ func (c *Clients) Refresh(ctx context.Context, apartment *models.Apartment, pref
 			apartment.Longitude = geocode.Longitude
 			apartment.GeocodePayloadJSON = mustJSON(geocode)
 			apartment.GeocodedAt = &now
+		} else {
+			failedDomains = append(failedDomains, string(models.RefreshGeocode))
 		}
 	}
 	if coordinatesChanged(previousLat, previousLon, apartment.Latitude, apartment.Longitude) {
@@ -75,12 +80,14 @@ func (c *Clients) Refresh(ctx context.Context, apartment *models.Apartment, pref
 		apartment.POIRefreshedAt = nil
 	}
 	if apartment.Latitude == 0 || apartment.Longitude == 0 {
-		return nil
+		return nil, failedDomains
 	}
 	if domainSet[models.RefreshCommute] {
 		if commute, err := c.commute(ctx, apartment.Latitude, apartment.Longitude, prefs); err == nil {
 			apartment.CommutePayloadJSON = mustJSON(commute)
 			apartment.CommuteRefreshedAt = &now
+		} else {
+			failedDomains = append(failedDomains, string(models.RefreshCommute))
 		}
 	}
 	if domainSet[models.RefreshSubway] {
@@ -88,20 +95,29 @@ func (c *Clients) Refresh(ctx context.Context, apartment *models.Apartment, pref
 			apartment.SubwayScoringPayloadJSON = mustJSON(subway)
 			apartment.SubwayPayloadJSON = apartment.SubwayScoringPayloadJSON
 			apartment.SubwayRefreshedAt = &now
+		} else {
+			failedDomains = append(failedDomains, string(models.RefreshSubway))
 		}
 	}
 	if domainSet[models.RefreshPOI] {
-		if scoringPOI, err := c.poiScoring(ctx, apartment.Latitude, apartment.Longitude); err == nil {
+		if scoringPOI, err := c.poiScoring(ctx, apartment.Latitude, apartment.Longitude); err != nil {
+			failedDomains = append(failedDomains, string(models.RefreshPOI))
+		} else {
 			apartment.POIScoringPayloadJSON = mustJSON(scoringPOI)
 			apartment.POIScoringRefreshedAt = &now
 		}
-		if displayPOI, err := c.poiDisplay(ctx, apartment.Latitude, apartment.Longitude, prefs.POIRadiusMiles); err == nil {
+		if displayPOI, err := c.poiDisplay(ctx, apartment.Latitude, apartment.Longitude, prefs.POIRadiusMiles); err != nil {
+			failedDomains = append(failedDomains, string(models.RefreshPOI))
+		} else {
 			apartment.POIDisplayPayloadJSON = mustJSON(displayPOI)
 			apartment.POIDisplayRefreshedAt = &now
 			apartment.POIRefreshedAt = &now
 		}
 	}
-	return nil
+	if len(failedDomains) > 0 {
+		return fmt.Errorf("partial refresh: %s", strings.Join(failedDomains, ", ")), failedDomains
+	}
+	return nil, nil
 }
 
 func (c *Clients) fetchRentCast(ctx context.Context, address string) (models.VendorResult, error) {
@@ -335,7 +351,7 @@ func (c *Clients) poiScoring(ctx context.Context, lat, lon float64) (models.POIS
 		if distance <= (scoringRedundancyRadiusMiles/4.8)*60 {
 			essentialsNearbyCount++
 		}
-		cand := candidate{Identifier: fmt.Sprintf("%s-%d", category, idx), Name: firstNonEmpty(element.Tags["name"], strings.Title(category)), Latitude: element.Latitude(), Longitude: element.Longitude(), Distance: distance}
+		cand := candidate{Identifier: fmt.Sprintf("%s-%d", category, idx), Name: firstNonEmpty(element.Tags["name"], strings.ToUpper(category[:1])+category[1:]), Latitude: element.Latitude(), Longitude: element.Longitude(), Distance: distance}
 		if category == "grocery" {
 			groceryCandidates = append(groceryCandidates, cand)
 		} else {
@@ -424,6 +440,8 @@ func classifyPOI(tags map[string]string) string {
 		return "restaurant"
 	case leisure == "fitness_centre" || leisure == "sports_centre" || amenity == "gym":
 		return "gym"
+	case leisure == "park":
+		return "park"
 	case sport == "tennis":
 		return "tennis"
 	case amenity == "library":

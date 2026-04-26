@@ -23,7 +23,9 @@ func Apply(apartment *models.Apartment, prefs models.Preferences) {
 		NearestGroceryMinutes:  nearestMinutes(poiScoring.NearestMinutes, "grocery"),
 		NearestPharmacyMinutes: nearestMinutes(poiScoring.NearestMinutes, "pharmacy"),
 		EssentialsNearbyCount:  poiScoring.EssentialsNearbyCount,
-		WithinTenMinSubway:     subway.NearestMinutes > 0 && subway.NearestMinutes <= 10,
+		// WithinTenMinSubway is display-only; subway time bands already reward proximity
+		// (≤4 min gets max points), so this flag doesn't independently modify scoring.
+		WithinTenMinSubway: subway.NearestMinutes > 0 && subway.NearestMinutes <= 10,
 		POIContext: models.POIContext{
 			RadiusMiles:    poiDisplay.RadiusMiles,
 			Counts:         poiDisplay.Counts,

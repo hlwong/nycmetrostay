@@ -120,6 +120,94 @@ func seededApartment(prefs models.Preferences) *models.Apartment {
 	return apt
 }
 
+func TestValidateReviewRatings(t *testing.T) {
+	// Valid ratings
+	if err := validateReviewRatings(models.ReviewUpdateRequest{LayoutSpaceRating: 3, BuildingCommonRating: 5, StreetNoiseRating: 1, ValueAfterSeeingRating: 4}); err != nil {
+		t.Fatalf("expected no error for valid ratings: %v", err)
+	}
+
+	// Zero (cleared) allowed
+	if err := validateReviewRatings(models.ReviewUpdateRequest{LayoutSpaceRating: 0, BuildingCommonRating: 5}); err != nil {
+		t.Fatalf("expected no error for zero rating: %v", err)
+	}
+
+	// Out of range
+	if err := validateReviewRatings(models.ReviewUpdateRequest{LayoutSpaceRating: 7}); err == nil {
+		t.Fatalf("expected error for out-of-range rating")
+	} else if !bytes.Contains([]byte(err.Error()), []byte("layoutSpaceRating")) {
+		t.Fatalf("expected error to mention layoutSpaceRating: %s", err.Error())
+	}
+
+	// Negative
+	if err := validateReviewRatings(models.ReviewUpdateRequest{StreetNoiseRating: -1}); err == nil {
+		t.Fatalf("expected error for negative rating")
+	} else if !bytes.Contains([]byte(err.Error()), []byte("streetNoiseRating")) {
+		t.Fatalf("expected error to mention streetNoiseRating: %s", err.Error())
+	}
+
+	// Value 6
+	if err := validateReviewRatings(models.ReviewUpdateRequest{ValueAfterSeeingRating: 6}); err == nil {
+		t.Fatalf("expected error for rating 6")
+	}
+}
+
+// Note: Validation logic is tested in TestValidateReviewRatings (unit test).
+// HTTP-level review validation is covered by the handler calling validateReviewRatings.
+
+func TestScoringApplyIsIdempotent(t *testing.T) {
+	prefs := models.DefaultPreferences()
+	apt := seededApartment(prefs)
+
+	scoring.Apply(apt, prefs)
+	first := apt.SearchFitScore
+
+	scoring.Apply(apt, prefs)
+	second := apt.SearchFitScore
+
+	if first != second {
+		t.Fatalf("scoring.Apply not idempotent: first=%d, second=%d", first, second)
+	}
+}
+
+func TestScoresRecomputedFromStoredData(t *testing.T) {
+	// Simulate reading a stored apartment and recomputing scores.
+	// This tests that scoring.Apply correctly derives scores from payloads.
+	prefs := models.DefaultPreferences()
+	apt := &models.Apartment{
+		Rent:                     3800,
+		Bedrooms:                 2,
+		Bathrooms:                1.5,
+		SquareFeet:               820,
+		Elevator:                 models.FeatureYes,
+		Laundry:                  models.LaundryInBuilding,
+		SubwayScoringPayloadJSON: `{"nearestMinutes":7,"nearbyLines":2}`,
+		POIScoringPayloadJSON:    `{"nearestMinutes":{"grocery":6,"pharmacy":11},"essentialsNearbyCount":3}`,
+		POIDisplayPayloadJSON:    `{"radiusMiles":1,"counts":{},"nearestMinutes":{}}`,
+		CommutePayloadJSON:       `{"minutes":38}`,
+	}
+
+	// First apply
+	scoring.Apply(apt, prefs)
+	firstScore := apt.SearchFitScore
+
+	// Reset some fields to simulate stored data
+	apt.SearchFitScore = 0
+	apt.LocationFit = 0
+	apt.ApartmentSpecFit = 0
+	apt.Confidence = "low"
+
+	// Recompute from stored payloads
+	scoring.Apply(apt, prefs)
+	secondScore := apt.SearchFitScore
+
+	if firstScore != secondScore {
+		t.Fatalf("recompute mismatch: first=%d, second=%d", firstScore, secondScore)
+	}
+	if secondScore == 0 {
+		t.Fatalf("expected non-zero search fit score after recompute from payloads")
+	}
+}
+
 func newTestServer(t *testing.T) *Server {
 	t.Helper()
 	store, err := data.Open(filepath.Join(t.TempDir(), "app.db"))

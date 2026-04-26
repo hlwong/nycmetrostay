@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"sort"
@@ -174,6 +175,14 @@ func (s *Server) handleListApartments(w http.ResponseWriter, r *http.Request) {
 		internalError(w, err)
 		return
 	}
+	prefs, err := s.store.GetPreferences(r.Context())
+	if err != nil {
+		internalError(w, err)
+		return
+	}
+	for i := range items {
+		scoring.Apply(&items[i], prefs)
+	}
 	jsonResponse(w, http.StatusOK, items)
 }
 
@@ -183,6 +192,12 @@ func (s *Server) handleGetApartment(w http.ResponseWriter, r *http.Request) {
 		respondLookupError(w, err)
 		return
 	}
+	prefs, err := s.store.GetPreferences(r.Context())
+	if err != nil {
+		internalError(w, err)
+		return
+	}
+	scoring.Apply(apartment, prefs)
 	jsonResponse(w, http.StatusOK, apartment)
 }
 
@@ -223,6 +238,10 @@ func (s *Server) handleReviewApartment(w http.ResponseWriter, r *http.Request) {
 	}
 	var req models.ReviewUpdateRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		badRequest(w, err)
+		return
+	}
+	if err := validateReviewRatings(req); err != nil {
 		badRequest(w, err)
 		return
 	}
@@ -276,6 +295,16 @@ func (s *Server) handleRefreshBatch(w http.ResponseWriter, r *http.Request) {
 		badRequest(w, errors.New("apartmentIds required"))
 		return
 	}
+	// Default empty domains to ALL (matching single-apartment refresh behavior).
+	if len(req.Domains) == 0 {
+		req.Domains = []models.RefreshDomain{
+			models.RefreshVendor,
+			models.RefreshGeocode,
+			models.RefreshCommute,
+			models.RefreshSubway,
+			models.RefreshPOI,
+		}
+	}
 	prefs, err := s.store.GetPreferences(r.Context())
 	if err != nil {
 		internalError(w, err)
@@ -292,7 +321,7 @@ func (s *Server) handleRefreshBatch(w http.ResponseWriter, r *http.Request) {
 			results = append(results, models.RefreshResultItem{ID: id, Success: false, Error: errMsg})
 			continue
 		}
-		refreshErr := s.clients.Refresh(r.Context(), apartment, prefs, req.Domains)
+		_, failedDomains := s.clients.Refresh(r.Context(), apartment, prefs, req.Domains)
 		scoring.Apply(apartment, prefs)
 		saveErr := s.store.SaveApartment(r.Context(), apartment)
 		if saveErr != nil {
@@ -300,8 +329,8 @@ func (s *Server) handleRefreshBatch(w http.ResponseWriter, r *http.Request) {
 			continue
 		}
 		item := models.RefreshResultItem{ID: id, Success: true, Apartment: apartment}
-		if refreshErr != nil {
-			item.Error = "partial: some external lookups failed"
+		if len(failedDomains) > 0 {
+			item.Error = "partial refresh: " + strings.Join(failedDomains, ", ")
 		}
 		results = append(results, item)
 	}
@@ -314,7 +343,8 @@ func (s *Server) refreshApartment(ctx context.Context, apartment *models.Apartme
 	if err != nil {
 		return nil, err
 	}
-	if err := s.clients.Refresh(ctx, apartment, prefs, domains); err != nil {
+	err, _ = s.clients.Refresh(ctx, apartment, prefs, domains)
+	if err != nil {
 		// preserve partial refresh behavior
 	}
 	scoring.Apply(apartment, prefs)
@@ -437,6 +467,26 @@ func applyUpdate(apartment *models.Apartment, req models.ApartmentUpdateRequest)
 	if req.SourceListingID != nil {
 		apartment.SourceListingID = *req.SourceListingID
 	}
+}
+
+func validateReviewRatings(req models.ReviewUpdateRequest) error {
+	if !validRating(req.LayoutSpaceRating) {
+		return fmt.Errorf("layoutSpaceRating must be 0 or between 1 and 5")
+	}
+	if !validRating(req.BuildingCommonRating) {
+		return fmt.Errorf("buildingCommonRating must be 0 or between 1 and 5")
+	}
+	if !validRating(req.StreetNoiseRating) {
+		return fmt.Errorf("streetNoiseRating must be 0 or between 1 and 5")
+	}
+	if !validRating(req.ValueAfterSeeingRating) {
+		return fmt.Errorf("valueAfterSeeingRating must be 0 or between 1 and 5")
+	}
+	return nil
+}
+
+func validRating(v int) bool {
+	return v == 0 || (v >= 1 && v <= 5)
 }
 
 func badRequest(w http.ResponseWriter, err error) {
