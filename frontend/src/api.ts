@@ -4,7 +4,7 @@ import type {
     BatchRefreshResponse,
     Preferences,
     RefreshDomain,
-    RefreshResultItem,
+    RefreshResultItem
 } from "./types"
 
 const storageKey = "nycmetrostay.frontend.apartments"
@@ -90,9 +90,9 @@ export async function saveApartment(
             {
                 method: isNew ? "POST" : "PATCH",
                 headers: {
-                    "Content-Type": "application/json",
+                    "Content-Type": "application/json"
                 },
-                body: JSON.stringify(apartment),
+                body: JSON.stringify(apartment)
             }
         )
 
@@ -108,7 +108,7 @@ export async function saveApartment(
         if (isNew) {
             allApartments.push(apartment)
         } else {
-            const idx = allApartments.findIndex((a) => a.id === apartment.id)
+            const idx = allApartments.findIndex(a => a.id === apartment.id)
             if (idx !== -1) {
                 allApartments[idx] = apartment
             } else {
@@ -136,16 +136,16 @@ export async function refreshApartments(
             {
                 method: "POST",
                 headers: {
-                    "Content-Type": "application/json",
+                    "Content-Type": "application/json"
                 },
                 body: JSON.stringify(
                     apartmentIds.length === 1
                         ? { domains }
                         : {
                               apartmentIds,
-                              domains,
+                              domains
                           }
-                ),
+                )
             }
         )
 
@@ -170,8 +170,8 @@ export async function refreshApartments(
                             apartment: Apartment
                         } => r.success
                     )
-                    .map((r) => r.apartment),
-                source: "api",
+                    .map(r => r.apartment),
+                source: "api"
             }
         }
 
@@ -189,7 +189,7 @@ export async function refreshApartments(
         const allApartments = loadFallbackApartments()
         const now = new Date().toISOString()
         for (const id of apartmentIds) {
-            const apt = allApartments.find((a) => a.id === id)
+            const apt = allApartments.find(a => a.id === id)
             if (apt) {
                 for (const domain of domains) {
                     switch (domain) {
@@ -235,7 +235,7 @@ export const defaultPreferences: Preferences = {
     poiRadiusMiles: 1,
     commuteDestination: "",
     commuteArriveByHour: 9,
-    commuteArriveByMinute: 0,
+    commuteArriveByMinute: 0
 }
 
 export function loadFallbackPreferences(): Preferences {
@@ -289,7 +289,7 @@ export async function savePreferences(
         const response = await fetch("/api/preferences", {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(preferences),
+            body: JSON.stringify(preferences)
         })
         if (!response.ok) {
             throw new Error("Failed to save preferences")

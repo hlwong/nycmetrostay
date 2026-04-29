@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from "react"
-import type { Apartment, Preferences } from "../types"
+import type React from "react"
+import { useEffect, useState } from "react"
 import type { DataSource } from "../api"
 import { defaultPreferences, loadApartments, savePreferences } from "../api"
+import type { Apartment, Preferences } from "../types"
 
 export interface UsePreferencesReturn {
     preferences: Preferences
@@ -48,6 +49,6 @@ export function usePreferences(): UsePreferencesReturn {
     return {
         preferences,
         setPreferences,
-        handleSavePreferences,
+        handleSavePreferences
     }
 }

@@ -4,7 +4,7 @@ import type {
     FiltersState,
     MustHaveState,
     RefreshDomain,
-    WorkflowStatus,
+    WorkflowStatus
 } from "./types"
 
 export const workflowLabels: Record<WorkflowStatus, string> = {
@@ -12,19 +12,19 @@ export const workflowLabels: Record<WorkflowStatus, string> = {
     maybe: "Maybe",
     toured: "Toured",
     shortlist: "Shortlist",
-    rejected: "Rejected",
+    rejected: "Rejected"
 }
 
 export const mustHaveLabels: Record<MustHaveState, string> = {
     matches: "Matches must-haves",
     unresolved: "Has unresolved must-haves",
-    fails: "Fails must-have",
+    fails: "Fails must-have"
 }
 
 export const confidenceLabels: Record<Confidence, string> = {
     high: "High confidence",
     medium: "Medium confidence",
-    low: "Low confidence",
+    low: "Low confidence"
 }
 
 export const refreshDomainLabels: Record<RefreshDomain, string> = {
@@ -32,7 +32,7 @@ export const refreshDomainLabels: Record<RefreshDomain, string> = {
     geocode: "Geocode",
     commute: "Commute",
     subway: "Subway",
-    poi: "POI",
+    poi: "POI"
 }
 
 export type SortDimension = "score" | "price" | "commute" | "subway" | "status"
@@ -42,14 +42,14 @@ export const sortLabels: Record<SortDimension, string> = {
     price: "Price (lowest first)",
     commute: "Commute (shortest first)",
     subway: "Subway access (nearest first)",
-    status: "Workflow status",
+    status: "Workflow status"
 }
 
 const reviewWeights = {
     layoutSpaceRating: 7,
     buildingCommonRating: 5,
     streetNoiseRating: 5,
-    valueAfterSeeingRating: 3,
+    valueAfterSeeingRating: 3
 } as const
 
 const ratingFactor: Record<number, number> = {
@@ -57,7 +57,7 @@ const ratingFactor: Record<number, number> = {
     2: -0.5,
     3: 0,
     4: 0.5,
-    5: 1,
+    5: 1
 }
 
 export function getBestAvailableScore(apartment: Apartment): number {
@@ -133,13 +133,13 @@ export function getSortComparator(
                     getBestAvailableScore(right) - getBestAvailableScore(left)
                 )
             }
-        case "status":
+        case "status": {
             const statusOrder: Record<WorkflowStatus, number> = {
                 new: 0,
                 maybe: 1,
                 toured: 2,
                 shortlist: 3,
-                rejected: 4,
+                rejected: 4
             }
             return (left, right) => {
                 const leftOrder = statusOrder[left.workflowStatus]
@@ -149,6 +149,7 @@ export function getSortComparator(
                     getBestAvailableScore(right) - getBestAvailableScore(left)
                 )
             }
+        }
         default:
             return compareApartments
     }
@@ -168,7 +169,7 @@ export function filterApartments(
         activeWorkflowFilters.push("toured")
     }
 
-    return apartments.filter((apartment) => {
+    return apartments.filter(apartment => {
         if (!filters.showRejected && apartment.workflowStatus === "rejected") {
             return false
         }
@@ -199,7 +200,7 @@ export function formatCurrency(value: number | null): string {
     return new Intl.NumberFormat("en-US", {
         style: "currency",
         currency: "USD",
-        maximumFractionDigits: 0,
+        maximumFractionDigits: 0
     }).format(value)
 }
 
@@ -272,14 +273,14 @@ export function formatTimestamp(value: string | null): string {
         month: "short",
         day: "numeric",
         hour: "numeric",
-        minute: "2-digit",
+        minute: "2-digit"
     }).format(new Date(value))
 }
 
 export function splitTagString(value: string): string[] {
     return value
         .split(",")
-        .map((item) => item.trim())
+        .map(item => item.trim())
         .filter(Boolean)
 }
 
@@ -292,10 +293,10 @@ export function computeReviewAdjustment(apartment: Apartment): number | null {
         apartment.layoutSpaceRating,
         apartment.buildingCommonRating,
         apartment.streetNoiseRating,
-        apartment.valueAfterSeeingRating,
+        apartment.valueAfterSeeingRating
     ]
 
-    if (ratings.every((rating) => rating === 0)) {
+    if (ratings.every(rating => rating === 0)) {
         return null
     }
 

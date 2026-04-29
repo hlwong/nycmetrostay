@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { applyVendorSuggestion } from "../apartment-utils"
 import type { ApartmentDraft, DrawerMode } from "../types"
 import {
     computeFinalDecisionScore,
@@ -13,20 +14,19 @@ import {
     joinTagString,
     mustHaveLabels,
     splitTagString,
-    workflowLabels,
+    workflowLabels
 } from "../workbench"
-import { applyVendorSuggestion } from "../apartment-utils"
 
 export function TagList({
     tone,
-    values,
+    values
 }: {
     tone: "positive" | "warning"
     values: string[]
 }) {
     return (
         <div className="tag-list">
-            {values.map((value) => (
+            {values.map(value => (
                 <span className={`tag tone-${tone}`} key={value}>
                     {value}
                 </span>
@@ -41,7 +41,7 @@ function ApartmentDrawer({
     mode,
     onClose,
     onRefresh,
-    onSave,
+    onSave
 }: {
     apartment: ApartmentDraft
     busy: boolean
@@ -64,9 +64,9 @@ function ApartmentDrawer({
         key: K,
         value: ApartmentDraft[K]
     ) {
-        setDraft((current) => ({
+        setDraft(current => ({
             ...current,
-            [key]: value,
+            [key]: value
         }))
     }
 
@@ -109,7 +109,7 @@ function ApartmentDrawer({
                             Address
                             <input
                                 value={draft.addressInput}
-                                onChange={(event) =>
+                                onChange={event =>
                                     updateDraft(
                                         "addressInput",
                                         event.target.value
@@ -121,7 +121,7 @@ function ApartmentDrawer({
                             Listing URL
                             <input
                                 value={draft.listingUrl}
-                                onChange={(event) =>
+                                onChange={event =>
                                     updateDraft(
                                         "listingUrl",
                                         event.target.value
@@ -135,7 +135,7 @@ function ApartmentDrawer({
                                 <input
                                     type="number"
                                     value={draft.rent ?? ""}
-                                    onChange={(event) =>
+                                    onChange={event =>
                                         updateDraft(
                                             "rent",
                                             event.target.value
@@ -151,7 +151,7 @@ function ApartmentDrawer({
                                     type="number"
                                     step="0.5"
                                     value={draft.bedrooms ?? ""}
-                                    onChange={(event) =>
+                                    onChange={event =>
                                         updateDraft(
                                             "bedrooms",
                                             event.target.value
@@ -167,7 +167,7 @@ function ApartmentDrawer({
                                     type="number"
                                     step="0.5"
                                     value={draft.bathrooms ?? ""}
-                                    onChange={(event) =>
+                                    onChange={event =>
                                         updateDraft(
                                             "bathrooms",
                                             event.target.value
@@ -182,7 +182,7 @@ function ApartmentDrawer({
                                 <input
                                     type="number"
                                     value={draft.squareFeet ?? ""}
-                                    onChange={(event) =>
+                                    onChange={event =>
                                         updateDraft(
                                             "squareFeet",
                                             event.target.value
@@ -201,7 +201,7 @@ function ApartmentDrawer({
                             Workflow status
                             <select
                                 value={draft.workflowStatus}
-                                onChange={(event) =>
+                                onChange={event =>
                                     updateDraft(
                                         "workflowStatus",
                                         event.target
@@ -222,7 +222,7 @@ function ApartmentDrawer({
                             Must-have status
                             <select
                                 value={draft.mustHaveState}
-                                onChange={(event) =>
+                                onChange={event =>
                                     updateDraft(
                                         "mustHaveState",
                                         event.target
@@ -243,7 +243,7 @@ function ApartmentDrawer({
                             Confidence
                             <select
                                 value={draft.confidence}
-                                onChange={(event) =>
+                                onChange={event =>
                                     updateDraft(
                                         "confidence",
                                         event.target
@@ -264,7 +264,7 @@ function ApartmentDrawer({
                             Positive tags
                             <input
                                 value={joinTagString(draft.positiveTags)}
-                                onChange={(event) =>
+                                onChange={event =>
                                     updateDraft(
                                         "positiveTags",
                                         splitTagString(event.target.value)
@@ -277,7 +277,7 @@ function ApartmentDrawer({
                             Warning tags
                             <input
                                 value={joinTagString(draft.warningTags)}
-                                onChange={(event) =>
+                                onChange={event =>
                                     updateDraft(
                                         "warningTags",
                                         splitTagString(event.target.value)
@@ -291,7 +291,7 @@ function ApartmentDrawer({
                             <textarea
                                 rows={2}
                                 value={draft.shortNote}
-                                onChange={(event) =>
+                                onChange={event =>
                                     updateDraft("shortNote", event.target.value)
                                 }
                             />
@@ -301,7 +301,7 @@ function ApartmentDrawer({
                             <textarea
                                 rows={4}
                                 value={draft.detailedNote}
-                                onChange={(event) =>
+                                onChange={event =>
                                     updateDraft(
                                         "detailedNote",
                                         event.target.value
@@ -318,7 +318,7 @@ function ApartmentDrawer({
                                 Elevator
                                 <select
                                     value={draft.elevator}
-                                    onChange={(event) =>
+                                    onChange={event =>
                                         updateDraft(
                                             "elevator",
                                             event.target
@@ -335,7 +335,7 @@ function ApartmentDrawer({
                                 Laundry
                                 <select
                                     value={draft.laundry}
-                                    onChange={(event) =>
+                                    onChange={event =>
                                         updateDraft(
                                             "laundry",
                                             event.target
@@ -355,7 +355,7 @@ function ApartmentDrawer({
                                 Dishwasher
                                 <select
                                     value={draft.dishwasher}
-                                    onChange={(event) =>
+                                    onChange={event =>
                                         updateDraft(
                                             "dishwasher",
                                             event.target
@@ -372,7 +372,7 @@ function ApartmentDrawer({
                                 Doorman
                                 <select
                                     value={draft.doorman}
-                                    onChange={(event) =>
+                                    onChange={event =>
                                         updateDraft(
                                             "doorman",
                                             event.target
@@ -389,7 +389,7 @@ function ApartmentDrawer({
                                 Live-in super
                                 <select
                                     value={draft.liveInSuper}
-                                    onChange={(event) =>
+                                    onChange={event =>
                                         updateDraft(
                                             "liveInSuper",
                                             event.target
@@ -411,28 +411,28 @@ function ApartmentDrawer({
                             <RatingInput
                                 label="Layout / Space Reality"
                                 value={draft.layoutSpaceRating}
-                                onChange={(value) =>
+                                onChange={value =>
                                     updateDraft("layoutSpaceRating", value)
                                 }
                             />
                             <RatingInput
                                 label="Building / Common Areas"
                                 value={draft.buildingCommonRating}
-                                onChange={(value) =>
+                                onChange={value =>
                                     updateDraft("buildingCommonRating", value)
                                 }
                             />
                             <RatingInput
                                 label="Street / Noise / Feel"
                                 value={draft.streetNoiseRating}
-                                onChange={(value) =>
+                                onChange={value =>
                                     updateDraft("streetNoiseRating", value)
                                 }
                             />
                             <RatingInput
                                 label="Value After Seeing It"
                                 value={draft.valueAfterSeeingRating}
-                                onChange={(value) =>
+                                onChange={value =>
                                     updateDraft("valueAfterSeeingRating", value)
                                 }
                             />
@@ -507,7 +507,7 @@ function ApartmentDrawer({
                                         className="secondary-button"
                                         type="button"
                                         onClick={() =>
-                                            setDraft((current) =>
+                                            setDraft(current =>
                                                 applyVendorSuggestion(current)
                                             )
                                         }
@@ -615,7 +615,7 @@ function ApartmentDrawer({
 function RatingInput({
     label,
     onChange,
-    value,
+    value
 }: {
     label: string
     onChange: (value: number) => void
@@ -626,7 +626,7 @@ function RatingInput({
             {label}
             <select
                 value={value}
-                onChange={(event) => onChange(Number(event.target.value))}
+                onChange={event => onChange(Number(event.target.value))}
             >
                 <option value={0}>Not rated</option>
                 <option value={1}>1</option>

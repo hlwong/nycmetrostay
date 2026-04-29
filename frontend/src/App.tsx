@@ -1,55 +1,46 @@
-import { useState } from "react"
-import { defaultRefreshDomains, defaultVisibleRows } from "./data"
-import { defaultPreferences, type DataSource } from "./api"
+import type { DataSource } from "./api"
+import ApartmentDrawer from "./components/ApartmentDrawer"
+import {
+    formatContextRadiusSummary,
+    renderContextFreshness
+} from "./components/comparison/CellRenderers"
+import ComparisonRow from "./components/comparison/ComparisonRow"
+import { PreferencesPanel } from "./components/PreferencesPanel"
+import { defaultVisibleRows } from "./data"
+import { useApartments } from "./hooks/useApartments"
+import { useAppState } from "./hooks/useAppState"
+import { useDrawer } from "./hooks/useDrawer"
+import { useFilters } from "./hooks/useFilters"
+import { usePreferences } from "./hooks/usePreferences"
 import type {
     Apartment,
     ApartmentDraft,
-    DrawerMode,
     FiltersState,
-    Importance,
     Preferences,
-    RefreshDomain,
+    RefreshDomain
 } from "./types"
-import ApartmentDrawer, { TagList } from "./components/ApartmentDrawer"
-import { PreferencesPanel } from "./components/PreferencesPanel"
-import ComparisonRow from "./components/comparison/ComparisonRow"
-import {
-    renderContextFreshness,
-    formatContextRadiusSummary,
-} from "./components/comparison/CellRenderers"
+import type { SortDimension } from "./workbench"
 import {
     confidenceLabels,
-    formatBedsBaths,
-    formatCount,
-    formatCurrency,
-    formatFeatureValue,
-    formatLaundryValue,
     formatMinutes,
     formatScore,
-    formatTime,
     formatTimestamp,
     getBestAvailableLabel,
     getBestAvailableScore,
     refreshDomainLabels,
     sortLabels,
-    workflowLabels,
+    workflowLabels
 } from "./workbench"
-import type { SortDimension } from "./workbench"
-import { useApartments } from "./hooks/useApartments"
-import { useFilters } from "./hooks/useFilters"
-import { useDrawer } from "./hooks/useDrawer"
-import { usePreferences } from "./hooks/usePreferences"
-import { useAppState } from "./hooks/useAppState"
 
 // Scoring-critical POI categories that directly affect Location Fit.
 // All other categories (bodega, shopping, parks, etc.) are context-only and should be visually muted.
 const scoringCategories = new Set(["grocery", "pharmacy"])
 
-const defaultFilters: FiltersState = {
+const _defaultFilters: FiltersState = {
     showRejected: false,
     hideMustHaveFailures: false,
     showOnlyShortlisted: false,
-    showTouredOnly: false,
+    showTouredOnly: false
 }
 
 interface AppProps {
@@ -65,15 +56,14 @@ function App({ initialApartments, initialSource }: AppProps) {
         saving,
         setSaving,
         refreshDomains,
-        setRefreshDomains,
         handleSaveApartment: handleSaveApartmentHook,
         handleRefresh: handleRefreshHook,
-        handleRefreshVisible: handleRefreshVisibleHook,
+        handleRefreshVisible: handleRefreshVisibleHook
     } = useApartments({
         initialApartments,
         initialSource,
         setFlashMessage: () => {},
-        setErrorState: () => {},
+        setErrorState: () => {}
     })
 
     const {
@@ -87,7 +77,7 @@ function App({ initialApartments, initialSource }: AppProps) {
         updateFilter,
         toggleRefreshDomain,
         toggleSelectedApartment,
-        toggleSelectVisible,
+        toggleSelectVisible
     } = useFilters(apartments)
 
     const {
@@ -95,14 +85,11 @@ function App({ initialApartments, initialSource }: AppProps) {
         drawerMode,
         activeDrawerApartment,
         openDrawer,
-        closeDrawer,
+        closeDrawer
     } = useDrawer(apartments)
 
-    const {
-        preferences,
-        setPreferences,
-        handleSavePreferences: handleSavePreferencesHook,
-    } = usePreferences()
+    const { preferences, handleSavePreferences: handleSavePreferencesHook } =
+        usePreferences()
 
     const { flashMessage, errorState, setFlashMessage, setErrorState } =
         useAppState()
@@ -244,7 +231,7 @@ function App({ initialApartments, initialSource }: AppProps) {
                             aria-label="Filter: Show rejected"
                             type="checkbox"
                             checked={filters.showRejected}
-                            onChange={(event) =>
+                            onChange={event =>
                                 updateFilter(
                                     "showRejected",
                                     event.target.checked
@@ -258,7 +245,7 @@ function App({ initialApartments, initialSource }: AppProps) {
                             aria-label="Filter: Hide must-have failures"
                             type="checkbox"
                             checked={filters.hideMustHaveFailures}
-                            onChange={(event) =>
+                            onChange={event =>
                                 updateFilter(
                                     "hideMustHaveFailures",
                                     event.target.checked
@@ -272,7 +259,7 @@ function App({ initialApartments, initialSource }: AppProps) {
                             aria-label="Filter: Show only shortlisted"
                             type="checkbox"
                             checked={filters.showOnlyShortlisted}
-                            onChange={(event) =>
+                            onChange={event =>
                                 updateFilter(
                                     "showOnlyShortlisted",
                                     event.target.checked
@@ -286,7 +273,7 @@ function App({ initialApartments, initialSource }: AppProps) {
                             aria-label="Filter: Show toured only"
                             type="checkbox"
                             checked={filters.showTouredOnly}
-                            onChange={(event) =>
+                            onChange={event =>
                                 updateFilter(
                                     "showTouredOnly",
                                     event.target.checked
@@ -302,7 +289,7 @@ function App({ initialApartments, initialSource }: AppProps) {
                     <select
                         aria-label="Sort dimension"
                         value={sortDimension}
-                        onChange={(event) =>
+                        onChange={event =>
                             setSortDimension(
                                 event.target.value as SortDimension
                             )
@@ -324,9 +311,9 @@ function App({ initialApartments, initialSource }: AppProps) {
                             "geocode",
                             "commute",
                             "subway",
-                            "poi",
+                            "poi"
                         ] as RefreshDomain[]
-                    ).map((domain) => (
+                    ).map(domain => (
                         <label key={domain}>
                             <input
                                 type="checkbox"
@@ -388,7 +375,7 @@ function App({ initialApartments, initialSource }: AppProps) {
                     <button
                         className="secondary-button"
                         type="button"
-                        onClick={(e) => {
+                        onClick={e => {
                             e.stopPropagation()
                             errorState.retry?.()
                         }}
@@ -412,7 +399,7 @@ function App({ initialApartments, initialSource }: AppProps) {
                     <div
                         className="board-grid"
                         style={{
-                            gridTemplateColumns: `240px repeat(${sortedAndFilteredApartments.length}, minmax(300px, 1fr))`,
+                            gridTemplateColumns: `240px repeat(${sortedAndFilteredApartments.length}, minmax(300px, 1fr))`
                         }}
                     >
                         <div className="row-label header-cell">
@@ -523,7 +510,7 @@ function App({ initialApartments, initialSource }: AppProps) {
                             </div>
                         ))}
 
-                        {defaultVisibleRows.map((rowId) => (
+                        {defaultVisibleRows.map(rowId => (
                             <ComparisonRow
                                 apartmentColumns={sortedAndFilteredApartments}
                                 key={rowId}
@@ -533,7 +520,7 @@ function App({ initialApartments, initialSource }: AppProps) {
                                 commuteScenario={{
                                     destination: preferences.commuteDestination,
                                     hour: preferences.commuteArriveByHour,
-                                    minute: preferences.commuteArriveByMinute,
+                                    minute: preferences.commuteArriveByMinute
                                 }}
                                 rowId={rowId}
                             />
@@ -546,7 +533,7 @@ function App({ initialApartments, initialSource }: AppProps) {
                                 dense.
                             </span>
                         </div>
-                        {sortedAndFilteredApartments.map((apartment) => (
+                        {sortedAndFilteredApartments.map(apartment => (
                             <div
                                 className="cell footer-cell"
                                 key={`poi-${apartment.id}`}
@@ -600,7 +587,7 @@ function App({ initialApartments, initialSource }: AppProps) {
                     busy={saving}
                     mode={drawerMode}
                     onClose={closeDrawer}
-                    onRefresh={(apartmentId) => handleRefresh([apartmentId])}
+                    onRefresh={apartmentId => handleRefresh([apartmentId])}
                     onSave={handleSaveApartment}
                 />
             ) : null}

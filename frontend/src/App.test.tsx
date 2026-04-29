@@ -5,7 +5,7 @@ import { demoApartments } from "./data"
 import {
     compareApartments,
     computeReviewAdjustment,
-    filterApartments,
+    filterApartments
 } from "./workbench"
 
 describe("comparison workbench", () => {
@@ -15,7 +15,7 @@ describe("comparison workbench", () => {
         const headers = [
             screen.getByTestId("apartment-column-101"),
             screen.getByTestId("apartment-column-102"),
-            screen.getByTestId("apartment-column-103"),
+            screen.getByTestId("apartment-column-103")
         ]
 
         expect(headers[0]).toHaveTextContent("145 Bergen St, Brooklyn, NY")
@@ -33,21 +33,21 @@ describe("comparison workbench", () => {
             showRejected: false,
             hideMustHaveFailures: false,
             showOnlyShortlisted: false,
-            showTouredOnly: false,
+            showTouredOnly: false
         })
 
         const tightened = filterApartments(sorted, {
             showRejected: true,
             hideMustHaveFailures: true,
             showOnlyShortlisted: false,
-            showTouredOnly: false,
+            showTouredOnly: false
         })
 
-        expect(defaultVisible.map((apartment) => apartment.id)).toEqual([
-            101, 103, 102,
+        expect(defaultVisible.map(apartment => apartment.id)).toEqual([
+            101, 103, 102
         ])
-        expect(tightened.map((apartment) => apartment.id)).toEqual([
-            101, 103, 104,
+        expect(tightened.map(apartment => apartment.id)).toEqual([
+            101, 103, 104
         ])
     })
 
@@ -107,7 +107,7 @@ describe("comparison workbench", () => {
             layoutSpaceRating: 5,
             buildingCommonRating: 5,
             streetNoiseRating: 5,
-            valueAfterSeeingRating: 5,
+            valueAfterSeeingRating: 5
         }
         // 7*1 + 5*1 + 5*1 + 3*1 = 20 → clamped to 20
         expect(computeReviewAdjustment(maxPositive as any)).toBe(20)
@@ -116,7 +116,7 @@ describe("comparison workbench", () => {
             layoutSpaceRating: 1,
             buildingCommonRating: 1,
             streetNoiseRating: 1,
-            valueAfterSeeingRating: 1,
+            valueAfterSeeingRating: 1
         }
         // 7*(-1) + 5*(-1) + 5*(-1) + 3*(-1) = -20 → clamped to -20
         expect(computeReviewAdjustment(maxNegative as any)).toBe(-20)
@@ -125,7 +125,7 @@ describe("comparison workbench", () => {
             layoutSpaceRating: 0,
             buildingCommonRating: 0,
             streetNoiseRating: 0,
-            valueAfterSeeingRating: 0,
+            valueAfterSeeingRating: 0
         }
         expect(computeReviewAdjustment(noRatings as any)).toBeNull()
 
@@ -134,7 +134,7 @@ describe("comparison workbench", () => {
             layoutSpaceRating: 4,
             buildingCommonRating: 3,
             streetNoiseRating: 2,
-            valueAfterSeeingRating: 4,
+            valueAfterSeeingRating: 4
         }
         // 7*0.5 + 5*0 + 5*(-0.5) + 3*0.5 = 3.5 + 0 - 2.5 + 1.5 = 2.5 → rounds to 3
         expect(computeReviewAdjustment(partial as any)).toBe(3)

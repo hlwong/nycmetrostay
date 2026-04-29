@@ -5,7 +5,7 @@ import { formatTime } from "../workbench"
 export function PreferenceSelect({
     label,
     value,
-    onChange,
+    onChange
 }: {
     label: string
     value: Importance
@@ -16,7 +16,7 @@ export function PreferenceSelect({
             {label}
             <select
                 value={value}
-                onChange={(event) => onChange(event.target.value as Importance)}
+                onChange={event => onChange(event.target.value as Importance)}
             >
                 <option value="must_have">Must have</option>
                 <option value="nice_to_have">Nice to have</option>
@@ -33,7 +33,7 @@ interface PreferencesPanelProps {
 
 export function PreferencesPanel({
     onSave,
-    preferences,
+    preferences
 }: PreferencesPanelProps) {
     const [draft, setDraft] = useState<Preferences>(preferences)
     const [saving, setSaving] = useState(false)
@@ -46,7 +46,7 @@ export function PreferencesPanel({
         key: K,
         value: Preferences[K]
     ) {
-        setDraft((current) => ({ ...current, [key]: value }))
+        setDraft(current => ({ ...current, [key]: value }))
     }
 
     async function handleSubmit() {
@@ -66,7 +66,7 @@ export function PreferencesPanel({
                 <input
                     type="number"
                     value={draft.budgetMin}
-                    onChange={(event) =>
+                    onChange={event =>
                         update("budgetMin", Number(event.target.value))
                     }
                 />
@@ -76,7 +76,7 @@ export function PreferencesPanel({
                 <input
                     type="number"
                     value={draft.budgetMax}
-                    onChange={(event) =>
+                    onChange={event =>
                         update("budgetMax", Number(event.target.value))
                     }
                 />
@@ -86,7 +86,7 @@ export function PreferencesPanel({
                 <input
                     type="number"
                     value={draft.squareFeetMin}
-                    onChange={(event) =>
+                    onChange={event =>
                         update("squareFeetMin", Number(event.target.value))
                     }
                 />
@@ -96,7 +96,7 @@ export function PreferencesPanel({
                 <input
                     type="number"
                     value={draft.squareFeetIdeal}
-                    onChange={(event) =>
+                    onChange={event =>
                         update("squareFeetIdeal", Number(event.target.value))
                     }
                 />
@@ -106,7 +106,7 @@ export function PreferencesPanel({
                 <input
                     type="number"
                     value={draft.bedroomsMin}
-                    onChange={(event) =>
+                    onChange={event =>
                         update("bedroomsMin", Number(event.target.value))
                     }
                 />
@@ -116,7 +116,7 @@ export function PreferencesPanel({
                 <input
                     type="number"
                     value={draft.bedroomsMax}
-                    onChange={(event) =>
+                    onChange={event =>
                         update("bedroomsMax", Number(event.target.value))
                     }
                 />
@@ -127,7 +127,7 @@ export function PreferencesPanel({
                     type="number"
                     step="0.5"
                     value={draft.bathroomsMin}
-                    onChange={(event) =>
+                    onChange={event =>
                         update("bathroomsMin", Number(event.target.value))
                     }
                 />
@@ -138,7 +138,7 @@ export function PreferencesPanel({
                     type="number"
                     step="0.5"
                     value={draft.bathroomsMax}
-                    onChange={(event) =>
+                    onChange={event =>
                         update("bathroomsMax", Number(event.target.value))
                     }
                 />
@@ -149,7 +149,7 @@ export function PreferencesPanel({
                     type="number"
                     step="0.25"
                     value={draft.poiRadiusMiles}
-                    onChange={(event) =>
+                    onChange={event =>
                         update("poiRadiusMiles", Number(event.target.value))
                     }
                 />
@@ -158,7 +158,7 @@ export function PreferencesPanel({
                 Commute destination
                 <input
                     value={draft.commuteDestination}
-                    onChange={(event) =>
+                    onChange={event =>
                         update("commuteDestination", event.target.value)
                     }
                     placeholder="Office address"
@@ -181,7 +181,7 @@ export function PreferencesPanel({
                         min="0"
                         max="23"
                         value={draft.commuteArriveByHour}
-                        onChange={(event) =>
+                        onChange={event =>
                             update(
                                 "commuteArriveByHour",
                                 Number(event.target.value)
@@ -196,7 +196,7 @@ export function PreferencesPanel({
                         min="0"
                         max="59"
                         value={draft.commuteArriveByMinute}
-                        onChange={(event) =>
+                        onChange={event =>
                             update(
                                 "commuteArriveByMinute",
                                 Number(event.target.value)
@@ -209,34 +209,34 @@ export function PreferencesPanel({
                 <PreferenceSelect
                     label="Elevator"
                     value={draft.elevatorImportance}
-                    onChange={(value) => update("elevatorImportance", value)}
+                    onChange={value => update("elevatorImportance", value)}
                 />
                 <PreferenceSelect
                     label="Laundry"
                     value={draft.laundryImportance}
-                    onChange={(value) => update("laundryImportance", value)}
+                    onChange={value => update("laundryImportance", value)}
                 />
                 <PreferenceSelect
                     label="Dishwasher"
                     value={draft.dishwasherImportance}
-                    onChange={(value) => update("dishwasherImportance", value)}
+                    onChange={value => update("dishwasherImportance", value)}
                 />
                 <PreferenceSelect
                     label="Doorman"
                     value={draft.doormanImportance}
-                    onChange={(value) => update("doormanImportance", value)}
+                    onChange={value => update("doormanImportance", value)}
                 />
                 <PreferenceSelect
                     label="Live-in super"
                     value={draft.liveInSuperImportance}
-                    onChange={(value) => update("liveInSuperImportance", value)}
+                    onChange={value => update("liveInSuperImportance", value)}
                 />
             </div>
             <label>
                 <input
                     type="checkbox"
                     checked={draft.laundryInUnitPreferred}
-                    onChange={(event) =>
+                    onChange={event =>
                         update("laundryInUnitPreferred", event.target.checked)
                     }
                 />

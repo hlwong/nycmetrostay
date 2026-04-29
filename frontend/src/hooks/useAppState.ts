@@ -20,6 +20,6 @@ export function useAppState(): UseAppStateReturn {
         flashMessage,
         errorState,
         setFlashMessage,
-        setErrorState,
+        setErrorState
     }
 }

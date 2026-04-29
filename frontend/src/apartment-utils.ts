@@ -56,10 +56,10 @@ export function createBlankApartment(nextId: number): ApartmentDraft {
             poiContext: {
                 radiusMiles: 1,
                 counts: {},
-                nearestMinutes: {},
+                nearestMinutes: {}
             },
             displayContextStale: false
-        },
+        }
     }
 }
 
@@ -79,7 +79,7 @@ export function normalizeApartment(apartment: ApartmentDraft): Apartment {
         warningTags: apartment.warningTags,
         reviewAdjustment,
         finalDecisionScore,
-        reviewedAt,
+        reviewedAt
     }
 }
 
@@ -119,6 +119,6 @@ export function applyVendorSuggestion(
         dishwasher:
             apartment.dishwasher === "unknown"
                 ? suggestion.dishwasher
-                : apartment.dishwasher,
+                : apartment.dishwasher
     }
 }

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react"
-import type { Apartment, DrawerMode } from "../types"
 import { createBlankApartment } from "../apartment-utils"
+import type { Apartment, DrawerMode } from "../types"
 
 export interface UseDrawerReturn {
     drawerOpen: boolean
@@ -27,7 +27,7 @@ export function useDrawer(apartments: Apartment[]): UseDrawerReturn {
         }
         document.addEventListener("keydown", handleKeyDown)
         return () => document.removeEventListener("keydown", handleKeyDown)
-    }, [drawerOpen])
+    }, [drawerOpen, closeDrawer])
 
     const activeDrawerApartment = useMemo(() => {
         if (!drawerOpen) {
@@ -44,9 +44,8 @@ export function useDrawer(apartments: Apartment[]): UseDrawerReturn {
         }
 
         return (
-            apartments.find(
-                (apartment) => apartment.id === drawerApartmentId
-            ) ?? null
+            apartments.find(apartment => apartment.id === drawerApartmentId) ??
+            null
         )
     }, [apartments, drawerApartmentId, drawerMode, drawerOpen])
 
@@ -67,6 +66,6 @@ export function useDrawer(apartments: Apartment[]): UseDrawerReturn {
         drawerApartmentId,
         activeDrawerApartment,
         openDrawer,
-        closeDrawer,
+        closeDrawer
     }
 }

@@ -1,12 +1,8 @@
 import { useEffect, useState } from "react"
-import type {
-    Apartment,
-    ApartmentDraft,
-    RefreshDomain,
-} from "../types"
+import { normalizeApartment } from "../apartment-utils"
 import type { DataSource } from "../api"
 import { loadApartments, refreshApartments, saveApartment } from "../api"
-import { normalizeApartment } from "../apartment-utils"
+import type { Apartment, ApartmentDraft, RefreshDomain } from "../types"
 
 export interface UseApartmentsReturn {
     apartments: Apartment[]
@@ -34,7 +30,7 @@ export function useApartments({
     initialApartments,
     initialSource,
     setFlashMessage,
-    setErrorState,
+    setErrorState
 }: {
     initialApartments?: Apartment[]
     initialSource?: DataSource
@@ -56,7 +52,7 @@ export function useApartments({
         "geocode",
         "commute",
         "subway",
-        "poi",
+        "poi"
     ])
 
     // Load apartments on mount
@@ -100,10 +96,10 @@ export function useApartments({
             const { apartment, source } = await saveApartment(normalized, isNew)
             setDataSource(source)
 
-            setApartments((current) =>
+            setApartments(current =>
                 isNew
                     ? [...current, apartment]
-                    : current.map((item) =>
+                    : current.map(item =>
                           item.id === apartment.id ? apartment : item
                       )
             )
@@ -116,7 +112,7 @@ export function useApartments({
         } catch {
             setErrorState({
                 message: `Failed to ${isNew ? "add" : "update"} apartment. Please try again.`,
-                retry: () => handleSaveApartment(draft, isNew, closeDrawer),
+                retry: () => handleSaveApartment(draft, isNew, closeDrawer)
             })
         } finally {
             setSaving(false)
@@ -148,9 +144,9 @@ export function useApartments({
                 }
             }
 
-            setApartments((current) => {
+            setApartments(current => {
                 return current.map(
-                    (apartment) => successMap.get(apartment.id) ?? apartment
+                    apartment => successMap.get(apartment.id) ?? apartment
                 )
             })
 
@@ -168,7 +164,7 @@ export function useApartments({
         } catch {
             setErrorState({
                 message: `Failed to refresh ${apartmentIds.length} apartment${apartmentIds.length > 1 ? "s" : ""}. Tap to retry.`,
-                retry: () => handleRefresh(apartmentIds, domains),
+                retry: () => handleRefresh(apartmentIds, domains)
             })
         }
     }
@@ -179,7 +175,7 @@ export function useApartments({
         if (sortedAndFilteredApartments.length === 0) {
             return
         }
-        const ids = sortedAndFilteredApartments.map((a) => a.id)
+        const ids = sortedAndFilteredApartments.map(a => a.id)
         await handleRefresh(ids, refreshDomains)
     }
 
@@ -193,6 +189,6 @@ export function useApartments({
         setRefreshDomains,
         handleSaveApartment,
         handleRefresh,
-        handleRefreshVisible,
+        handleRefreshVisible
     }
 }

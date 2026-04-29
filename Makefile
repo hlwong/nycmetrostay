@@ -45,8 +45,8 @@ test: test-be test-fe  ## Run all tests
 fmt-be:       ## Format Go code
 	cd backend && gofmt -w .
 
-fmt-fe:       ## Format TypeScript (Prettier)
-	cd frontend && npx prettier --write src/
+fmt-fe:       ## Format TypeScript (Biome)
+	cd frontend && npx biome check --write src/
 
 fmt: fmt-be fmt-fe  ## Format everything
 

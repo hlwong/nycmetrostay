@@ -1,5 +1,5 @@
+import type { defaultVisibleRows } from "../../data"
 import type { Apartment } from "../../types"
-import { defaultVisibleRows } from "../../data"
 import { renderCell } from "./CellRenderers"
 
 const labelMap: Record<(typeof defaultVisibleRows)[number], string> = {
@@ -21,7 +21,7 @@ const labelMap: Record<(typeof defaultVisibleRows)[number], string> = {
     keyFeatures: "Key features",
     tags: "Tags",
     warnings: "Warnings",
-    shortNote: "Short note",
+    shortNote: "Short note"
 }
 
 interface ComparisonRowProps {
@@ -35,12 +35,12 @@ export default function ComparisonRow({
     apartmentColumns,
     rowId,
     selectedPoiRadiusMiles,
-    commuteScenario,
+    commuteScenario
 }: ComparisonRowProps) {
     return (
         <>
             <div className="row-label">{labelMap[rowId]}</div>
-            {apartmentColumns.map((apartment) => (
+            {apartmentColumns.map(apartment => (
                 <div className="cell" key={`${rowId}-${apartment.id}`}>
                     {renderCell(
                         rowId,

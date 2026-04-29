@@ -1,8 +1,8 @@
 import { useMemo, useState } from "react"
+import { defaultFilters } from "../data"
 import type { Apartment, FiltersState, RefreshDomain } from "../types"
 import type { SortDimension } from "../workbench"
 import { filterApartments, getSortComparator } from "../workbench"
-import { defaultFilters } from "../data"
 
 export interface UseFiltersReturn {
     filters: FiltersState
@@ -32,7 +32,7 @@ export function useFilters(apartments: Apartment[]): UseFiltersReturn {
         "geocode",
         "commute",
         "subway",
-        "poi",
+        "poi"
     ])
 
     const sortedAndFilteredApartments = useMemo(() => {
@@ -42,8 +42,8 @@ export function useFilters(apartments: Apartment[]): UseFiltersReturn {
         )
     }, [apartments, filters, sortDimension])
 
-    const selectedVisibleIds = selectedIds.filter((id) =>
-        sortedAndFilteredApartments.some((apartment) => apartment.id === id)
+    const selectedVisibleIds = selectedIds.filter(id =>
+        sortedAndFilteredApartments.some(apartment => apartment.id === id)
     )
     const selectedCount = selectedIds.length
 
@@ -51,28 +51,28 @@ export function useFilters(apartments: Apartment[]): UseFiltersReturn {
         key: K,
         value: FiltersState[K]
     ) {
-        setFilters((current) => ({
+        setFilters(current => ({
             ...current,
-            [key]: value,
+            [key]: value
         }))
     }
 
     function toggleRefreshDomain(domain: RefreshDomain) {
-        setRefreshDomains((current) => {
+        setRefreshDomains(current => {
             if (current.includes(domain)) {
                 if (current.length === 1) {
                     return current
                 }
-                return current.filter((item) => item !== domain)
+                return current.filter(item => item !== domain)
             }
             return [...current, domain]
         })
     }
 
     function toggleSelectedApartment(apartmentId: number) {
-        setSelectedIds((current) =>
+        setSelectedIds(current =>
             current.includes(apartmentId)
-                ? current.filter((id) => id !== apartmentId)
+                ? current.filter(id => id !== apartmentId)
                 : [...current, apartmentId]
         )
     }
@@ -82,18 +82,18 @@ export function useFilters(apartments: Apartment[]): UseFiltersReturn {
             selectedVisibleIds.length === sortedAndFilteredApartments.length &&
             sortedAndFilteredApartments.length > 0
         ) {
-            setSelectedIds((current) =>
-                current.filter((id) => !selectedVisibleIds.includes(id))
+            setSelectedIds(current =>
+                current.filter(id => !selectedVisibleIds.includes(id))
             )
             return
         }
-        setSelectedIds((current) =>
+        setSelectedIds(current =>
             Array.from(
                 new Set([
                     ...current,
                     ...sortedAndFilteredApartments.map(
-                        (apartment) => apartment.id
-                    ),
+                        apartment => apartment.id
+                    )
                 ])
             )
         )
@@ -112,6 +112,6 @@ export function useFilters(apartments: Apartment[]): UseFiltersReturn {
         updateFilter,
         toggleRefreshDomain,
         toggleSelectedApartment,
-        toggleSelectVisible,
+        toggleSelectVisible
     }
 }

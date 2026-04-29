@@ -12,7 +12,7 @@ import {
     formatTime,
     formatTimestamp,
     mustHaveLabels,
-    workflowLabels,
+    workflowLabels
 } from "../../workbench"
 import { TagList } from "../ApartmentDrawer"
 

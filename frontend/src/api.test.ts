@@ -1,7 +1,7 @@
-import { describe, expect, it, afterEach, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import * as api from "./api"
 import { demoApartments } from "./data"
 import type { Apartment, Preferences } from "./types"
-import * as api from "./api"
 
 const apartmentStorageKey = "nycmetrostay.frontend.apartments"
 const preferencesStorageKey = "nycmetrostay.frontend.preferences"
@@ -27,14 +27,14 @@ function setupMockStorage() {
             delete mockData[key]
         }),
         clear: vi.fn(() => {
-            Object.keys(mockData).forEach((k) => {
+            Object.keys(mockData).forEach(k => {
                 delete mockData[k]
             })
         }),
         get length() {
             return Object.keys(mockData).length
         },
-        key: vi.fn((n: number) => Object.keys(mockData)[n] ?? null),
+        key: vi.fn((n: number) => Object.keys(mockData)[n] ?? null)
     } as unknown as Storage)
 }
 
@@ -42,7 +42,7 @@ function mockFetch(response: unknown, status = 200) {
     return vi.spyOn(global, "fetch").mockResolvedValue({
         ok: status < 400,
         status,
-        json: () => Promise.resolve(response),
+        json: () => Promise.resolve(response)
     } as Response)
 }
 
@@ -75,7 +75,7 @@ describe("loadFallbackApartments", () => {
     it("returns parsed apartments from localStorage", () => {
         setupMockStorage()
         const testApartments: Apartment[] = [
-            { ...demoApartments[0], id: 999, rent: 5000 },
+            { ...demoApartments[0], id: 999, rent: 5000 }
         ]
         window.localStorage.setItem(
             apartmentStorageKey,
@@ -125,7 +125,7 @@ describe("persistFallbackApartments", () => {
     it("round-trips through localStorage", () => {
         setupMockStorage()
         const original: Apartment[] = [
-            { ...demoApartments[0], id: 200, rent: 3500 },
+            { ...demoApartments[0], id: 200, rent: 3500 }
         ]
         api.persistFallbackApartments(original)
         const loaded = api.loadFallbackApartments()
@@ -171,7 +171,7 @@ describe("saveApartment", () => {
     const testApartment: Apartment = {
         ...demoApartments[0],
         id: 400,
-        rent: 3200,
+        rent: 3200
     }
 
     it("returns source api on new apartment success", async () => {
@@ -189,7 +189,7 @@ describe("saveApartment", () => {
         expect(result.source).toBe("demo")
         expect(result.apartment.id).toBe(400)
         const stored = api.loadFallbackApartments()
-        const found = stored.find((a) => a.id === 400)
+        const found = stored.find(a => a.id === 400)
         expect(found).toBeDefined()
     })
 
@@ -205,7 +205,7 @@ describe("saveApartment", () => {
         const existing: Apartment = {
             ...demoApartments[0],
             id: 400,
-            rent: 2800,
+            rent: 2800
         }
         window.localStorage.setItem(
             apartmentStorageKey,
@@ -215,9 +215,9 @@ describe("saveApartment", () => {
         const result = await api.saveApartment(testApartment, false)
         expect(result.source).toBe("demo")
         const stored = api.loadFallbackApartments()
-        const found = stored.find((a) => a.id === 400)
+        const found = stored.find(a => a.id === 400)
         expect(found).toBeDefined()
-        expect(found!.rent).toBe(3200)
+        expect(found?.rent).toBe(3200)
     })
 })
 
@@ -238,18 +238,18 @@ describe("refreshApartments", () => {
             {
                 id: 501,
                 success: true,
-                apartment: { ...demoApartments[0], id: 501 },
+                apartment: { ...demoApartments[0], id: 501 }
             },
             {
                 id: 502,
                 success: true,
-                apartment: { ...demoApartments[1], id: 502 },
-            },
+                apartment: { ...demoApartments[1], id: 502 }
+            }
         ]
         mockFetch({ data: { results: batchResults } })
         const result = await api.refreshApartments([501, 502], ["vendor"])
         expect(result.source).toBe("api")
-        expect(result.apartments).toEqual(batchResults.map((r) => r.apartment))
+        expect(result.apartments).toEqual(batchResults.map(r => r.apartment))
     })
 
     it("updates only specified domain timestamps on single apartment failure", async () => {
@@ -259,8 +259,8 @@ describe("refreshApartments", () => {
                 ...demoApartments[0],
                 id: 600,
                 geocodedAt: "2025-01-01T00:00:00Z",
-                commuteRefreshedAt: "2025-01-01T00:00:00Z",
-            },
+                commuteRefreshedAt: "2025-01-01T00:00:00Z"
+            }
         ]
         window.localStorage.setItem(apartmentStorageKey, JSON.stringify(stored))
         mockFetchError()
@@ -284,8 +284,8 @@ describe("refreshApartments", () => {
                 id: 700,
                 vendorRefreshedAt: null,
                 subwayRefreshedAt: null,
-                poiRefreshedAt: null,
-            },
+                poiRefreshedAt: null
+            }
         ]
         window.localStorage.setItem(apartmentStorageKey, JSON.stringify(stored))
         mockFetchError()
@@ -309,16 +309,16 @@ describe("refreshApartments", () => {
                 ...demoApartments[1],
                 id: 801,
                 rent: 4500,
-                vendorRefreshedAt: null,
-            },
+                vendorRefreshedAt: null
+            }
         ]
         window.localStorage.setItem(apartmentStorageKey, JSON.stringify(stored))
         mockFetchError()
         const result = await api.refreshApartments([800], ["vendor"])
         expect(result.apartments.length).toBe(2)
-        const untouched = result.apartments.find((a) => a.id === 801)
-        expect(untouched!.rent).toBe(4500)
-        expect(untouched!.vendorRefreshedAt).toBe(null)
+        const untouched = result.apartments.find(a => a.id === 801)
+        expect(untouched?.rent).toBe(4500)
+        expect(untouched?.vendorRefreshedAt).toBe(null)
     })
 
     it("leaves non-targeted timestamps unchanged", async () => {
@@ -327,8 +327,8 @@ describe("refreshApartments", () => {
             {
                 ...demoApartments[0],
                 id: 900,
-                subwayRefreshedAt: "2025-06-15T12:00:00Z",
-            },
+                subwayRefreshedAt: "2025-06-15T12:00:00Z"
+            }
         ]
         window.localStorage.setItem(apartmentStorageKey, JSON.stringify(stored))
         mockFetchError()
@@ -350,7 +350,10 @@ describe("loadFallbackPreferences", () => {
 
     it("merges saved data with defaults", () => {
         setupMockStorage()
-        const partial: { budgetMin: number; budgetMax: number } = { budgetMin: 3000, budgetMax: 5000 }
+        const partial: { budgetMin: number; budgetMax: number } = {
+            budgetMin: 3000,
+            budgetMax: 5000
+        }
         window.localStorage.setItem(
             preferencesStorageKey,
             JSON.stringify(partial)
@@ -376,7 +379,7 @@ describe("persistFallbackPreferences", () => {
         setupMockStorage()
         const prefs: Preferences = {
             ...api.defaultPreferences,
-            budgetMin: 4000,
+            budgetMin: 4000
         }
         api.persistFallbackPreferences(prefs)
         const stored = JSON.parse(
@@ -390,7 +393,7 @@ describe("persistFallbackPreferences", () => {
         const original: Preferences = {
             ...api.defaultPreferences,
             budgetMin: 4500,
-            poiRadiusMiles: 2,
+            poiRadiusMiles: 2
         }
         api.persistFallbackPreferences(original)
         const loaded = api.loadFallbackPreferences()
@@ -406,7 +409,7 @@ describe("loadPreferences", () => {
         setupMockStorage()
         const apiPrefs: Preferences = {
             ...api.defaultPreferences,
-            budgetMin: 3500,
+            budgetMin: 3500
         }
         mockFetch({ data: apiPrefs })
         const result = await api.loadPreferences()
@@ -436,7 +439,7 @@ describe("savePreferences", () => {
         setupMockStorage()
         const prefs: Preferences = {
             ...api.defaultPreferences,
-            budgetMin: 3000,
+            budgetMin: 3000
         }
         mockFetch({ data: prefs })
         const result = await api.savePreferences(prefs)
@@ -447,7 +450,7 @@ describe("savePreferences", () => {
         setupMockStorage()
         const prefs: Preferences = {
             ...api.defaultPreferences,
-            budgetMin: 3000,
+            budgetMin: 3000
         }
         mockFetchError()
         const result = await api.savePreferences(prefs)

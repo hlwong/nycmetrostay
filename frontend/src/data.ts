@@ -4,14 +4,14 @@ export const defaultFilters: FiltersState = {
     showRejected: false,
     hideMustHaveFailures: false,
     showOnlyShortlisted: false,
-    showTouredOnly: false,
+    showTouredOnly: false
 }
 
 export const defaultRefreshDomains: RefreshDomain[] = [
     "vendor",
     "commute",
     "subway",
-    "poi",
+    "poi"
 ]
 
 export const defaultVisibleRows = [
@@ -33,7 +33,7 @@ export const defaultVisibleRows = [
     "keyFeatures",
     "tags",
     "warnings",
-    "shortNote",
+    "shortNote"
 ] as const
 
 export const demoApartments: Apartment[] = [
@@ -101,7 +101,7 @@ export const demoApartments: Apartment[] = [
                     libraries: 2,
                     airports: 0,
                     bodegas: 18,
-                    shopping: 23,
+                    shopping: 23
                 },
                 nearestMinutes: {
                     parks: 6,
@@ -113,11 +113,11 @@ export const demoApartments: Apartment[] = [
                     libraries: 10,
                     airports: 40,
                     bodegas: 1,
-                    shopping: 4,
-                },
+                    shopping: 4
+                }
             },
             displayContextStale: false
-        },
+        }
     },
     {
         id: 102,
@@ -184,7 +184,7 @@ export const demoApartments: Apartment[] = [
                     libraries: 1,
                     airports: 0,
                     bodegas: 13,
-                    shopping: 12,
+                    shopping: 12
                 },
                 nearestMinutes: {
                     parks: 8,
@@ -196,11 +196,11 @@ export const demoApartments: Apartment[] = [
                     libraries: 11,
                     airports: 44,
                     bodegas: 2,
-                    shopping: 7,
-                },
+                    shopping: 7
+                }
             },
             displayContextStale: false
-        },
+        }
     },
     {
         id: 103,
@@ -266,7 +266,7 @@ export const demoApartments: Apartment[] = [
                     libraries: 1,
                     airports: 0,
                     bodegas: 14,
-                    shopping: 17,
+                    shopping: 17
                 },
                 nearestMinutes: {
                     parks: 5,
@@ -278,11 +278,11 @@ export const demoApartments: Apartment[] = [
                     libraries: 12,
                     airports: 37,
                     bodegas: 1,
-                    shopping: 5,
-                },
+                    shopping: 5
+                }
             },
             displayContextStale: false
-        },
+        }
     },
     {
         id: 104,
@@ -348,7 +348,7 @@ export const demoApartments: Apartment[] = [
                     libraries: 1,
                     airports: 1,
                     bodegas: 21,
-                    shopping: 25,
+                    shopping: 25
                 },
                 nearestMinutes: {
                     parks: 9,
@@ -360,10 +360,10 @@ export const demoApartments: Apartment[] = [
                     libraries: 15,
                     airports: 19,
                     bodegas: 1,
-                    shopping: 3,
-                },
+                    shopping: 3
+                }
             },
             displayContextStale: false
-        },
-    },
+        }
+    }
 ]
