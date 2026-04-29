@@ -39,7 +39,11 @@ export function loadFallbackApartments(): Apartment[] {
     }
 
     try {
-        return JSON.parse(saved) as Apartment[]
+        const parsed = JSON.parse(saved) as unknown
+        if (Array.isArray(parsed)) {
+            return parsed
+        }
+        return clone(demoApartments)
     } catch {
         return clone(demoApartments)
     }
@@ -63,7 +67,10 @@ export async function loadApartments(): Promise<{
             throw new Error("Failed to load apartments")
         }
 
-        const payload = (await response.json()) as { data: Apartment[] }
+        const payload = (await response.json()) as { data: Apartment[] | null }
+        if (!Array.isArray(payload.data)) {
+            throw new Error("API returned non-array apartments")
+        }
         persistFallbackApartments(payload.data)
         return { apartments: payload.data, source: "api" }
     } catch {
