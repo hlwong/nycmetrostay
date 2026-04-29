@@ -3,7 +3,6 @@ import type {
     Apartment,
     ApartmentDraft,
     RefreshDomain,
-    RefreshResultItem,
 } from "../types"
 import type { DataSource } from "../api"
 import { loadApartments, refreshApartments, saveApartment } from "../api"

@@ -58,6 +58,7 @@ export function createBlankApartment(nextId: number): ApartmentDraft {
                 counts: {},
                 nearestMinutes: {},
             },
+            displayContextStale: false
         },
     }
 }

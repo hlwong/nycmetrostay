@@ -1,6 +1,6 @@
 import { describe, expect, it, afterEach, vi } from "vitest"
 import { demoApartments } from "./data"
-import type { Apartment, Preferences, RefreshDomain } from "./types"
+import type { Apartment, Preferences } from "./types"
 import * as api from "./api"
 
 const apartmentStorageKey = "nycmetrostay.frontend.apartments"
@@ -350,7 +350,7 @@ describe("loadFallbackPreferences", () => {
 
     it("merges saved data with defaults", () => {
         setupMockStorage()
-        const partial: Preferences = { budgetMin: 3000, budgetMax: 5000 }
+        const partial: { budgetMin: number; budgetMax: number } = { budgetMin: 3000, budgetMax: 5000 }
         window.localStorage.setItem(
             preferencesStorageKey,
             JSON.stringify(partial)

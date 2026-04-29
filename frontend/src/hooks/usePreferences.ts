@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import React, { useEffect, useState } from "react"
 import type { Apartment, Preferences } from "../types"
 import type { DataSource } from "../api"
 import { defaultPreferences, loadApartments, savePreferences } from "../api"

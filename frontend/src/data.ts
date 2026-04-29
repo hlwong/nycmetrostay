@@ -116,6 +116,7 @@ export const demoApartments: Apartment[] = [
                     shopping: 4,
                 },
             },
+            displayContextStale: false
         },
     },
     {
@@ -198,6 +199,7 @@ export const demoApartments: Apartment[] = [
                     shopping: 7,
                 },
             },
+            displayContextStale: false
         },
     },
     {
@@ -279,6 +281,7 @@ export const demoApartments: Apartment[] = [
                     shopping: 5,
                 },
             },
+            displayContextStale: false
         },
     },
     {
@@ -360,6 +363,7 @@ export const demoApartments: Apartment[] = [
                     shopping: 3,
                 },
             },
+            displayContextStale: false
         },
     },
 ]
