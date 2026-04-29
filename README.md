@@ -5,7 +5,7 @@ Desktop-first apartment comparison workbench for NYC rentals.
 The app has two parts:
 
 - `backend/`: Go API with SQLite persistence
-- `frontend/`: React/Vite desktop UI
+- `frontend/`: React/Vite desktop UI (TypeScript, Biome for lint/format)
 
 It can run:
 
