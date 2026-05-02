@@ -16,12 +16,14 @@
 ## 3. Integration handlers
 
 - [ ] 3.1 Modify poiDisplay handler to collect individual POI features (name, type, lat, lng, distance, osm_id) and call `InsertPOIPoints` (cap 20 per category). Do NOT store from poiScoring to avoid duplicates.
-- [ ] 3.2 Modify commute handler to extract `overview_polyline.points` and route metadata from Directions response, call `UpdateRoutePolyline` with encoded string + precision level (default 1)
+- [ ] 3.2 Modify subwayScoring handler to store subway station candidates as POI points with `type="subway"` (cap 20). Uses same `poi_points` table.
+- [ ] 3.3 Extend `classifyPOI()` to add `coffee` (amenity=cafe) and `bar` (amenity=bar) categories for map toggles.
+- [ ] 3.4 Modify commute handler to extract `overview_polyline.points` and route metadata from Directions response, call `UpdateRoutePolyline` with encoded string + precision level (default 1)
 
 ## 4. API endpoints
 
 - [ ] 4.1 Implement `GET /api/map-data` handler — calls `GetMapData()`, returns `{ data: ... }` envelope
-- [ ] 4.2 Implement `POST /api/apartments/:id/refresh-map-data` handler — triggers poiDisplay Overpass + Directions for single apartment, returns `{ data: ... }` envelope
+- [ ] 4.2 Add `map_data` refresh domain to existing `POST /api/apartments/:id/refresh` — triggers poiDisplay Overpass + Directions for single apartment
 
 ## 5. Verify
 

@@ -11,7 +11,7 @@ The interactive map needs per-apartment POI locations (for map dots) and commute
 - New endpoint: `GET /api/map-data` — returns all apartments with their POI points and route polylines
 - New endpoint: `POST /api/apartments/:id/refresh-map-data` — re-fetches POI points and/or route for a single apartment
 - Staleness tracking: reuse existing `POIDisplayRefreshedAt` (for POI points) and `CommuteRefreshedAt` (for route) — no new columns needed
-- New endpoints follow the `{ data: ... }` envelope pattern established by Change A
+- New endpoints follow the `{ data: ... }` envelope pattern established by map-foundation
 
 ## Capabilities
 

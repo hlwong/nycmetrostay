@@ -11,8 +11,6 @@ The app currently has a single view: the comparison board (table of apartments w
 - Commute routes: radius circles (territory) → cached polylines (neighborhood/street)
 - POI layer toggles for 8 categories
 - Three-mode explicit detail control: Territory / Neighborhood / Street
-- Lazy IndexedDB tile caching (cache as you zoom, no bulk download)
-- Tab navigation: Board (existing) + Map (new)
 
 **Non-Goals:**
 - No Google Maps JS API (Leaflet + OSM tiles only)
@@ -21,29 +19,16 @@ The app currently has a single view: the comparison board (table of apartments w
 - No route animation or turn-by-turn display
 - No clustering of apartment pins (max ~50 apts, not needed)
 
+**Prerequisites (handled by other changes):**
+- map-foundation: drawer lifting, Leaflet deps/CSS, tab navigation, tile cache
+- store-map-data: POI storage, route polyline, `GET /api/map-data`
+
 ## Decisions
 
 **Decision: Leaflet over MapLibre**
 - Leaflet: 50kb, simple API, mature tile cache ecosystem, OSM-native
 - MapLibre: 250kb, vector tiles, 3D — powerful but overkill for point markers + polylines
 - Alternatives considered: Google Maps JS (already have key, but heavy and tile-uncacheable), OpenLayers (heavy, steep learning curve)
-
-**Decision: Leaflet.TileLayer with idb-keyval for tile caching**
-- Tiles cached in IndexedDB as user pans/zooms
-- No initial bulk download — small footprint, tiles accumulate naturally
-- `idb-keyval` for simple async storage, no complex schema
-- Alternatives considered: `leaflet-tilelayer-ambient` (ServiceWorker, more complex setup), browser cache alone (not persistent across sessions)
-
-**Decision: Tab navigation, not side-by-side layout**
-- Map and board are distinct mental models — exploration vs comparison
-- Tab keeps each view full-screen, no split-pane complexity
-- Alternatives considered: side panel (competes for space), drawer overlay (map is secondary, contradicts "map is primary" goal)
-
-**Decision: Lift drawer state to App level**
-- Currently `useDrawer` is called inside `App` but the drawer is only triggered by Board
-- MapTab needs to call `openDrawer()` too, so `openDrawer`/`closeDrawer` are passed to both Board and MapTab
-- Drawer renders at App level (outside the tab content) so it overlays whichever tab is active
-- Alternatives considered: duplicate drawer state in MapTab (inconsistent), drawer-only-in-Board (map can't show detail)
 
 **Decision: Three explicit detail modes, not zoom-driven**
 - Territory: commute radius circles, POI cluster dots, large pins with address+score
@@ -67,6 +52,107 @@ The app currently has a single view: the comparison board (table of apartments w
 - No new UI pattern to learn
 - Adds freshness strip + refresh buttons at top when opened from map
 
+**Decision: OSM tile provider**
+- Default `https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png`
+- Free, no key needed, universally readable
+- Alternatives considered: CartoDB (cleaner aesthetic but unnecessary for v1), multi-provider toggle (overkill)
+
+**Decision: Map component stays mounted on tab switch**
+- Map stays in DOM when user switches to Board tab, hidden via CSS
+- Avoids costly Leaflet re-initialization (tiles, layers, events) on every switch
+- Alternatives considered: destroy on unmount (wasteful), conditional render (same problem)
+
+**Decision: Custom divIcon pins, 3 sizes by mode**
+- Territory: large pin with address + score badge
+- Neighborhood: medium pin with address only
+- Street: compact dot + score
+- CSS-controlled, no image assets, freshness color on border
+- Alternatives considered: default Leaflet markers (boring, no data), circle markers (no text)
+
+**Decision: POI dots color-coded per category (semantic palette)**
+- grocery=green, pharmacy=blue, restaurant=orange, coffee=brown
+- gym=red, park=teal, bar=purple, subway=gray
+- Instant visual scanning without hover
+- Alternatives considered: icon markers (asset management), uniform dots + hover (forces interaction)
+
+**Decision: Toggle defaults — 5 on by default**
+- Grocery, pharmacy, restaurant, coffee, subway checked on load
+- Gym, park, bar unchecked
+- Balances context ("where's my food?") with clutter avoidance
+- Alternatives considered: all off (barren map), all on (dot soup)
+
+**Decision: Territory radius — fixed 0.15 mi/min heuristic**
+- Commute minutes × 0.15 = circle radius in miles
+- Rough walking/transit average, ballpark by design
+- Accurate polylines available at Neighborhood/Street mode
+- Alternatives considered: backend-derived (overhead), skip circles (loses scale cue)
+
+**Decision: Polyline styling — single color, 3px weight**
+- All routes same color (dark blue), distinguished by tracing to pin
+- Freshness color on pin conveys data quality
+- Alternatives considered: color-matched to pin (complex), per-apt palette (rainbow soup)
+
+**Decision: Territory circle — 15% fill, thin border**
+- Light fill lets POI dots and pins show through
+- Same border color as routes for consistency
+- Alternatives considered: gradient fill (complex), border-only (loses area sense)
+
+**Decision: POI tooltip — name + walk time only**
+- Format: "Key Food · 3 min"
+- Category redundant (dot color conveys it), miles abstract (walk time actionable)
+- Alternatives considered: name + category + distance (redundant), name + miles + minutes (cluttered)
+
+**Decision: Missing coords — corner badge**
+- Small gray pill in map corner: "2 not shown (no coordinates)"
+- Auto-dismisses when all apartments have coordinates
+- Alternatives considered: console only (invisible), inline text (intrusive)
+
+**Decision: Zero commute — skip circle**
+- No radius circle drawn when commuteMinutes is 0
+- Gray freshness border on pin already signals "no data"
+- Alternatives considered: minimum circle (misleading), phantom circle with ? (confusing)
+
+**Decision: POI viewport filter — 200ms debounce on moveend**
+- Filter POI dots to visible viewport on Leaflet `moveend` event, debounced 200ms
+- Cuts re-renders by ~70% during drag, imperceptible lag to user
+- Alternatives considered: every frame (wasteful), no debounce (choppy)
+
+**Decision: Auto-fit — tight bounds, default Leaflet padding**
+- `map.fitBounds()` around all apartment pins on first tab open
+- Default padding, no custom margin
+- Alternatives considered: generous padding (unnecessary at small N), fixed borough zoom (rigid)
+
+**Decision: Hook data shape — lean DTO + lookup by ID**
+- `useMapData` returns lean map data from `GET /api/map-data`
+- Full apartment fetched from existing store by ID when drawer opens
+- No merge — map doesn't need `positiveTags`, drawer doesn't need `poiPoints`
+- Alternatives considered: merged state (bloated), separate stores (duplication)
+
+**Decision: Map read-only for coordinates**
+- Geocoding is a board concern, not a map concern
+- Map displays, board manages data
+- Alternatives considered: geocode button on map (blurs mental model), auto-geocode (silent side-effect)
+
+**Decision: Demo fallback — pins only, no POIs/routes**
+- When backend unreachable, map renders with demo apartment coordinates
+- POI and route layers empty — no synthetic data
+- Alternatives considered: synthetic POIs (false precision), empty state (no map at all)
+
+**Decision: Refresh — all apartments, brief spinner**
+- Single "Refresh" button triggers `map_data` domain for all apartments
+- Brief spinner overlay during fetch
+- Alternatives considered: refresh visible only (complex), per-apt only (tedious)
+
+**Decision: Load strategy — eager on tab click**
+- Data fetch starts immediately when Map tab is clicked
+- Runs in parallel with Leaflet map initialization
+- Alternatives considered: lazy on map ready (sequential), pre-fetch on hover (fragile)
+
+**Decision: Error state — demo pins + auto-dismiss banner**
+- On fetch failure, map shows demo pins with "Offline — using cached data" banner
+- Banner auto-dismisses after 5s
+- Alternatives considered: dead screen with retry (frustrating), silent fallback (hidden problem)
+
 **Decision: Frontend runs locally for hot reload**
 - `npm run dev` in separate terminal, Vite proxy to Docker backend at `localhost:8080`
 - Enables instant hot reload without Docker rebuild cycle
@@ -74,24 +160,21 @@ The app currently has a single view: the comparison board (table of apartments w
 
 ## Risks / Trade-offs
 
-- [Risk] Leaflet polyline decoding for Google encoded polylines requires a decoder. → Mitigated: `@googlemaps/polyline-codec` package (tiny, standalone).
-- [Risk] Large POI datasets (20 categories × 20 POIs × 20 apts = 8000 dots) could slow rendering. → Mitigated: only show POIs for visible viewport using Leaflet `eachLayer` filter. Toggle layers off by default except Essentials.
-- [Risk] IndexedDB tile cache grows unbounded. → Mitigated: cap at 5000 tiles, LRU eviction via `idb-keyval` size check.
-- [Risk] Map tab loads slow on first visit (tiles streaming in). → Mitigated: show "Loading map…" skeleton, tiles cache for subsequent visits.
+- [Risk] Large POI datasets (20 categories × 20 POIs × 20 apts = 8000 dots) could slow rendering. → Mitigated: viewport filter with 200ms debounce on `moveend`. Only 5 of 8 toggles on by default.
+- [Risk] Map tab loads slow on first visit (tiles streaming in). → Mitigated: eager data fetch + Leaflet init in parallel. Tile cache (map-foundation) eliminates repeat cost.
 - [Risk] Drawer + map interaction conflicts (drawer covers map). → Mitigated: drawer slides from right, map remains visible on left. Pin remains interactive.
-- [Risk] Polyline decoder renders slightly off paths if precision mismatches. → Mitigated: backend stores precision level (Change B), frontend passes it to `@googlemaps/polyline-codec` decoder.
+- [Risk] Polyline decoder renders slightly off paths if precision mismatches. → Mitigated: backend stores precision level (store-map-data), frontend passes it to `@googlemaps/polyline-codec` decoder (dep installed in map-foundation).
+- [Risk] Overlapping Territory circles at dense apartment clusters. → Mitigated: 15% fill keeps circles subtle. Users switch to Neighborhood/Street for detail.
+- [Risk] Color-blind users can't distinguish POI categories by color alone. → Mitigated: hover tooltip shows category name explicitly.
 
 ## Migration Plan
 
-1. Add Leaflet dependency and CSS
-2. Create MapTab component (initially with demo data)
-3. Add tab navigation to App
-4. Connect to `GET /api/map-data` endpoint (from Change B)
-5. Test with Docker backend + local frontend
-6. No rollback needed — additive feature, board tab unaffected
+1. map-foundation: Leaflet deps/CSS installed, tab bar added, tile cache wired, drawer lifted
+2. store-map-data: `GET /api/map-data` endpoint live with POI points and route polylines
+3. This change: MapTab component connects to tab bar, pulls data from endpoint
+4. Test with Docker backend + local frontend
+5. No rollback needed — additive feature, board tab unaffected
 
 ## Open Questions
 
-- Should POI dots show labels on hover or click? Leaning toward hover tooltip (lightweight, no state).
-- Should the map auto-fit bounds to show all apartment pins on load? Yes, `map.fitBounds()` around all pins.
-- How to handle apartments with no coordinates (lat/lng = 0)? Exclude from map, show count: "2 apartments not shown (no coordinates)".
+None — all resolved via grill session.

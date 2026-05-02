@@ -68,9 +68,13 @@ The system SHALL display commute routes differently based on the selected detail
 - **WHEN** detail mode is "Street" and cached route polyline exists
 - **THEN** the route is drawn as a solid line with the commute time label
 
-#### Scenario: No route data shows circle fallback
-- **WHEN** detail mode is Neighborhood or Street but no route polyline is cached
+#### Scenario: No route data shows circle fallback (if commute exists)
+- **WHEN** detail mode is Neighborhood or Street but no route polyline is cached and commuteMinutes > 0
 - **THEN** a radius circle is shown as fallback (same as Territory mode)
+
+#### Scenario: No commute data shows no circle
+- **WHEN** detail mode is Neighborhood or Street and commuteMinutes is 0
+- **THEN** no circle or route is rendered for that apartment (pin only, gray freshness border)
 
 ### Requirement: POI layers are toggleable per category
 
@@ -84,9 +88,9 @@ The system SHALL provide toggle controls for at least 8 POI categories, allowing
 - **WHEN** the user unchecks "Grocery"
 - **THEN** grocery POI dots are removed from the map
 
-#### Scenario: Subway layer is on by default
+#### Scenario: Default layers are on by default
 - **WHEN** the map loads
-- **THEN** the Subway layer is checked and subway entrance markers are visible
+- **THEN** Grocery, Pharmacy, Restaurant, Coffee, and Subway layers are checked; Gym, Park, and Bar are unchecked
 
 ### Requirement: Detail control has three explicit modes
 

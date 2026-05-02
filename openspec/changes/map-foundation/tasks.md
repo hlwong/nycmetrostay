@@ -1,0 +1,39 @@
+## 1. Backend — envelope (already in place)
+
+- [x] 1.1 `jsonResponse()` in `server.go` already wraps all responses in `{ data: ... }` via `models.APIResponse[T]`
+- [x] 1.2 Confirmed: `handleListApartments` and `handleGetApartment` both use `jsonResponse()`
+- [x] 1.3 Verified by backend test (`server_test.go` parses `{ data: ... }` format)
+
+## 2. Frontend type
+
+- [ ] 2.1 Add `latitude: number | null` and `longitude: number | null` to `Apartment` interface in `types.ts`
+- [ ] 2.2 Verify no TypeScript compile errors (`tsc --noEmit`)
+
+## 3. Frontend API parsing
+
+- [ ] 3.1 Confirm `loadApartments()` passes through latitude/longitude fields from `{ data: Apartment[] }` envelope (envelope parsing already correct, just need fields to flow)
+
+## 4. Demo data
+
+- [ ] 4.1 Add approximate `latitude`/`longitude` values to each entry in `demoApartments` in `data.ts`
+
+## 5. Map infrastructure (prep for Change C)
+
+- [ ] 5.1 Lift drawer state to App level — `openDrawer`/`closeDrawer` available to both Board and MapTab
+- [ ] 5.2 Pass drawer callbacks to Board and MapTab as props
+- [ ] 5.3 Drawer renders at App level (outside tab content) so it overlays whichever tab is active
+- [ ] 5.4 Install dependencies: `leaflet`, `idb-keyval`, `@googlemaps/polyline-codec`
+- [ ] 5.5 Add Leaflet CSS import to `index.html` or `main.tsx`
+- [ ] 5.6 Add Leaflet map container styles to `index.css` (height, z-index fix for markers)
+- [ ] 5.7 Add tab bar to App header: [Board] [Map]
+- [ ] 5.8 Wire tab state to show/hide Board vs Map placeholder (MapTab connected in Change C)
+- [ ] 5.9 Implement IndexedDB tile cache with Leaflet custom tile layer
+- [ ] 5.10 Cap cache at 5000 tiles with LRU eviction
+
+## 6. Verify
+
+- [ ] 6.1 Start backend in Docker (`docker compose up -d backend`)
+- [ ] 6.2 Start frontend in separate terminal (`cd frontend && npm run dev`) — Vite proxies `/api` to `localhost:8000`
+- [ ] 6.3 Confirm apartments load from API (not demo fallback) and coordinates are present in state
+- [ ] 6.4 Confirm tab toggle works (Board ↔ empty Map placeholder)
+- [ ] 6.5 Run Biome lint and Prettier format checks

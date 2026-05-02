@@ -28,17 +28,17 @@ The system SHALL store the commute route polyline and metadata when the Directio
 - **WHEN** commute refresh fails or no route is returned
 - **THEN** the route polyline field remains NULL and no stale data is kept
 
-### Requirement: Map data endpoint returns all spatial data
+### Requirement: Map data endpoint returns curated DTO
 
-The system SHALL provide a `GET /api/map-data` endpoint returning apartments with their POI points and route data.
+The system SHALL provide a `GET /api/map-data` endpoint returning a lean `MapDataApartment` DTO per apartment — not the full apartment object.
 
-#### Scenario: Map data returned for all apartments
+#### Scenario: Map DTO includes only map-relevant fields
 - **WHEN** a client calls `GET /api/map-data`
-- **THEN** the response includes each apartment's id, address, latitude, longitude, poi_points array, and route_polyline object
+- **THEN** each apartment in the response contains exactly: `id`, `addressInput`, `latitude`, `longitude`, `finalDecisionScore`, `commuteMinutes`, `POIDisplayRefreshedAt`, `CommuteRefreshedAt`, `GeocodedAt`, `poiPoints[]`, `routePolyline`
 
 #### Scenario: Apartments with no map data still appear
 - **WHEN** an apartment has no POI points or no route polyline
-- **THEN** it appears in the response with empty `poi_points: []` and `route_polyline: null`
+- **THEN** it appears in the response with empty `poiPoints: []` and `routePolyline: null`
 
 #### Scenario: Map data endpoint uses envelope format
 - **WHEN** a client calls `GET /api/map-data`
@@ -60,13 +60,21 @@ The system SHALL reuse existing `POIDisplayRefreshedAt` (for POI) and `CommuteRe
 - **WHEN** both poiScoring and poiDisplay Overpass queries run for an apartment
 - **THEN** individual POI points are stored only from the poiDisplay result to avoid duplicates
 
-### Requirement: Per-apartment map data refresh endpoint
+#### Scenario: Subway stations stored as POI points
+- **WHEN** subwayScoring query returns station candidates
+- **THEN** each station is stored in `poi_points` with `type="subway"` (cap 20, sorted by distance)
 
-The system SHALL provide a `POST /api/apartments/:id/refresh-map-data` endpoint to re-fetch POI and route data for a single apartment.
+### Requirement: Map data refresh via existing endpoint
 
-#### Scenario: Single apartment map data refreshed
-- **WHEN** a client calls `POST /api/apartments/3/refresh-map-data`
+The system SHALL support re-fetching POI and route data through the existing `POST /api/apartments/:id/refresh` endpoint using a new `map_data` domain.
+
+#### Scenario: Map data refreshed via domain flag
+- **WHEN** a client calls `POST /api/apartments/3/refresh` with `domains: ["map_data"]`
 - **THEN** Overpass (poiDisplay) and Directions are called for apartment 3 and POI points + route polyline are stored
+
+#### Scenario: map_data domain does not trigger scoring
+- **WHEN** a client refreshes with `domains: ["map_data"]`
+- **THEN** only poiDisplay (not poiScoring) is called, avoiding unnecessary scoring computation
 
 #### Scenario: Route polyline stored with encoding precision
 - **WHEN** a route polyline is stored from Google Directions
