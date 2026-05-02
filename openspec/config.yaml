@@ -35,6 +35,11 @@ context: |
     - Workflow statuses: new → maybe → toured → shortlist / rejected.
 
 rules:
+  specs:
+    - Use "## ADDED Requirements" for new specs or requirements that don't exist in the target spec.
+    - Use "## MODIFIED Requirements" only when the target requirement already exists in the target spec.
+    - If you need to "modify" a requirement that doesn't exist, use "## ADDED" instead.
+    - Delta specs for new specs must be purely ADDED — no MODIFIED, RENAMED, or REMOVED.
   proposal:
     - Include a Non-goals section to bound scope
     - Note local dev setup if the change spans backend + frontend

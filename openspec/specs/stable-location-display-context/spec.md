@@ -1,5 +1,8 @@
-## MODIFIED Requirements
+# stable-location-display-context Specification
 
+## Purpose
+TBD - created by archiving change clarify-poi-cache-contracts. Update Purpose after archive.
+## Requirements
 ### Requirement: Score-driving location inputs SHALL be cached separately from display-only POI context
 The system SHALL keep score-driving location caches separate from user-configurable display-only POI context caches.
 
@@ -33,3 +36,4 @@ When the current POI display radius differs from the cached display-only context
 - **WHEN** a user changes the POI display radius but has not yet refreshed display context
 - **THEN** the UI shows the selected radius and the cached context radius
 - **THEN** the UI indicates refresh is required to update displayed context for the selected radius
+

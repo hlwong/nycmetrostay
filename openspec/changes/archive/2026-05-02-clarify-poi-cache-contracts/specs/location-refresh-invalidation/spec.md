@@ -1,4 +1,4 @@
-## MODIFIED Requirements
+## ADDED Requirements
 
 ### Requirement: Location scoring caches SHALL be invalidated when score-driving source inputs change
 The system SHALL invalidate and recompute only the location caches affected by the source input that changed.

@@ -43,6 +43,18 @@ feat(frontend): add user-selectable sort dimension dropdown to comparison board
 - Behavioral/scoring changes last (confidence normalization, commute fallback handling)
 - Each commit should be self-contained and buildable
 
+## Pre-commit Hooks
+
+The `.git/hooks/pre-commit` hook runs automatically before every `git commit`:
+
+1. **OpenSpec validation** — `openspec validate --all` (all 21 items must pass)
+2. **Go formatting** — `gofmt -l` (fails if files need formatting)
+3. **Go vet** — `go vet ./...` (static analysis)
+4. **TypeScript formatting + linting** — `biome check --write src/` (auto-fixes + warnings)
+5. **TypeScript type checking** — `tsc --noEmit`
+
+Bypass with `git commit --no-verify` (use sparingly).
+
 ## Project Memory (`MEMORY.md`)
 
 Lightweight persistent scratchpad for decisions and deferred items that survive session boundaries. Format spec is inline in the file itself.

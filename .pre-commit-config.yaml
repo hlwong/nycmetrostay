@@ -1,0 +1,52 @@
+default_language_version:
+  python: latest
+
+repos:
+  # ── OpenSpec validation ───────────────────────────────
+  - repo: local
+    hooks:
+      - id: openspec-validate
+        name: OpenSpec validation
+        entry: openspec validate --all
+        language: system
+        pass_filenames: false
+        always_run: true
+        verbose: true
+
+  # ── Go checks (run from backend/) ─────────────────────
+  - repo: local
+    hooks:
+      - id: gofmt
+        name: Go formatting
+        entry: bash -c 'cd backend && FILES=$(gofmt -l .) && [ -n "$FILES" ] && { echo "Files need formatting:"; echo "$FILES"; exit 1; } || true'
+        language: system
+        files: '\.go$'
+        pass_filenames: false
+        verbose: true
+
+      - id: go-vet
+        name: Go vet
+        entry: bash -c 'cd backend && go vet ./...'
+        language: system
+        files: '\.go$'
+        pass_filenames: false
+        verbose: true
+
+  # ── TypeScript checks (run from frontend/) ────────────
+  - repo: local
+    hooks:
+      - id: biome-check
+        name: TypeScript formatting + linting
+        entry: bash -c 'cd frontend && npx biome check --write src/'
+        language: system
+        files: '\.(ts|tsx|js|jsx)$'
+        pass_filenames: false
+        verbose: true
+
+      - id: tsc-check
+        name: TypeScript type check
+        entry: bash -c 'cd frontend && npx tsc --noEmit'
+        language: system
+        files: '\.(ts|tsx)$'
+        pass_filenames: false
+        verbose: true

@@ -6,7 +6,7 @@ Add a computed price-per-square-foot row to the comparison workbench, enabling
 direct affordability comparison across apartments of different sizes without
 requiring mental calculation.
 
-## ADDED Requirements
+## Requirements
 
 ### Requirement: The workbench SHALL display price per sqft
 

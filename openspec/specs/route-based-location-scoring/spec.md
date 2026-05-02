@@ -1,4 +1,44 @@
-## MODIFIED Requirements
+# route-based-location-scoring Specification
+
+## Purpose
+TBD - created by archiving change fix-backend-spec-gaps. Update Purpose after archive.
+
+## Requirements
+### Requirement: Park SHALL be classified as a context-only POI category
+
+The system SHALL classify OpenStreetMap features tagged with `leisure="park"` as the "park" POI category, and SHALL NOT include parks in `Location Fit` scoring.
+
+#### Scenario: Parks are included in POI display context
+
+- **WHEN** the system queries nearby POIs and encounters `leisure="park"`
+  features
+- **THEN** they are counted under the "park" category in the display
+  result
+
+### Requirement: Batch refresh SHALL default empty domains to ALL domains
+
+The batch refresh endpoint SHALL treat an empty `domains` array the same as a single-apartment refresh by defaulting to all domains (vendor, geocode, commute, subway, POI).
+
+#### Scenario: Empty domains array triggers full refresh
+
+- **WHEN** a user sends a batch refresh request with `"domains": []`
+- **THEN** all refresh domains are processed for each apartment
+
+### Requirement: Batch refresh error messages SHALL identify failed domains
+
+The per-item error message SHALL identify which domains failed when a batch refresh encounters external lookup failures for some domains but succeeds for others, rather than using a generic "some external lookups failed" message.
+
+#### Scenario: Partial failure lists specific domains
+
+- **WHEN** a batch refresh succeeds for commute and subway but fails for
+  POI
+- **THEN** the error message for that item mentions "poi" as a failed
+  domain
+
+#### Scenario: Full failure lists all domains
+
+- **WHEN** a batch refresh fails for all domains on an apartment
+- **THEN** the error message lists all failed domains
 
 ### Requirement: Score-driving nearest-item walking signals SHALL use route-based results
 The system SHALL use route-based walking results for the score-driving nearest-item signals used by `Location Fit`.
@@ -28,8 +68,6 @@ The system SHALL keep the essentials redundancy bonus based on a fixed scoring w
 - **THEN** nearest grocery and pharmacy inputs use route-based results
 - **THEN** the redundancy bonus continues to use a fixed scoring window independent of full route-based counting
 
-## ADDED Requirements
-
 ### Requirement: Legacy shared payload fallback for score-driving route inputs SHALL be transitional
 The system SHALL treat legacy shared POI/subway payload fallback as migration behavior only.
 
@@ -38,3 +76,4 @@ When dedicated score-driving payloads exist for an apartment, score-driving rout
 #### Scenario: Dedicated payloads suppress legacy fallback for scoring
 - **WHEN** an apartment has dedicated subway or POI scoring payloads
 - **THEN** route-based score-driving input derivation ignores legacy shared payload fields
+
