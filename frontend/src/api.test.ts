@@ -102,9 +102,7 @@ describe("loadFallbackApartments", () => {
         )
         const result = api.loadFallbackApartments()
         result[0].id = 777
-        const stored = JSON.parse(
-            window.localStorage.getItem(apartmentStorageKey)!
-        )
+        const stored = JSON.parse(getStored(apartmentStorageKey))
         expect(stored[0].id).toBe(888)
     })
 })
@@ -116,9 +114,7 @@ describe("persistFallbackApartments", () => {
         setupMockStorage()
         const testApartments: Apartment[] = [{ ...demoApartments[0], id: 100 }]
         api.persistFallbackApartments(testApartments)
-        const stored = JSON.parse(
-            window.localStorage.getItem(apartmentStorageKey)!
-        )
+        const stored = JSON.parse(getStored(apartmentStorageKey))
         expect(stored).toEqual(testApartments)
     })
 
@@ -143,9 +139,7 @@ describe("loadApartments", () => {
         const result = await api.loadApartments()
         expect(result.source).toBe("api")
         expect(result.apartments).toEqual(apiData)
-        expect(
-            JSON.parse(window.localStorage.getItem(apartmentStorageKey)!)
-        ).toEqual(apiData)
+        expect(JSON.parse(getStored(apartmentStorageKey))).toEqual(apiData)
     })
 
     it("returns source demo on 404", async () => {
@@ -382,9 +376,7 @@ describe("persistFallbackPreferences", () => {
             budgetMin: 4000
         }
         api.persistFallbackPreferences(prefs)
-        const stored = JSON.parse(
-            window.localStorage.getItem(preferencesStorageKey)!
-        )
+        const stored = JSON.parse(getStored(preferencesStorageKey))
         expect(stored.budgetMin).toBe(4000)
     })
 
@@ -415,10 +407,9 @@ describe("loadPreferences", () => {
         const result = await api.loadPreferences()
         expect(result.source).toBe("api")
         expect(result.preferences.budgetMin).toBe(3500)
-        expect(
-            JSON.parse(window.localStorage.getItem(preferencesStorageKey)!)
-                .budgetMin
-        ).toBe(3500)
+        expect(JSON.parse(getStored(preferencesStorageKey)).budgetMin).toBe(
+            3500
+        )
     })
 
     it("returns source demo on API failure", async () => {
@@ -455,9 +446,7 @@ describe("savePreferences", () => {
         mockFetchError()
         const result = await api.savePreferences(prefs)
         expect(result.source).toBe("demo")
-        const stored = JSON.parse(
-            window.localStorage.getItem(preferencesStorageKey)!
-        )
+        const stored = JSON.parse(getStored(preferencesStorageKey))
         expect(stored.budgetMin).toBe(3000)
     })
 })

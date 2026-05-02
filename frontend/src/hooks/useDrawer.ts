@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { createBlankApartment } from "../apartment-utils"
 import type { Apartment, DrawerMode } from "../types"
 
@@ -17,6 +17,11 @@ export function useDrawer(apartments: Apartment[]): UseDrawerReturn {
     const [drawerApartmentId, setDrawerApartmentId] = useState<number | null>(
         null
     )
+
+    const closeDrawer = useCallback(() => {
+        setDrawerOpen(false)
+        setDrawerApartmentId(null)
+    }, [])
 
     // Drawer Escape key handler
     useEffect(() => {
@@ -53,11 +58,6 @@ export function useDrawer(apartments: Apartment[]): UseDrawerReturn {
         setDrawerMode(mode)
         setDrawerApartmentId(apartmentId ?? null)
         setDrawerOpen(true)
-    }
-
-    function closeDrawer() {
-        setDrawerOpen(false)
-        setDrawerApartmentId(null)
     }
 
     return {

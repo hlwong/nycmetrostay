@@ -359,17 +359,25 @@ function App({ initialApartments, initialSource }: AppProps) {
             </section>
 
             {flashMessage ? (
-                <div
+                <button
+                    type="button"
                     className="flash-banner"
                     onClick={() => setFlashMessage("")}
                 >
                     {flashMessage}
-                </div>
+                </button>
             ) : null}
             {errorState && (
                 <div
                     className="flash-banner flash-banner-error"
-                    onClick={() => setErrorState(null)}
+                    role="status"
+                    aria-live="polite"
+                    onKeyDown={e => {
+                        if (e.key === "Escape") {
+                            setErrorState(null)
+                        }
+                    }}
+                    tabIndex={-1}
                 >
                     <span>{errorState.message}</span>
                     <button

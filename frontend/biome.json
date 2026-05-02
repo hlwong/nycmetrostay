@@ -15,22 +15,22 @@
         "rules": {
             "recommended": true,
             "correctness": {
-                "useExhaustiveDependencies": "warn",
+                "useExhaustiveDependencies": "error",
                 "noUnusedVariables": "error",
                 "noUnusedImports": "error"
             },
             "a11y": {
-                "noStaticElementInteractions": "warn",
-                "useKeyWithClickEvents": "warn"
+                "noStaticElementInteractions": "error",
+                "useKeyWithClickEvents": "error"
             },
             "suspicious": {
                 "noConsole": {
-                    "level": "warn",
+                    "level": "error",
                     "options": { "allow": ["log"] }
                 }
             },
             "style": {
-                "noNonNullAssertion": "warn"
+                "noNonNullAssertion": "error"
             }
         }
     },
