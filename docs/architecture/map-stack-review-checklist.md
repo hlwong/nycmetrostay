@@ -86,27 +86,32 @@ Use this checklist before merging changes that touch the map stack.
 ## Suggested smoke scenarios
 
 ### A. Backend down, open Map
+
 - Map opens.
 - Fallback state is visible.
 - Provenance is visible.
 - No blank dead-end appears.
 
 ### B. Edit apartment address, then open Map
+
 - Old geometry invalidates.
 - Map does not show a stale pin.
 - Board and map stay consistent.
 
 ### C. Refresh `map_data`
+
 - POIs and routes update.
 - Freshness updates.
 - Board semantics stay coherent or are explicitly labeled stale.
 
 ### D. 30 apartments on screen
+
 - The map stays legible.
 - POIs do not become soup.
 - The map remains exploratory, not decorative.
 
 ### E. Switch tabs during load
+
 - No blank map appears.
 - No duplicate Leaflet instance appears.
 - The map still renders after return.

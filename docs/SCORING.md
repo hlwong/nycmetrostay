@@ -14,7 +14,7 @@ Optional **Review Adjustment** (-20 to +20) is applied after in-person visits.
 ```text
 Final Score = clamp(Search Fit + Review Adjustment, 0, 100)
 Search Fit  = Location Fit + Apartment Spec Fit
-```text
+```
 
 ## Location Fit (50 points max)
 
