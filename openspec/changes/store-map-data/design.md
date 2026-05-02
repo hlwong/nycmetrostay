@@ -2,6 +2,160 @@
 
 The backend already runs Overpass queries for POI scoring and Google Directions for commute routing. Currently it extracts aggregate data (scores, distances, minutes) and discards the raw spatial data (individual POI locations, route polyline geometry). The map view needs this discarded data to render POI dots and route lines.
 
+## Backend layer model
+
+This change sits in the backend data path and should stay narrowly focused on retention and retrieval. It does not know about the frontend shell or map rendering; it only preserves spatial data that other layers consume.
+
+```
+Layer 0: integrations / providers
+  internal/integrations/providers.go
+  - fetch Overpass / Directions
+  - extract POI points and route polyline payloads
+  - produce model objects for persistence
+        ↓
+Layer 1: persistence / store
+  internal/data/store.go
+  - schema migrations
+  - insert/update/query poi_points
+  - store route_polyline JSON on apartments
+        ↓
+Layer 2: API server
+  internal/app/server.go
+  - refresh endpoints
+  - GET /api/map-data DTO endpoint
+  - envelope serialization via jsonResponse()
+```
+
+### Responsibilities by layer
+
+- **Integrations layer** is allowed to fetch external APIs and normalize raw responses into model structs.
+- **Store layer** is allowed to mutate SQLite schema and persist/retrieve the retained map data.
+- **API layer** is allowed to expose curated DTOs and refresh routes, but not to re-derive spatial data.
+- **Frontend map layers** are out of scope for this change; they consume the DTO later through the map view.
+
+### Data flow
+
+```
+Overpass / Directions → provider adapters → store writes → /api/map-data DTO
+```
+
+## Backend persistence topology
+
+The backend should also stay layered inside this change. External fetching, persistence, and DTO assembly are separate concerns even though they work on the same refresh path.
+
+```
+Clients.Refresh
+├─ domain selection / orchestration
+├─ poiDisplay() / subwayScoring() / commute()
+│  ├─ extract raw spatial data
+│  └─ populate model fields + retention payloads
+└─ Store methods
+   ├─ InsertPOIPoints()
+   ├─ UpdateRoutePolyline()
+   ├─ GetMapData()
+   └─ apartment save/load paths
+```
+
+### Provider adapter layer
+
+- `poiDisplay()` is the source of truth for stored POI points because it has the broadest spatial set.
+- `subwayScoring()` contributes subway stations into the same `poi_points` table, but only as station candidates and only when that data is already being computed.
+- `commute()` remains responsible for route summary extraction and route polyline metadata.
+- The provider layer should never write SQL directly; it should hand structured model values to the store layer.
+
+### Store / query layer
+
+- `InsertPOIPoints()` should replace the prior apartment rows atomically so repeated refreshes do not accumulate duplicates.
+- `UpdateRoutePolyline()` should behave like a cache write: overwrite current route data or clear it when the route is unavailable.
+- `GetMapData()` should assemble a lean DTO from existing stored values rather than re-running any provider logic.
+- The store should remain the only place that knows the final SQLite schema and migration shape.
+
+### API assembly layer
+
+- `server.go` should expose `GET /api/map-data` and refresh routes only; it should not reconstruct raw POI geometry from scratch.
+- The API layer should wrap responses in the existing `{ data: ... }` envelope and leave formatting decisions to the frontend.
+- `MapDataApartment` should remain a curated read model, not the full apartment record.
+
+### End-to-end backend flows
+
+#### Refresh map data for one apartment
+
+```
+POST /api/apartments/:id/refresh { domains: ["map_data"] }
+  ↓
+server.go resolves apartment + preferences
+  ↓
+Clients.Refresh() executes map_data refresh path
+  ↓
+poiDisplay() captures retained POI points
+  ↓
+commute() captures retained route polyline metadata
+  ↓
+Store writes poi_points + route_polyline
+  ↓
+server returns refreshed apartment in { data: ... }
+```
+
+#### Read map data for the map tab
+
+```
+GET /api/map-data
+  ↓
+Store.GetMapData()
+  ↓
+join apartments + poi_points + route_polyline
+  ↓
+return lean MapDataApartment list
+  ↓
+jsonResponse() wraps response in API envelope
+```
+
+### DTO contract
+
+`GET /api/map-data` should return a curated `MapDataApartment` read model rather than the full apartment record. The intent is to give the map everything it needs and nothing it does not.
+
+Expected top-level fields per apartment:
+
+- `id`
+- `addressInput`
+- `latitude`
+- `longitude`
+- `finalDecisionScore`
+- `commuteMinutes`
+- `POIDisplayRefreshedAt`
+- `CommuteRefreshedAt`
+- `GeocodedAt`
+- `poiPoints[]`
+- `routePolyline`
+
+Notes:
+
+- `poiPoints[]` should contain the stored POI rows associated with the apartment, not recomputed aggregates.
+- `routePolyline` should be the stored route payload, or `null` when no route is available.
+- This DTO should not pull in comparison-board-only fields such as tags, review notes, or scoring breakdowns.
+
+### Data shape catalog
+
+The map stack relies on three stable shapes:
+
+#### `POIPoint`
+
+Stored POI row from Overpass/subway data: `id`, `apartmentId`, `name`, `type`, `latitude`, `longitude`, `distanceM`, `osmID`.
+
+#### `RoutePolyline`
+
+Retained Directions geometry: `encoded`, `precision`, `duration`, `distance`, `stepsCount`.
+
+#### `MapDataApartment`
+
+Map read model: `id`, `addressInput`, `latitude`, `longitude`, `finalDecisionScore`, `commuteMinutes`, `POIDisplayRefreshedAt`, `CommuteRefreshedAt`, `GeocodedAt`, `poiPoints[]`, `routePolyline`.
+
+Notes:
+
+- `POIPoint` and `RoutePolyline` are storage shapes.
+- `MapDataApartment` is the frontend DTO.
+- None of them should pull in board-only fields.
+
 ## Goals / Non-Goals
 
 **Goals:**
@@ -63,6 +217,21 @@ The backend already runs Overpass queries for POI scoring and Google Directions 
 3. User triggers refresh → map data populates
 4. Rollback: drop columns and table, no data loss for existing functionality
 
+### Decision: map_data is a first-class refresh domain
+
+The map layer should refresh through a dedicated `map_data` domain rather than asking the frontend to coordinate `commute` and `poi` separately.
+
+- `map_data` maps to the provider calls needed for retained map geometry: `poiDisplay` and `commute`.
+- `map_data` does **not** trigger `poiScoring` or `subwayScoring`; those remain scoring-specific domains.
+- The refresh orchestrator may still reuse shared provider helpers internally, but the API contract should expose `map_data` as the map-facing unit of refresh.
+- This keeps the frontend map view from needing to know which provider calls are required to rebuild spatial data.
+
+## Cross-change summary
+
+See `docs/architecture/map-stack.md` for the full stack narrative.
+
+In short: the backend retains the map facts, the API exposes a lean map DTO, and the frontend map surface consumes that DTO without reconstructing spatial data.
+
 ## Open Questions
 
-- Should map data refresh be bundled with the existing "refresh domains" (geocode/commute/poi), or have its own domain? Leaning toward piggybacking on existing domains — POI refresh already calls Overpass, commute refresh already calls Directions.
+None.

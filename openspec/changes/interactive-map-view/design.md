@@ -23,6 +23,153 @@ The app currently has a single view: the comparison board (table of apartments w
 - map-foundation: drawer lifting, Leaflet deps/CSS, tab navigation, tile cache
 - store-map-data: POI storage, route polyline, `GET /api/map-data`
 
+## Map view layer contract
+
+The interactive map is a rendering-and-interaction layer only. It should not reach down into storage or shell state directly; it consumes the shell contract and the map DTO, then emits interaction callbacks upward.
+
+```
+Layer 0: backend map data
+  GET /api/map-data
+        ↓
+Layer 1: frontend data hook
+  useMapData()
+        ↓
+Layer 2: shell contract
+  AppShell owns drawer, active tab, banners
+        ↓
+Layer 3: map surface
+  MapTab owns Leaflet + map controls + pin interactions
+        ↓
+Layer 4: leaf renderers
+  pin icons, route shapes, POI dots, controls, legend
+```
+
+### Responsibilities by layer
+
+- **Data hook layer** fetches map DTOs and handles fallback behavior; it does not render Leaflet.
+- **Shell layer** owns the shared drawer and tab state; the map can request `openDrawer()` but cannot own the drawer itself.
+- **Map surface** owns all view-specific controls: detail mode, POI toggles, viewport filtering, and auto-fit.
+- **Leaf renderers** should remain purely visual and receive their state via props.
+
+### Hook topology inside MapTab
+
+The map surface should also be layered internally so data fetching, map state, and rendering stay separated.
+
+```
+MapTab
+├─ useMapData()        // fetch DTO + fallback data
+├─ useMapState()       // detail mode, POI toggles, refresh/loading flags
+├─ useLeafletMap()     // map init, fitBounds, invalidation, tile lifecycle
+└─ renderers
+   ├─ ApartmentPins
+   ├─ RouteLayer
+   ├─ PoiLayer
+   └─ MapControlPanel
+```
+
+### Suggested internal responsibilities
+
+- `useMapData()` should own only transport concerns: fetch `GET /api/map-data`, fall back to demo pins, and expose the data source.
+- `useMapState()` should own only UI concerns: Territory/Neighborhood/Street mode, category toggles, and any local banner or loading indicator specific to the map.
+- `useLeafletMap()` should own only Leaflet lifecycle concerns: initialize once, fit bounds on first open, invalidate size when shown again, and coordinate viewport filtering/debounce.
+- Renderers should remain props-only so the map can be tested by state snapshot rather than by hidden side effects.
+
+### Map render contracts
+
+Keep renderers small and props-only:
+
+- `MapControlPanel`: mode/toggle/refresh/reset controls
+- `ApartmentPins`: coordinates, freshness, selected/open state; emits pin clicks
+- `RouteLayer`: commute minutes + route polyline; render-only
+- `PoiLayer`: POI points + active categories + viewport; render-only
+
+### Sequence flows
+
+#### Open the map tab
+
+```
+Header tab click
+  ↓ activeTab = Map
+AppShell renders MapTab
+  ↓
+useMapData() fetches /api/map-data
+  ↓
+MapTab initializes Leaflet and fits bounds
+```
+
+#### Click a pin
+
+```
+ApartmentPins pin click
+  ↓ onOpenDrawer('edit', apartmentId)
+AppShell drawer state
+  ↓
+ApartmentDrawer opens with the same apartment record used by the board
+```
+
+#### Change detail mode
+
+```
+MapControlPanel mode toggle
+  ↓ onChangeMode('Neighborhood' | 'Street')
+useMapState updates mode
+  ↓
+RouteLayer / PoiLayer rerender with new display logic
+```
+
+#### Toggle POI layers
+
+```
+MapControlPanel checkbox click
+  ↓ onTogglePoi(category)
+useMapState updates active categories
+  ↓
+PoiLayer rerenders with filtered points
+```
+
+### Failure and fallback flows
+
+Fail soft, never dead-end:
+
+- `GET /api/map-data` fails → show demo pins only and let the shell banner explain the fallback.
+- Coordinates missing → omit the pin and increment the not-shown count.
+- Route missing → show the commute fallback or nothing, depending on minutes.
+- POIs missing → render the map without dots; toggles remain available.
+
+### Map data contracts
+
+The map surface relies on a small set of frontend-facing shapes and should treat them as read models.
+
+#### `ApartmentPins` input shape
+
+- `id`
+- `addressInput`
+- `latitude`
+- `longitude`
+- `finalDecisionScore`
+- freshness timestamps / derived border color
+
+#### `RouteLayer` input shape
+
+- `commuteMinutes`
+- `routePolyline`
+- `detailMode`
+- freshness context
+
+#### `PoiLayer` input shape
+
+- `poiPoints[]`
+- active category toggles
+- current viewport bounds
+- current detail mode
+
+#### `MapControlPanel` input shape
+
+- `mode`
+- `poiToggles`
+- `loading`
+- `notShownCount`
+
 ## Decisions
 
 **Decision: Leaflet over MapLibre**
@@ -174,6 +321,12 @@ The app currently has a single view: the comparison board (table of apartments w
 3. This change: MapTab component connects to tab bar, pulls data from endpoint
 4. Test with Docker backend + local frontend
 5. No rollback needed — additive feature, board tab unaffected
+
+## Cross-change summary
+
+See `docs/architecture/map-stack.md` for the full stack narrative.
+
+In short: the map surface consumes the lean DTO, renders pins/routes/POIs with Leaflet, and opens the shared drawer through shell-owned callbacks.
 
 ## Open Questions
 

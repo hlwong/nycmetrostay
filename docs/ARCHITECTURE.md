@@ -7,40 +7,29 @@
 NYC Metro Stay is a desktop-first apartment comparison workbench for NYC rentals.
 The app has two services communicating via HTTP.
 
-```text
-┌─────────────────────────────────────────────────────────────────┐
-│                        Browser                                  │
-│  ┌─────────────────────────────────────────────────────────┐    │
-│  │  Frontend (React/Vite, :5173)                           │    │
-│  │  ┌──────────────┐  ┌──────────────┐  ┌──────────────┐  │    │
-│  │  │  App.tsx     │  │  workbench.ts│  │  api.ts      │  │    │
-│  │  │  (UI)        │  │  (helpers)   │  │  (fetch)     │  │    │
-│  │  └──────────────┘  └──────────────┘  └──────────────┘  │    │
-│  └───────────────────────┬─────────────────────────────────┘    │
-│                          │ /api/*                                 │
-└──────────────────────────┼───────────────────────────────────────┘
-                           │
-┌──────────────────────────▼───────────────────────────────────────┐
-│  Backend (Go, :8000)                                             │
-│  ┌────────────┐  ┌────────────┐  ┌────────────┐  ┌────────────┐│
-│  │  app/      │  │  data/     │  │  integrations/│ │  models/ ││
-│  │  (HTTP     │  │  (SQLite   │  │  (external  │  │  (structs)││
-│  │   routes)  │  │   store)   │  │   APIs)     │  │           ││
-│  └──────┬─────┘  └──────┬─────┘  └──────┬─────┘  └──────┬─────┘│
-│         │               │                │               │      │
-│         └───────────────┴────────────────┼───────────────┘      │
-│                                         │                       │
-│                              ┌──────────▼──────────┐            │
-│                              │  scoring/            │            │
-│                              │  (scoring engine)    │            │
-│                              └─────────────────────┘            │
-└─────────────────────────────────────────────────────────────────┘
-                           │
-                    ┌──────▼──────┐
-                    │  SQLite DB  │
-                    │  (file)     │
-                    └─────────────┘
-```text
+```mermaid
+flowchart TB
+  subgraph Browser[Browser]
+    FE[Frontend (React/Vite, :5173)]
+  end
+
+  subgraph Backend[Backend (Go, :8000)]
+    APP[app/ (HTTP routes)]
+    DATA[data/ (SQLite store)]
+    INT[integrations/ (external APIs)]
+    MODELS[models/ (structs)]
+    SCORE[scoring/ (scoring engine)]
+  end
+
+  DB[(SQLite DB)]
+
+  FE -->|/api/*| APP
+  APP --> DATA
+  APP --> INT
+  APP --> MODELS
+  APP --> SCORE
+  DATA --> DB
+```
 
 ## Services
 
@@ -63,7 +52,7 @@ The app has two services communicating via HTTP.
 
 | File | Purpose |
 |------|---------|
-| `App.tsx` | Main component, state management, UI rendering |
+| `App.tsx` | Shell/orchestration entry point; shared drawer, banners, and board/map tabs |
 | `api.ts` | HTTP client, localStorage fallback |
 | `data.ts` | Demo data, default configuration |
 | `types.ts` | TypeScript interfaces, type aliases |
@@ -71,26 +60,22 @@ The app has two services communicating via HTTP.
 
 ## Data Flow
 
-```text
-User action → App.tsx (state) → api.ts (fetch) → Backend (handler)
-                                                          │
-                                           ┌──────────────┼──────────────┐
-                                           │              │              │
-                                      models/        data/       integrations/
-                                    (structs)     (SQLite)     (external APIs)
-                                           │              │
-                                           └──────────────┼──────────────┐
-                                                          │
-                                                 scoring/ (compute)
-                                                          │
-                                     Backend ←──── Updated apartment ←────┘
-                                         │
-                                     Frontend ←──── JSON response
-                                         │
-                                     App.tsx (render)
-                                         │
-                                     Browser (display)
-```text
+```mermaid
+flowchart TD
+  A[User action] --> B[AppShell]
+  B --> C[api.ts fetch]
+  C --> D[Backend handler]
+
+  D --> E[models/ structs]
+  D --> F[data/ SQLite]
+  D --> G[integrations/ external APIs]
+  F --> H[scoring/ compute]
+  G --> H
+  H --> I[Updated apartment]
+  I --> J[JSON response]
+  J --> K[AppShell]
+  K --> L[Browser display]
+```
 
 ## External Dependencies
 
@@ -100,3 +85,28 @@ User action → App.tsx (state) → api.ts (fetch) → Backend (handler)
 | Google Maps | Commute routing | None |
 | OpenRouteService | Walking routes | Public OSRM |
 | RentCast | Listing enrichment | None |
+
+## Map Architecture Docs
+
+The map-related architecture notes now live in `docs/architecture/`:
+
+- [`docs/architecture/index.md`](architecture/index.md) — landing page for the map architecture docs
+- [`docs/architecture/map-stack.md`](architecture/map-stack.md) — canonical overview of the full stack
+- [`docs/architecture/map-foundation.md`](architecture/map-foundation.md) — frontend shell, drawer ownership, tab navigation
+- [`docs/architecture/map-data-storage.md`](architecture/map-data-storage.md) — backend spatial retention and DTO contract
+- [`docs/architecture/interactive-map-view.md`](architecture/interactive-map-view.md) — Leaflet rendering and interaction layer
+- [`docs/architecture/map-stack-review-checklist.md`](architecture/map-stack-review-checklist.md) — pre-merge pressure checklist
+
+## Mental Model for the Map Work
+
+```mermaid
+flowchart TD
+  A[providers / overpass / directions] --> B[backend store + DTO]
+  B --> C[frontend shell]
+  C --> D[board tab / map tab]
+  D --> E[leaf renderers]
+```
+
+The board explains ranking.
+The map explains geography.
+Both stay wired to the same apartment truth.
