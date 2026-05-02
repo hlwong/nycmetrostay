@@ -1,6 +1,6 @@
 ## Context
 
-The backend already runs Overpass queries for POI scoring and Google Directions for commute routing. Currently it extracts aggregate data (scores, distances, minutes) and discards the raw spatial data (individual POI locations, route polyline geometry). The map view needs this discarded data to render POI dots and route lines.
+The backend already runs Overpass queries for POI scoring and Google Directions for commute routing. Currently it extracts aggregate data (scores, distances, minutes) and discards the raw spatial data (individual POI locations, route polyline geometry). The map view needs this discarded data to render POI dots and route lines. The backend DB is the canonical home for the current apartment snapshot and hidden history; map-data is materialized from that current snapshot at refresh time.
 
 ## Backend layer model
 
@@ -76,6 +76,13 @@ Clients.Refresh
 - The API layer should wrap responses in the existing `{ data: ... }` envelope and leave formatting decisions to the frontend.
 - `MapDataApartment` should remain a curated read model, not the full apartment record.
 
+### Snapshot policy
+
+- Apartment snapshots are append-only in the backend DB.
+- One current snapshot pointer identifies the active record set.
+- `GET /api/map-data` serves the current materialized snapshot only.
+- Hidden history stays backend-only; the browser cache mirrors only the current snapshot.
+
 ### End-to-end backend flows
 
 #### Refresh map data for one apartment
@@ -105,7 +112,7 @@ Store.GetMapData()
   ↓
 join apartments + poi_points + route_polyline
   ↓
-return lean MapDataApartment list
+return lean MapDataApartment list for the current snapshot
   ↓
 jsonResponse() wraps response in API envelope
 ```

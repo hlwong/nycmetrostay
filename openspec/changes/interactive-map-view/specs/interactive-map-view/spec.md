@@ -124,9 +124,9 @@ The system SHALL set the map bounds to include all apartment pins when the map t
 - **WHEN** the map tab is opened
 - **THEN** the map view is centered and zoomed to show all apartment pins within the viewport
 
-### Requirement: Map data is loaded from localStorage before the backend
+### Requirement: Map data is loaded from browser IndexedDB before the backend
 
-The system SHALL use cached map data from localStorage when present and SHALL only fetch `GET /api/map-data` when the cache is empty or the user explicitly requests a refresh.
+The system SHALL use the cached current map snapshot from browser IndexedDB when present and SHALL only fetch `GET /api/map-data` when the cache is empty or the user explicitly requests a refresh.
 
 #### Scenario: Cached map data used on tab open
 - **WHEN** the user opens the Map tab and cached map data exists
@@ -136,13 +136,13 @@ The system SHALL use cached map data from localStorage when present and SHALL on
 #### Scenario: Cache miss bootstraps from backend
 - **WHEN** the user opens the Map tab and no cached map data exists
 - **THEN** a request is made to `GET /api/map-data`
-- **AND THEN** the response is persisted to localStorage
+- **AND THEN** the response is persisted to browser IndexedDB
 - **AND THEN** the response is used to render pins, POIs, and routes
 
 #### Scenario: Explicit refresh replaces cache
 - **WHEN** the user clicks the map refresh button
 - **THEN** the app fetches fresh map data from `GET /api/map-data`
-- **AND THEN** the cached localStorage value is replaced with the fresh response
+- **AND THEN** the cached browser IndexedDB value is replaced with the fresh response
 
 #### Scenario: Demo data used only when no cache and no backend data are available
 - **WHEN** there is no cached map data and the backend is unavailable or returns an error

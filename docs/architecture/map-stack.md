@@ -15,7 +15,7 @@ The app presents two views over one dataset:
 - the **map** explains *where* that apartment sits in the city
 
 Neither view owns the truth alone.
-The backend stores the apartment facts, the frontend shell orchestrates navigation and overlays, and the map surface renders spatial context from a lean DTO.
+The backend DB stores the apartment facts and snapshot history, the browser mirrors only the current snapshot in IndexedDB, the frontend shell orchestrates navigation and overlays, and the map surface renders spatial context from a lean DTO.
 
 ## Layer model
 
@@ -49,7 +49,7 @@ sequenceDiagram
   participant Drawer as ApartmentDrawer
   participant Shell as AppShell
   participant ApiClient as api.ts
-  participant Backend as backend store / localStorage
+  participant Backend as backend DB / browser IndexedDB
 
   Drawer->>Shell: save
   Shell->>ApiClient: saveApartment()
@@ -66,7 +66,7 @@ sequenceDiagram
   participant Board as BoardTab
   participant Shell as AppShell
   participant Refresh as refresh hook
-  participant Backend as backend store / localStorage
+  participant Backend as backend DB / browser IndexedDB
 
   Board->>Shell: onRefreshSelected(ids)
   Shell->>Refresh: refresh hook
@@ -94,20 +94,26 @@ sequenceDiagram
 ```mermaid
 sequenceDiagram
   participant Client as useMapData()
+  participant Cache as browser IndexedDB
   participant API as GET /api/map-data
-  participant Store as backend store
+  participant Store as backend DB
   participant Render as MapTab
 
-  Client->>API: request map data
-  API->>Store: store join
-  Store-->>API: lean DTO
-  API-->>Client: DTO
+  Client->>Cache: read current snapshot
+  Cache-->>Client: snapshot or miss
+  alt cache miss or explicit refresh
+    Client->>API: request map data
+    API->>Store: store join
+    Store-->>API: lean DTO
+    API-->>Client: DTO
+    Client->>Cache: replace current snapshot
+  end
   Client->>Render: render state
 ```
 
 ## Failure behavior
 
-- network fetch fails → fallback data is used and source and provenance stay visible
+- network fetch fails → keep the cached current snapshot when available; otherwise use fallback data and keep source and provenance visible
 - map data is missing → the map renders pins-only or empty states
 - coordinates are missing → omit pins and show a not-shown count
 - route/POI data is missing → render the map without those layers
@@ -119,6 +125,8 @@ Use [`map-stack-review-checklist.md`](./map-stack-review-checklist.md) before me
 ## Design principles
 
 - **Backend retains facts.**
+- **Backend retains facts and hidden snapshot history.**
+- **Browser cache mirrors only the current snapshot.**
 - **Frontend shell owns overlays.**
 - **Map surface consumes DTOs; it does not reconstruct them.**
 - **Board and map remain separate mental models.**

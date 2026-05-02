@@ -65,6 +65,7 @@ flowchart TD
 - `usePreferences()` loads and saves persistent preferences.
 - `useDrawer()` owns the open apartment identity and drawer mode.
 - `useAppState()` owns flash and error banners.
+- Browser IndexedDB mirrors only the current apartment snapshot for cache-first startup; the backend DB remains canonical.
 
 ### Board-side hook layer
 
@@ -110,14 +111,14 @@ It also allows the shared drawer to remain visible across tab switches.
 
 | Flow | Path |
 |---|---|
-| Save apartment | Drawer save → shell handler → save hook → transport → backend/localStorage → state update → banner + close drawer |
-| Refresh apartments | Board refresh click → shell handler → refresh hook → transport → updated apartments → banner |
+| Save apartment | Drawer save → shell handler → save hook → transport → backend DB + browser IndexedDB mirror → state update → banner + close drawer |
+| Refresh apartments | Board refresh click → shell handler → refresh hook → transport → updated apartments + mirror snapshot → banner |
 | Open apartment from map | Pin click → `openDrawer(id)` → shared drawer |
-| Preferences save | Preferences panel → shell wrapper → save hook → transport → reload apartments |
+| Preferences save | Preferences panel → shell wrapper → save hook → transport → refresh active snapshot state |
 
 ## Failure and retry flows
 
-- load fail → fallback apartments from localStorage and a source and provenance banner
+- load fail → fallback apartments from browser IndexedDB current snapshot when present, otherwise demo seed, plus a source and provenance banner
 - save fail → drawer remains open and the draft stays intact
 - preferences save fail → preferences remain editable
 - refresh fail → retry the same refresh without rebuilding state

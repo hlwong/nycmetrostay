@@ -1,6 +1,7 @@
 # Map data storage architecture
 
 This document describes the backend layer that preserves spatial data for the map view.
+The backend DB is the canonical home for apartment snapshots and derived map-data snapshots; the browser keeps only the current snapshot mirror in IndexedDB.
 
 The backend computes POI summaries and commute results. The map stack adds retention so the frontend renders POI dots and route lines without re-running spatial queries on every read.
 
@@ -19,6 +20,13 @@ flowchart TD
 | Provider layer | Fetch external spatial data and normalize it into models |
 | Store layer | Own the final SQLite schema and retain the spatial facts |
 | API layer | Expose the read model and refresh routes |
+
+## Snapshot policy
+
+- The backend stores an append-only history of apartment snapshots.
+- One current snapshot pointer identifies the active working set.
+- Browser IndexedDB mirrors only the current snapshot for cache-first startup.
+- If the current snapshot already exists, reads should not recompute map data on the fly.
 
 ## Data shapes
 
@@ -56,7 +64,7 @@ flowchart TD
 
 ## Refresh semantics
 
-The map layer refreshes through a dedicated `map_data` domain.
+The map layer refreshes through a dedicated `map_data` domain and materializes the current snapshot at refresh time.
 
 - `map_data` maps to the provider calls needed for retained map geometry.
 - `map_data` does **not** trigger `poiScoring` or `subwayScoring`.
@@ -75,7 +83,7 @@ The map layer refreshes through a dedicated `map_data` domain.
 
 ## Endpoint contract
 
-`GET /api/map-data` returns a list of `MapDataApartment` records wrapped in the existing API envelope.
+`GET /api/map-data` returns the current materialized list of `MapDataApartment` records wrapped in the existing API envelope.
 
 The endpoint returns what the map needs and nothing more:
 

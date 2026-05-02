@@ -46,7 +46,7 @@ Layer 4: leaf renderers
 
 ### Responsibilities by layer
 
-- **Data hook layer** reads map DTOs from `localStorage` first, only hits the backend on explicit refresh or cache miss, and does not render Leaflet.
+- **Data hook layer** reads map DTOs from browser IndexedDB first, only hits the backend on explicit refresh or cache miss, and does not render Leaflet.
 - **Shell layer** owns the shared drawer and tab state; the map can request `openDrawer()` but cannot own the drawer itself.
 - **Map surface** owns all view-specific controls: detail mode, POI toggles, viewport filtering, and auto-fit.
 - **Leaf renderers** should remain purely visual and receive their state via props.
@@ -69,7 +69,7 @@ MapTab
 
 ### Suggested internal responsibilities
 
-- `useMapData()` should own only transport concerns: hydrate `localStorage` first, fetch `GET /api/map-data` only on cache miss or explicit refresh, fall back to demo pins only when no cache and no backend data are available, and expose the data source.
+- `useMapData()` should own only transport concerns: hydrate browser IndexedDB first, fetch `GET /api/map-data` only on cache miss or explicit refresh, fall back to demo pins only when no cache and no backend data are available, and expose the data source.
 - `useMapState()` should own only UI concerns: Territory/Neighborhood/Street mode, category toggles, and any local banner or loading indicator specific to the map.
 - `useLeafletMap()` should own only Leaflet lifecycle concerns: initialize once, fit bounds on first open, invalidate size when shown again, and coordinate viewport filtering/debounce.
 - Renderers should remain props-only so the map can be tested by state snapshot rather than by hidden side effects.
@@ -92,7 +92,7 @@ Header tab click
   ↓ activeTab = Map
 AppShell renders MapTab
   ↓
-useMapData() hydrates from localStorage cache
+useMapData() hydrates from browser IndexedDB cache
   ↓
 cache miss only: fetch /api/map-data
   ↓
@@ -272,7 +272,7 @@ The map surface relies on a small set of frontend-facing shapes and should treat
 - Alternatives considered: generous padding (unnecessary at small N), fixed borough zoom (rigid)
 
 **Decision: Hook data shape — lean DTO + lookup by ID**
-- `useMapData` returns lean map data from localStorage cache or `GET /api/map-data` on cache miss / explicit refresh
+- `useMapData` returns lean map data from browser IndexedDB cache or `GET /api/map-data` on cache miss / explicit refresh
 - Full apartment fetched from existing store by ID when drawer opens
 - No merge — map doesn't need `positiveTags`, drawer doesn't need `poiPoints`
 - Alternatives considered: merged state (bloated), separate stores (duplication)
@@ -293,10 +293,16 @@ The map surface relies on a small set of frontend-facing shapes and should treat
 - Alternatives considered: refresh visible only (complex), per-apt only (tedious)
 
 **Decision: Load strategy — cache-first on tab click, explicit refresh only**
-- `useMapData()` reads `localStorage` first and only fetches backend data on cache miss or explicit refresh
+- `useMapData()` reads browser IndexedDB first and only fetches backend data on cache miss or explicit refresh
 - No optional background revalidate path
 - Cache hydration runs in parallel with Leaflet map initialization
 - Alternatives considered: eager network fetch on tab click (too expensive), background revalidate (violates explicit refresh rule)
+
+**Decision: Current snapshot lives in browser IndexedDB**
+- Browser cache stores only the current map snapshot
+- The backend DB remains canonical and retains snapshot history
+- Explicit refresh replaces the current browser snapshot; no TTL-based invalidation
+- Alternatives considered: localStorage (too small and synchronous), browser history ring (more UI and storage complexity)
 
 **Decision: Error state — demo pins + auto-dismiss banner**
 - On fetch failure with no cached data, map shows demo pins with an offline banner
@@ -328,7 +334,7 @@ The map surface relies on a small set of frontend-facing shapes and should treat
 
 1. map-foundation: Leaflet deps/CSS installed, tab bar added, tile cache wired, drawer lifted
 2. store-map-data: `GET /api/map-data` endpoint live with POI points and route polylines
-3. This change: MapTab component connects to tab bar, hydrates from localStorage and refreshes the backend data on explicit user action
+3. This change: MapTab component connects to tab bar, hydrates from browser IndexedDB and refreshes the backend data on explicit user action
 4. Test with Docker backend + local frontend
 5. No rollback needed — additive feature, board tab unaffected
 

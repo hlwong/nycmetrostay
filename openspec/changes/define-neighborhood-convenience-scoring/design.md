@@ -217,7 +217,7 @@ The spec stays provider-agnostic so implementation can swap vendors or services 
 Alternative considered: bake specific providers directly into the requirements.
 Why not chosen: configurability is useful for long-term flexibility even in a small personal tool.
 
-### 13. The v1 data model should store current truth and refresh metadata, not full history
+### 13. The v1 data model should store current truth, refresh metadata, and hidden backend snapshots
 
 The initial application stores:
 - current resolved apartment facts
@@ -227,14 +227,14 @@ The initial application stores:
 - per-domain refresh timestamps
 - top-level confidence
 - must-have summary state
+- hidden backend snapshot history for current-truth recovery and provenance
 
 The initial application does not include:
 - full audit trail
-- full version history
 - per-field provenance history
 - restore or rollback UI
 
-This keeps the persistence model focused on current comparison state rather than historical reconstruction.
+This keeps the persistence model focused on current comparison state while still preserving backend-only recovery and provenance snapshots.
 
 ## Risks / Trade-offs
 

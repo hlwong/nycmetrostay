@@ -1,6 +1,6 @@
 ## 1. Data hook
 
-- [ ] 1.1 Create `useMapData.ts` hook — reads localStorage cache first, fetches `GET /api/map-data` only on cache miss or explicit refresh, handles fallback to demo data
+- [ ] 1.1 Create `useMapData.ts` hook — reads browser IndexedDB current snapshot first, fetches `GET /api/map-data` only on cache miss or explicit refresh, handles fallback to demo data
 - [ ] 1.2 Create freshness computation utility — calculates age color (green/yellow/red/gray) from `POIDisplayRefreshedAt` and `CommuteRefreshedAt`
 - [ ] 1.3 Define freshness helper against the oldest non-nil relevant timestamp set used by the map pins
 
@@ -25,13 +25,13 @@
 - [ ] 4.2 Implement POI layer checkboxes panel
 - [ ] 4.3 Add "X apartments not shown" count for missing coordinates
 - [ ] 4.4 Add map refresh button that explicitly refreshes cache
-- [ ] 4.5 Wire the map refresh button to the `map_data` domain and replace cached localStorage data on success
+- [ ] 4.5 Wire the map refresh button to the `map_data` domain and replace the cached browser IndexedDB current snapshot on success
 
 ## 5. Verify
 
 - [ ] 5.1 Start backend in Docker (`docker compose up -d backend`)
 - [ ] 5.2 Start frontend in separate terminal (`cd frontend && npm run dev`), Vite proxies `/api` → `localhost:8000`
-- [ ] 5.3 Verify map loads from cached localStorage data on tab open, bootstraps from API only on cache miss, and refreshes only on explicit user action
+- [ ] 5.3 Verify map loads from the cached browser IndexedDB current snapshot on tab open, bootstraps from API only on cache miss, and refreshes only on explicit user action
 - [ ] 5.4 Test all three detail modes render correctly
 - [ ] 5.5 Test POI toggles show/hide dots
 - [ ] 5.6 Test pin click opens drawer with correct apartment data

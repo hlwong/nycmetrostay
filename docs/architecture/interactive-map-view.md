@@ -19,7 +19,7 @@ flowchart TD
 
 | Layer | Responsibility |
 |---|---|
-| Data hook layer | Fetch map DTOs and handle fallback behavior |
+| Data hook layer | Read the current map snapshot from browser IndexedDB, bootstrap from the backend on miss, and handle fallback behavior |
 | Shell layer | Own the drawer and tab state |
 | Map surface | Own mode toggles, POI toggles, viewport filtering, and auto-fit |
 | Leaf renderers | Stay props-only |
@@ -40,8 +40,9 @@ flowchart TD
 
 ### `useMapData()`
 
-- fetch `GET /api/map-data`
-- falls back to demo pins when the endpoint is unavailable
+- reads the current snapshot from browser IndexedDB first
+- fetches `GET /api/map-data` only on cache miss or explicit refresh
+- falls back to demo pins when no cached snapshot and no backend data are available
 - exposes the data source to the map surface
 
 ### `useMapState()`
@@ -79,7 +80,8 @@ sequenceDiagram
 
   User->>Shell: select Map
   Shell->>Data: render MapTab
-  Data->>Data: load map DTO
+  Data->>Data: load current snapshot
+  Data->>Data: fetch backend data only on cache miss
   Data-->>Shell: data ready
   Shell->>Leaflet: initialize and fit bounds
 ```
@@ -122,7 +124,7 @@ sequenceDiagram
 
 ## Failure behavior
 
-- map-data fetch fails → show demo pins only and let the shell banner explain the fallback
+- map-data fetch fails → keep the cached current snapshot when present; otherwise show demo pins only and let the shell banner explain the fallback
 - coordinates missing → omit the pin and increment the not-shown count
 - route missing → show the commute fallback or nothing, depending on commute minutes
 - POIs missing → render the map without dots; toggles remain available
@@ -141,9 +143,16 @@ sequenceDiagram
 
 ## Performance decisions
 
-- lazy tile caching in IndexedDB
+- browser IndexedDB mirrors only the current map snapshot; tiles still use lazy IndexedDB caching
 - viewport filtering with debounce
 - keep the hidden map mounted instead of recreating the Leaflet tree on every tab switch
+
+## Snapshot policy
+
+- Browser IndexedDB stores only the current map snapshot.
+- The backend DB remains canonical.
+- Explicit refresh replaces the current browser snapshot.
+- No TTL-based invalidation is required.
 
 ## Frontend-facing contracts
 
@@ -179,7 +188,7 @@ sequenceDiagram
 
 ## File map
 
-- `frontend/src/hooks/useMapData.ts` — map DTO fetching and fallback
+- `frontend/src/hooks/useMapData.ts` — current snapshot hydration and fallback
 - `frontend/src/hooks/useMapState.ts` — map-only UI state
 - `frontend/src/hooks/useLeafletMap.ts` — Leaflet lifecycle helpers
 - `frontend/src/components/MapTab.tsx` — map surface composition

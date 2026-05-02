@@ -51,15 +51,15 @@ The application SHALL persist a normalized apartment record that includes:
 - per-domain refresh timestamps
 - top-level confidence
 - must-have summary state
+- hidden backend snapshot history for recovery and provenance
 
 The initial version SHALL NOT require:
 - full audit trail
-- full version history
 - per-field provenance history
 
 #### Scenario: A saved apartment keeps current truth without historical edit tracking
 - **WHEN** a user saves or refreshes an apartment in the initial version
-- **THEN** the application updates the current apartment record and refresh metadata without creating a full edit-history timeline
+- **THEN** the application updates the current apartment record and refresh metadata while retaining hidden backend snapshots for recovery and provenance
 
 ### Requirement: The application SHALL remain usable when enrichment is partial or unavailable
 If enrichment returns partial data or no usable data, the application SHALL preserve the apartment draft and any attached provenance such as listing URL.

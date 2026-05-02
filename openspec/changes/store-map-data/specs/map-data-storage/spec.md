@@ -48,6 +48,22 @@ The system SHALL provide a `GET /api/map-data` endpoint returning a lean `MapDat
 - **WHEN** a client calls `GET /api/map-data`
 - **THEN** the response is wrapped in `{ "data": { ...mapData } }` matching the frontend envelope convention
 
+### Requirement: Backend retains canonical snapshot history
+
+The system SHALL keep apartment snapshots in the backend as the canonical source of truth, with only the current snapshot exposed to the map read path.
+
+#### Scenario: Refresh creates a new current snapshot
+- **WHEN** a client refreshes apartment map data successfully
+- **THEN** the backend stores a new snapshot for that apartment and updates the current snapshot pointer
+
+#### Scenario: Read path serves current snapshot only
+- **WHEN** a client calls `GET /api/map-data`
+- **THEN** the response is assembled from the current backend snapshot only
+
+#### Scenario: Hidden history stays backend-only
+- **WHEN** older snapshots exist for an apartment
+- **THEN** they remain stored in the backend but are not exposed in the map DTO or UI
+
 ### Requirement: Staleness uses existing timestamps
 
 The system SHALL reuse existing `POIDisplayRefreshedAt` (for POI) and `CommuteRefreshedAt` (for route) to support frontend freshness indicators — no new timestamp columns.

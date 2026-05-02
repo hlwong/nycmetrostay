@@ -53,7 +53,7 @@ This change documents the full frontend layering model so the board and future m
 
 ```
 Layer 0: transport / persistence
-  api.ts, localStorage fallback, backend /api/*
+  api.ts, browser IndexedDB snapshot cache, backend /api/*
         ↓
 Layer 1: shared app hooks
   useApartments, usePreferences, useDrawer, useAppState
@@ -73,13 +73,13 @@ Layer 5: leaf components
 
 ### Layer 0 — transport / persistence
 
-This layer knows how to talk to the backend or local fallback storage, but it does not know anything about board vs map UI.
+This layer knows how to talk to the backend or local snapshot storage, but it does not know anything about board vs map UI.
 
 - `frontend/src/api.ts` loads/saves apartments and preferences
 - It already understands the `{ data: ... }` envelope
-- Fallback state is persisted to `localStorage` when the API is unavailable
-- Reads are cache-first: `localStorage` is consulted before any API call, and API access is reserved for explicit refresh operations or cache misses
-- This is the only layer that should be aware of `fetch`, `localStorage`, or response-envelope parsing
+- Fallback state is persisted to browser IndexedDB when the API is unavailable
+- Reads are cache-first: browser IndexedDB is consulted before any API call, and API access is reserved for explicit refresh operations or cache misses
+- This is the only layer that should be aware of `fetch`, IndexedDB, or response-envelope parsing
 
 ### Layer 1 — shared app hooks
 
@@ -187,7 +187,7 @@ type MapTabProps = {
 ### Save apartment
 
 ```
-BoardTab → AppShell handler → useApartments.saveApartment → api.ts → backend/localStorage
+BoardTab → AppShell handler → useApartments.saveApartment → api.ts → backend DB/browser IndexedDB
    ↓                                                        ↓
 closeDrawer()                                         update apartments state
 ```
@@ -283,7 +283,7 @@ AppShell mount
   ↓ useApartments() tries loadApartments()
 api.ts fetch fails
   ↓
-loadFallbackApartments() returns demo/localStorage data
+loadFallbackApartments() returns demo/browser IndexedDB data
   ↓
 AppShell displays demo source mode banner
 ```
@@ -339,7 +339,7 @@ useApartments.handleSaveApartment()
   ↓ fetch /api/apartments or fallback storage
 api.ts transport
   ↓
-backend / localStorage response
+backend DB / browser IndexedDB response
   ↓
 useApartments updates apartment list
   ↓
@@ -357,7 +357,7 @@ useApartments.handleRefresh()
   ↓ refreshApartments(ids, domains)
 api.ts transport
   ↓
-backend / localStorage refresh result
+backend DB / browser IndexedDB refresh result
   ↓
 useApartments merges successful apartments
   ↓
