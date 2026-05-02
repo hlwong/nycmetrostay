@@ -11,7 +11,6 @@ The comparison board is the only view in the app. Apartment proximity, neighborh
 - Commute visualization: radius circles (territory mode) → cached route polylines (neighborhood/street mode)
 - POI layer toggles: grocery, pharmacy, coffee, restaurant, gym, park, bar, subway (on by default)
 - Explicit detail control: three-mode toggle `[Territory] [Neighborhood] [Street]`
-- Lazy IndexedDB tile caching — tiles cached as user zooms/pans, no initial bulk download
 - POI data sourced from Overpass (stored by backend), not Google Places
 - Freshness indicator: pin border color gradient (green = fresh, yellow = waning, red = stale)
 
@@ -20,12 +19,13 @@ The comparison board is the only view in the app. Apartment proximity, neighborh
 - No map-based search (e.g., "find apartments near this location")
 - No Google Maps JS API — using Leaflet + OSM tiles
 - No route animation or step-by-step directions display
+- No tile-cache implementation in this change — map-foundation owns the Leaflet tile cache
 
 ## Capabilities
 
 ### New Capabilities
 
-- `interactive-map-view`: Leaflet-based map tab rendering apartment pins, commute routes, POI layers, with detail controls, tile caching, and freshness indicators.
+- `interactive-map-view`: Leaflet-based map tab rendering apartment pins, commute routes, POI layers, with detail controls and freshness indicators.
 
 ### Modified Capabilities
 
@@ -33,7 +33,7 @@ _(none)_
 
 ## Impact
 
-- `frontend/package.json` — add `leaflet`, `idb` (IndexedDB wrapper)
+- `frontend/package.json` — add `leaflet`, `@googlemaps/polyline-codec`
 - `frontend/src/App.tsx` — tab navigation, MapTab import
 - `frontend/src/components/MapTab.tsx` — new component (map, pins, layers, controls)
 - `frontend/src/hooks/useMapData.ts` — new hook for fetching/caching map data

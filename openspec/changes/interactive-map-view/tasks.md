@@ -35,6 +35,6 @@
 - [ ] 5.4 Test all three detail modes render correctly
 - [ ] 5.5 Test POI toggles show/hide dots
 - [ ] 5.6 Test pin click opens drawer with correct apartment data
-- [ ] 5.7 Test tile cache: reload page, tiles load from cache (check Network tab)
+- [ ] 5.7 Verify the map-foundation tile cache: reload page, tiles load from cache (check Network tab)
 - [ ] 5.8 Run Biome lint and Prettier format checks
 - [ ] 5.9 Run `tsc --noEmit` for type safety

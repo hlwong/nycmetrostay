@@ -46,6 +46,7 @@ This change is the foundation for the interactive map view (Change C). It has tw
 - No initial bulk download — small footprint, tiles accumulate naturally
 - `idb-keyval` for simple async storage, no complex schema
 - Alternatives considered: `leaflet-tilelayer-ambient` (ServiceWorker, more complex setup), browser cache alone (not persistent across sessions)
+- This change is the sole owner of tile-cache implementation; `interactive-map-view` only consumes the cached layer and verifies it in tests.
 
 ## Layered frontend architecture
 
@@ -79,6 +80,7 @@ This layer knows how to talk to the backend or local snapshot storage, but it do
 - It already understands the `{ data: ... }` envelope
 - Fallback state is persisted to browser IndexedDB when the API is unavailable
 - Reads are cache-first: browser IndexedDB is consulted before any API call, and API access is reserved for explicit refresh operations or cache misses
+- This change also owns the Leaflet tile cache; the map view consumes cached tiles but does not implement tile storage
 - This is the only layer that should be aware of `fetch`, IndexedDB, or response-envelope parsing
 
 ### Layer 1 — shared app hooks

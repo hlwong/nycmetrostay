@@ -17,6 +17,16 @@ The app presents two views over one dataset:
 Neither view owns the truth alone.
 The backend DB stores the apartment facts and snapshot history, the browser mirrors only the current snapshot in IndexedDB, the frontend shell orchestrates navigation and overlays, and the map surface renders spatial context from a lean DTO.
 
+## Cross-change contract
+
+- `map-foundation` owns the shell, drawer wiring, tab navigation, and the Leaflet tile cache.
+- `map-data-storage` owns the canonical backend snapshots, hidden history, and the `map_data` refresh/DTO contract.
+- `interactive-map-view` owns rendering and interaction only; it consumes the cached tile layer and current snapshot mirror rather than implementing storage itself.
+- Browser IndexedDB stores only the current snapshot mirror.
+- The backend DB remains the source of truth.
+- `demo` data is bootstrap-only and should not be treated as cached user state.
+- The frontend should speak `map_data` as the single map refresh domain.
+
 ## Layer model
 
 ```mermaid
@@ -127,6 +137,7 @@ Use [`map-stack-review-checklist.md`](./map-stack-review-checklist.md) before me
 - **Backend retains facts.**
 - **Backend retains facts and hidden snapshot history.**
 - **Browser cache mirrors only the current snapshot.**
+- **Tile caching is owned by map-foundation.**
 - **Frontend shell owns overlays.**
 - **Map surface consumes DTOs; it does not reconstruct them.**
 - **Board and map remain separate mental models.**

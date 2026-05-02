@@ -65,7 +65,8 @@ flowchart TD
 - `usePreferences()` loads and saves persistent preferences.
 - `useDrawer()` owns the open apartment identity and drawer mode.
 - `useAppState()` owns flash and error banners.
-- Browser IndexedDB mirrors only the current apartment snapshot for cache-first startup; the backend DB remains canonical.
+- Browser IndexedDB mirrors only the current snapshot for cache-first startup; the backend DB remains canonical.
+- This layer also owns the Leaflet tile cache; the interactive map view consumes the cached tiles but does not implement storage.
 
 ### Board-side hook layer
 

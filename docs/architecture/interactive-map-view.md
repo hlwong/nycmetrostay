@@ -4,6 +4,7 @@ This document describes the frontend map surface that consumes the lean map DTO 
 
 The map is an interaction and rendering layer only.
 It does not own apartment persistence or reconstruct spatial data.
+Tile caching is provided by map-foundation and is not owned by this view.
 
 ## Map surface model
 
@@ -19,7 +20,7 @@ flowchart TD
 
 | Layer | Responsibility |
 |---|---|
-| Data hook layer | Read the current map snapshot from browser IndexedDB, bootstrap from the backend on miss, and handle fallback behavior |
+| Data hook layer | Read the current snapshot from browser IndexedDB, bootstrap from the backend on miss, and handle fallback behavior |
 | Shell layer | Own the drawer and tab state |
 | Map surface | Own mode toggles, POI toggles, viewport filtering, and auto-fit |
 | Leaf renderers | Stay props-only |
@@ -143,13 +144,13 @@ sequenceDiagram
 
 ## Performance decisions
 
-- browser IndexedDB mirrors only the current map snapshot; tiles still use lazy IndexedDB caching
+- browser IndexedDB mirrors only the current snapshot; tile caching comes from map-foundation
 - viewport filtering with debounce
 - keep the hidden map mounted instead of recreating the Leaflet tree on every tab switch
 
 ## Snapshot policy
 
-- Browser IndexedDB stores only the current map snapshot.
+- Browser IndexedDB stores only the current snapshot.
 - The backend DB remains canonical.
 - Explicit refresh replaces the current browser snapshot.
 - No TTL-based invalidation is required.

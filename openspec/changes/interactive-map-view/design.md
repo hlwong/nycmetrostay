@@ -18,10 +18,13 @@ The app currently has a single view: the comparison board (table of apartments w
 - No map-based apartment search
 - No route animation or turn-by-turn display
 - No clustering of apartment pins (max ~50 apts, not needed)
+- No tile-cache implementation in this change (handled by map-foundation)
 
 **Prerequisites (handled by other changes):**
 - map-foundation: drawer lifting, Leaflet deps/CSS, tab navigation, tile cache
 - store-map-data: POI storage, route polyline, `GET /api/map-data`
+
+Tile caching is intentionally not owned here. This change consumes the prewired Leaflet tile layer from map-foundation and only verifies the behavior in integration tests.
 
 ## Map view layer contract
 
@@ -299,7 +302,7 @@ The map surface relies on a small set of frontend-facing shapes and should treat
 - Alternatives considered: eager network fetch on tab click (too expensive), background revalidate (violates explicit refresh rule)
 
 **Decision: Current snapshot lives in browser IndexedDB**
-- Browser cache stores only the current map snapshot
+- Browser cache stores only the current snapshot
 - The backend DB remains canonical and retains snapshot history
 - Explicit refresh replaces the current browser snapshot; no TTL-based invalidation
 - Alternatives considered: localStorage (too small and synchronous), browser history ring (more UI and storage complexity)

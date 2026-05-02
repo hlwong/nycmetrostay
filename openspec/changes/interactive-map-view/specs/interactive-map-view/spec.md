@@ -12,6 +12,8 @@ The system SHALL provide a "Map" tab alongside the existing "Board" tab in the a
 - **WHEN** the user clicks the "Map" tab
 - **THEN** the map view replaces the comparison board and a Leaflet map is initialized
 
+Tile caching is provided by `map-foundation` and is intentionally not re-specified in this capability.
+
 ### Requirement: Apartment pins are rendered on the map
 
 The system SHALL display a pin marker for each apartment that has valid coordinates (latitude and longitude non-zero).
@@ -104,18 +106,6 @@ The system SHALL provide a three-option control for [Territory] [Neighborhood] [
 - **WHEN** the user switches from Territory to Neighborhood
 - **THEN** the map updates to show dashed route polylines and individual POI dots
 
-### Requirement: Map tiles are cached lazily in IndexedDB
-
-The system SHALL cache map tiles in IndexedDB as the user zooms and pans, without bulk downloading on first load.
-
-#### Scenario: Tiles cached on view
-- **WHEN** the user pans or zooms the map
-- **THEN** loaded tiles are stored in IndexedDB for subsequent visits
-
-#### Scenario: Cached tiles used on reload
-- **WHEN** the user revisits the map tab after a previous session
-- **THEN** previously viewed tiles load from IndexedDB without network requests
-
 ### Requirement: Map auto-fits to show all apartment pins on load
 
 The system SHALL set the map bounds to include all apartment pins when the map tab is first opened.
@@ -126,7 +116,7 @@ The system SHALL set the map bounds to include all apartment pins when the map t
 
 ### Requirement: Map data is loaded from browser IndexedDB before the backend
 
-The system SHALL use the cached current map snapshot from browser IndexedDB when present and SHALL only fetch `GET /api/map-data` when the cache is empty or the user explicitly requests a refresh.
+The system SHALL use the cached current snapshot from browser IndexedDB when present and SHALL only fetch `GET /api/map-data` when the cache is empty or the user explicitly requests a refresh.
 
 #### Scenario: Cached map data used on tab open
 - **WHEN** the user opens the Map tab and cached map data exists

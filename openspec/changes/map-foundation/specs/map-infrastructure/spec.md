@@ -51,6 +51,7 @@ The App header SHALL include tab navigation toggling between Board (existing) an
 ### Requirement: Tile cache stores map tiles in IndexedDB
 
 Map tiles SHALL be cached in IndexedDB using `idb-keyval` to persist tiles across sessions.
+This requirement is owned by map-foundation; the interactive map view consumes the cached tile layer and only verifies the behavior in integration tests.
 
 #### Scenario: Tiles cached on load
 - **WHEN** the map loads tiles from OSM
