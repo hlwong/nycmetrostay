@@ -71,12 +71,13 @@ function ApartmentDrawer({
     }
 
     return (
-        <button
-            type="button"
-            className="drawer-backdrop"
-            onClick={onClose}
-            aria-label="Close drawer"
-        >
+        <div className="drawer-shell">
+            <button
+                type="button"
+                className="drawer-backdrop"
+                onClick={onClose}
+                aria-label="Close drawer"
+            />
             <aside
                 className="drawer-panel"
                 aria-label={
@@ -613,7 +614,7 @@ function ApartmentDrawer({
                     </button>
                 </div>
             </aside>
-        </button>
+        </div>
     )
 }
 
