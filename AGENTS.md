@@ -71,3 +71,5 @@ Bypass with `git commit --no-verify` (use sparingly).
 ## Project Memory (`MEMORY.md`)
 
 Lightweight persistent scratchpad for decisions and deferred items that survive session boundaries. Format spec is inline in the file itself.
+
+@RTK.md
