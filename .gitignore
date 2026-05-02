@@ -5,3 +5,6 @@ frontend/dist/
 .DS_Store
 .opencode/node_modules/
 *.log
+.env
+.env.local
+.env.*.local
