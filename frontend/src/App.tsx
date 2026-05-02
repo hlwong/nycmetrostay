@@ -51,6 +51,9 @@ interface AppProps {
 }
 
 function App({ initialApartments, initialSource }: AppProps) {
+    const { flashMessage, errorState, setFlashMessage, setErrorState } =
+        useAppState()
+
     const {
         apartments,
         dataSource,
@@ -64,8 +67,8 @@ function App({ initialApartments, initialSource }: AppProps) {
     } = useApartments({
         initialApartments,
         initialSource,
-        setFlashMessage: () => {},
-        setErrorState: () => {}
+        setFlashMessage,
+        setErrorState
     })
 
     const {
@@ -94,9 +97,6 @@ function App({ initialApartments, initialSource }: AppProps) {
         usePreferences()
 
     const [activeTab, setActiveTab] = useState<"board" | "map">("board")
-
-    const { flashMessage, errorState, setFlashMessage, setErrorState } =
-        useAppState()
 
     // Wire hooks together for App-specific handlers
     async function handleSaveApartment(draft: ApartmentDraft, isNew: boolean) {

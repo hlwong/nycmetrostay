@@ -1,5 +1,5 @@
-import { render, screen, waitFor } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { render, screen, waitFor, within } from "@testing-library/react"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import App from "./App"
 import { demoApartments } from "./data"
 import type { Apartment } from "./types"
@@ -8,6 +8,10 @@ import {
     computeReviewAdjustment,
     filterApartments
 } from "./workbench"
+
+afterEach(() => {
+    vi.restoreAllMocks()
+})
 
 describe("comparison workbench", () => {
     it("uses the default sort order and hides rejected apartments by default", () => {
@@ -78,6 +82,120 @@ describe("comparison workbench", () => {
 
         await user.keyboard("{Escape}")
         expect(addButton).toHaveFocus()
+    })
+
+    it("shows an error banner and clears it after a failed refresh retry", async () => {
+        const { user } = await import("@testing-library/user-event").then(
+            ({ default: userEvent }) => ({ user: userEvent.setup() })
+        )
+
+        let refreshAttempts = 0
+        const savedApartmentId = 901
+        let savedApartment: Apartment | null = null
+
+        vi.spyOn(global, "fetch").mockImplementation(async (input, init) => {
+            const url =
+                typeof input === "string"
+                    ? input
+                    : input instanceof URL
+                      ? input.toString()
+                      : input.url
+            const method = init?.method ?? "GET"
+
+            if (url === "/api/apartments" && method === "POST") {
+                const body = JSON.parse(String(init?.body)) as Apartment
+                savedApartment = {
+                    ...body,
+                    id: savedApartmentId,
+                    addressInput: body.addressInput,
+                    addressNormalized: body.addressInput,
+                    sourceName: "Test Source",
+                    sourceListingId: `TEST-${savedApartmentId}`
+                }
+                return new Response(JSON.stringify({ data: savedApartment }), {
+                    status: 200,
+                    headers: {
+                        "Content-Type": "application/json"
+                    }
+                })
+            }
+
+            if (url === `/api/apartments/${savedApartmentId}/refresh`) {
+                refreshAttempts += 1
+                if (refreshAttempts === 1) {
+                    return new Response("{}", {
+                        status: 500,
+                        headers: {
+                            "Content-Type": "application/json"
+                        }
+                    })
+                }
+
+                if (savedApartment == null) {
+                    throw new Error("missing apartment for refresh retry")
+                }
+
+                savedApartment = {
+                    ...savedApartment,
+                    vendorRefreshedAt: "2026-05-02T10:00:00.000Z"
+                }
+
+                return new Response(JSON.stringify({ data: savedApartment }), {
+                    status: 200,
+                    headers: {
+                        "Content-Type": "application/json"
+                    }
+                })
+            }
+
+            throw new Error(`Unexpected fetch: ${method} ${url}`)
+        })
+
+        render(<App initialApartments={demoApartments} initialSource="api" />)
+
+        const openButton = screen.getAllByRole("button", {
+            name: /add apartment/i
+        })[0]
+        await user.click(openButton)
+
+        await waitFor(() =>
+            expect(screen.getByLabelText("Address")).toHaveFocus()
+        )
+
+        await user.keyboard("{Escape}")
+        expect(openButton).toHaveFocus()
+
+        await user.click(openButton)
+        await user.type(screen.getByLabelText("Address"), "901 Test Ave")
+
+        const drawer = screen.getByRole("dialog")
+        await user.click(
+            within(drawer).getByRole("button", { name: /^add apartment$/i })
+        )
+
+        await waitFor(() =>
+            expect(
+                screen.getByTestId("apartment-column-901")
+            ).toBeInTheDocument()
+        )
+
+        await user.click(
+            within(screen.getByTestId("apartment-column-901")).getByRole(
+                "button",
+                { name: /^refresh$/i }
+            )
+        )
+
+        await waitFor(() =>
+            expect(screen.getByRole("status")).toHaveTextContent(
+                /failed to refresh 1 apartment/i
+            )
+        )
+
+        await user.click(screen.getByRole("button", { name: /^retry$/i }))
+        await waitFor(() =>
+            expect(screen.queryByRole("status")).not.toBeInTheDocument()
+        )
     })
 
     it("shows confidence and must-have state on the default board", () => {

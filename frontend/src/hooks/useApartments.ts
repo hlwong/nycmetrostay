@@ -94,21 +94,29 @@ export function useApartments({
         try {
             const normalized = normalizeApartment(draft)
             const { apartment, source } = await saveApartment(normalized, isNew)
-            setDataSource(source)
+            if (source === "api") {
+                setDataSource(source)
+                setApartments(current =>
+                    isNew
+                        ? [...current, apartment]
+                        : current.map(item =>
+                              item.id === apartment.id ? apartment : item
+                          )
+                )
+                setErrorState(null)
+                setFlashMessage(
+                    isNew
+                        ? "Apartment added to the workbench."
+                        : "Apartment updated."
+                )
+                closeDrawer()
+                return
+            }
 
-            setApartments(current =>
-                isNew
-                    ? [...current, apartment]
-                    : current.map(item =>
-                          item.id === apartment.id ? apartment : item
-                      )
-            )
-            setFlashMessage(
-                isNew
-                    ? "Apartment added to the workbench."
-                    : "Apartment updated."
-            )
-            closeDrawer()
+            setErrorState({
+                message: `Failed to ${isNew ? "add" : "update"} apartment. Please try again.`,
+                retry: () => handleSaveApartment(draft, isNew, closeDrawer)
+            })
         } catch {
             setErrorState({
                 message: `Failed to ${isNew ? "add" : "update"} apartment. Please try again.`,
@@ -129,38 +137,47 @@ export function useApartments({
 
         try {
             const result = await refreshApartments(apartmentIds, domains)
-            setDataSource(result.source)
+            if (result.source === "api") {
+                setDataSource(result.source)
 
-            // Build a map of successfully refreshed apartments.
-            const successMap = new Map<number, Apartment>()
-            let failedCount = 0
-            if (result.results) {
-                for (const item of result.results) {
-                    if (item.success) {
-                        successMap.set(item.id, item.apartment)
-                    } else {
-                        failedCount++
+                // Build a map of successfully refreshed apartments.
+                const successMap = new Map<number, Apartment>()
+                let failedCount = 0
+                if (result.results) {
+                    for (const item of result.results) {
+                        if (item.success) {
+                            successMap.set(item.id, item.apartment)
+                        } else {
+                            failedCount++
+                        }
                     }
                 }
+
+                setApartments(current => {
+                    return current.map(
+                        apartment => successMap.get(apartment.id) ?? apartment
+                    )
+                })
+                setErrorState(null)
+
+                if (failedCount > 0) {
+                    setFlashMessage(
+                        `Refresh completed with ${failedCount} failure${failedCount > 1 ? "s" : ""}.`
+                    )
+                } else {
+                    setFlashMessage(
+                        apartmentIds.length === 1
+                            ? "Apartment refresh requested."
+                            : `Refresh requested for ${apartmentIds.length} apartments.`
+                    )
+                }
+                return
             }
 
-            setApartments(current => {
-                return current.map(
-                    apartment => successMap.get(apartment.id) ?? apartment
-                )
+            setErrorState({
+                message: `Failed to refresh ${apartmentIds.length} apartment${apartmentIds.length > 1 ? "s" : ""}. Tap to retry.`,
+                retry: () => handleRefresh(apartmentIds, domains)
             })
-
-            if (failedCount > 0) {
-                setFlashMessage(
-                    `Refresh completed with ${failedCount} failure${failedCount > 1 ? "s" : ""}.`
-                )
-            } else {
-                setFlashMessage(
-                    apartmentIds.length === 1
-                        ? "Apartment refresh requested."
-                        : `Refresh requested for ${apartmentIds.length} apartments.`
-                )
-            }
         } catch {
             setErrorState({
                 message: `Failed to refresh ${apartmentIds.length} apartment${apartmentIds.length > 1 ? "s" : ""}. Tap to retry.`,
