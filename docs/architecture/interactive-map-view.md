@@ -9,7 +9,7 @@ It does not own apartment persistence or reconstruct spatial data.
 
 ```mermaid
 flowchart TD
-  A[GET /api/map-data] --> B[useMapData()]
+  A[GET /api/map-data] --> B[useMapData]
   B --> C[AppShell and drawer callbacks]
   C --> D[MapTab]
   D --> E[Leaflet renderers]
@@ -28,9 +28,9 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-  A[MapTab] --> B[useMapData()]
-  A --> C[useMapState()]
-  A --> D[useLeafletMap()]
+  A[MapTab] --> B[::useMapData]
+  A --> C[useMapState]
+  A --> D[useLeafletMap]
   A --> E[renderers]
   E --> F[ApartmentPins]
   E --> G[RouteLayer]

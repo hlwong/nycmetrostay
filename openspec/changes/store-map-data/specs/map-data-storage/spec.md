@@ -16,6 +16,10 @@ The system SHALL store individual POI locations from Overpass queries in a `poi_
 - **WHEN** Overpass returns more than 20 features for a single category (e.g., 40 restaurants)
 - **THEN** only the 20 nearest features are stored
 
+#### Scenario: Coffee and bar categories remain distinct
+- **WHEN** Overpass returns cafe and bar features for an apartment
+- **THEN** the stored POI point type preserves those as `coffee` and `bar` rather than collapsing them into `restaurant`
+
 ### Requirement: Commute route polyline is stored per apartment
 
 The system SHALL store the commute route polyline and metadata when the Directions API returns it.

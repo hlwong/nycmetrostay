@@ -50,6 +50,11 @@ Current state: The drawer uses a backdrop div with `role="presentation"` but has
 - Reduce to 1024px → still too wide for some tablets; better to remove entirely and let content dictate width
 - Keep but add responsive breakpoint → adds CSS complexity for no benefit; the grid scrolls horizontally anyway
 
+## Pressure-test notes
+
+- The error-feedback path should be treated as incomplete until App passes real error callbacks into `useApartments`; no-op hooks defeat the spec even if the banner component exists.
+- Drawer dismissal must stay panel-safe: backdrop clicks only, Escape to close, and focus should return to the trigger when the trigger is known.
+
 ## Risks / Trade-offs
 
 | Risk | Mitigation |

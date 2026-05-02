@@ -428,6 +428,53 @@ The leaf layer should stay dumb: it receives props, emits callbacks, and never t
 - `ApartmentPins`, `RouteLayer`, and `PoiLayer` should remain render-only and receive derived map data from `MapTab`.
 - If a future `TabBar` is introduced, it should only receive `activeTab` and `onChangeTab`.
 
+## Pressure-test notes
+
+- Keep the tile-cache package naming consistent. This change treats `idb-keyval` as the concrete IndexedDB helper; `idb` was only shorthand in earlier notes.
+- This change only owns shell/infrastructure concerns. Map-specific POI category fidelity and freshness semantics belong to the later data-retention and map-view changes.
+- Frontend latitude/longitude fields are a prerequisite for the map stack, but the shell itself should not define or transform them.
+
+## Rollout checklist
+
+### 1) Implementation sequence
+
+- [ ] P0 — clarify seams
+  - POI category model
+  - freshness rule
+  - tile-cache package choice
+  - map refresh surface (`map_data`)
+- [ ] P1 — backend retention/API
+  - models
+  - store migrations and query helpers
+  - provider retention for POIs and route polyline
+  - `GET /api/map-data`
+- [ ] P2 — frontend shell/data
+  - types
+  - API client
+  - tab shell and drawer wiring
+  - map data hook
+- [ ] P3 — map UI
+  - `MapTab`
+  - pins, routes, POIs
+  - controls and refresh button
+  - pin click → shared drawer
+- [ ] P4 — hardening
+  - drawer focus/backdrop correctness
+  - error banner semantics
+  - browser verification
+  - spec drift cleanup
+
+### 2) Spec drift checklist
+
+- [ ] Backend retains spatial facts instead of discarding them after scoring.
+- [ ] Frontend consumes the lean `GET /api/map-data` DTO instead of the full board record.
+- [ ] Map POI categories stay distinct where the board classifier may still collapse them.
+- [ ] One canonical freshness helper is used for pin border age.
+- [ ] The map refresh flow is expressed as `map_data` end-to-end.
+- [ ] Tile-cache terminology stays consistent (`idb-keyval`).
+
+If any item above is unresolved, stop and reconcile the affected spec or design before implementing.
+
 ## Risks / Trade-offs
 
 - [Risk] Demo data coordinates are approximations, not exact addresses. → Acceptable for visual testing.

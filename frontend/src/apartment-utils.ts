@@ -18,6 +18,8 @@ export function createBlankApartment(nextId: number): ApartmentDraft {
         doorman: "unknown",
         liveInSuper: "unknown",
         dishwasher: "unknown",
+        latitude: null,
+        longitude: null,
         workflowStatus: "new",
         positiveTags: [],
         warningTags: [],

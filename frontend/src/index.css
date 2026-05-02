@@ -106,6 +106,27 @@ h3 {
     gap: 12px;
 }
 
+.tab-bar {
+    grid-column: 1 / -1;
+    display: flex;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.tab-button {
+    border-radius: 999px;
+    border: 1px solid rgba(159, 177, 231, 0.26);
+    background: rgba(17, 24, 39, 0.72);
+    color: #c7d2ef;
+    padding: 9px 14px;
+}
+
+.tab-button[aria-selected="true"] {
+    background: linear-gradient(135deg, #8b5cf6, #2563eb);
+    border-color: transparent;
+    color: white;
+}
+
 .primary-button,
 .secondary-button {
     border-radius: 12px;
@@ -210,6 +231,82 @@ h3 {
 
 .helper-copy {
     color: #9caad1;
+}
+
+.tab-panel[hidden] {
+    display: none;
+}
+
+.map-panel {
+    display: grid;
+    gap: 16px;
+}
+
+.map-placeholder-card {
+    display: grid;
+    gap: 10px;
+}
+
+.map-placeholder-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+}
+
+.map-placeholder-surface {
+    position: relative;
+    min-height: 420px;
+    border-radius: 18px;
+    border: 1px dashed rgba(159, 177, 231, 0.24);
+    overflow: hidden;
+    background:
+        linear-gradient(rgba(10, 14, 24, 0.72), rgba(10, 14, 24, 0.72)),
+        radial-gradient(
+            circle at 20% 20%,
+            rgba(59, 130, 246, 0.2),
+            transparent 36%
+        ),
+        radial-gradient(
+            circle at 80% 30%,
+            rgba(168, 85, 247, 0.16),
+            transparent 30%
+        ),
+        rgba(13, 19, 31, 0.84);
+}
+
+.map-placeholder-grid {
+    position: absolute;
+    inset: 0;
+    background-image:
+        linear-gradient(rgba(159, 177, 231, 0.08) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(159, 177, 231, 0.08) 1px, transparent 1px);
+    background-size: 48px 48px;
+    opacity: 0.5;
+}
+
+.map-placeholder-label {
+    position: absolute;
+    inset: auto 18px 18px 18px;
+    z-index: 1;
+    border-radius: 14px;
+    padding: 12px 14px;
+    background: rgba(13, 19, 31, 0.9);
+    border: 1px solid rgba(159, 177, 231, 0.14);
+    color: #edf2ff;
+}
+
+.leaflet-container {
+    min-height: 420px;
+    width: 100%;
+    z-index: 1;
+}
+
+.leaflet-marker-pane {
+    z-index: 650;
+}
+
+.leaflet-popup-pane {
+    z-index: 700;
 }
 
 .flash-banner,

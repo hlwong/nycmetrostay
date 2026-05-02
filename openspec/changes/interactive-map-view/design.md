@@ -305,6 +305,12 @@ The map surface relies on a small set of frontend-facing shapes and should treat
 - Enables instant hot reload without Docker rebuild cycle
 - Documented in proposal impact section
 
+## Pressure-test notes
+
+- Freshness borders should use one canonical helper that looks at the oldest non-nil timestamp among the data the map actually shows. Keep the rule stable between pins and tests.
+- POI toggles must read from backend-retained map categories, not from the scoring classifier’s collapsed buckets.
+- The map refresh button should speak `map_data` to the backend-facing refresh layer, even if the backend composes that domain from `poiDisplay` and `commute`.
+
 ## Risks / Trade-offs
 
 - [Risk] Large POI datasets (20 categories × 20 POIs × 20 apts = 8000 dots) could slow rendering. → Mitigated: viewport filter with 200ms debounce on `moveend`. Only 5 of 8 toggles on by default.

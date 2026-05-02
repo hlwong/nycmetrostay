@@ -226,6 +226,12 @@ The map layer should refresh through a dedicated `map_data` domain rather than a
 - The refresh orchestrator may still reuse shared provider helpers internally, but the API contract should expose `map_data` as the map-facing unit of refresh.
 - This keeps the frontend map view from needing to know which provider calls are required to rebuild spatial data.
 
+## Pressure-test notes
+
+- POI retention must preserve map-facing categories distinct from scoring categories. `amenity=cafe` and `amenity=bar` cannot collapse into `restaurant` on the map DTO, even if scoring still groups them elsewhere.
+- Freshness computation should derive the pin age from the oldest non-nil relevant timestamp on the apartment, using one canonical helper shared with the frontend map view.
+- `map_data` is the user-facing refresh domain. The backend may still implement it by calling `poiDisplay` and `commute` internally, but the frontend should only need one domain name.
+
 ## Cross-change summary
 
 See `docs/architecture/map-stack.md` for the full stack narrative.

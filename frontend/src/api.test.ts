@@ -16,6 +16,10 @@ function createMockStorage(): StorageMap {
 
 let mockData: StorageMap
 
+function getStored(key: string): string {
+    return mockData[key] ?? "null"
+}
+
 function setupMockStorage() {
     mockData = createMockStorage()
     vi.spyOn(window, "localStorage", "get").mockReturnValue({

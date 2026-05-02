@@ -2,6 +2,7 @@
 
 - [ ] 1.1 Create `useMapData.ts` hook — fetches `GET /api/map-data`, handles fallback to demo data
 - [ ] 1.2 Create freshness computation utility — calculates age color (green/yellow/red/gray) from `POIDisplayRefreshedAt` and `CommuteRefreshedAt`
+- [ ] 1.3 Define freshness helper against the oldest non-nil relevant timestamp set used by the map pins
 
 ## 2. Map component
 
@@ -16,6 +17,7 @@
 - [ ] 3.1 Render POI dots per category, filtered by active toggles
 - [ ] 3.2 Implement POI layer toggle controls (8 categories)
 - [ ] 3.3 Optimize: only render POI dots within current map viewport
+- [ ] 3.4 Keep POI toggle labels one-to-one with backend-retained categories (`grocery`, `pharmacy`, `coffee`, `restaurant`, `gym`, `park`, `bar`, `subway`)
 
 ## 4. Controls
 
@@ -23,6 +25,7 @@
 - [ ] 4.2 Implement POI layer checkboxes panel
 - [ ] 4.3 Add "X apartments not shown" count for missing coordinates
 - [ ] 4.4 Add map refresh button
+- [ ] 4.5 Wire the map refresh button to the `map_data` domain
 
 ## 5. Verify
 

@@ -54,6 +54,8 @@ export interface Apartment {
     doorman: FeatureValue
     liveInSuper: FeatureValue
     dishwasher: FeatureValue
+    latitude: number | null
+    longitude: number | null
     workflowStatus: WorkflowStatus
     positiveTags: string[]
     warningTags: string[]
