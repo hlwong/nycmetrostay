@@ -2,7 +2,7 @@
 
 ## Commit Message Convention
 
-Use [Conventional Commits](https://www.conventionalcommits.org/) format:
+Use [Conventional Commits v1.0.0](https://www.conventionalcommits.org/en/v1.0.0/) format:
 
 ```
 <type>(<scope>): <description>
@@ -10,13 +10,21 @@ Use [Conventional Commits](https://www.conventionalcommits.org/) format:
 [optional body]
 ```
 
+In this repository, include a scope when it adds clarity.
+
 **Types:**
 
 - `feat` — new feature or capability
 - `fix` — bug fix or spec compliance correction
+- `docs` — documentation only changes
+- `style` — formatting-only changes
 - `refactor` — code restructuring without behavior change
-- `chore` — tooling, config, docs
+- `perf` — performance improvements
 - `test` — adding or updating tests
+- `build` — build system or dependency changes
+- `ci` — CI configuration changes
+- `chore` — tooling, config, maintenance
+- `revert` — revert a previous commit
 
 **Rules:**
 
@@ -25,15 +33,20 @@ Use [Conventional Commits](https://www.conventionalcommits.org/) format:
 - One logical change per commit
 - Scope is the area affected (e.g., frontend, backend, scoring)
 - Group related changes into a single commit; split unrelated ones
+- Use `!` and `BREAKING CHANGE:` only for intentional breaking changes
 
 **Examples:**
 
 ```
 fix(frontend): clamp review adjustment to [-20, +20]
 fix(backend): handle zero ratings with non-zero review_adjustment column in scanApartment
-type(frontend): add POI scoring and display timestamp fields to Apartment interface
+refactor(frontend): add POI scoring and display timestamp fields to Apartment interface
+docs(architecture): update map stack documentation links
 fix(frontend): use 0 instead of null for typed number fields in createBlankApartment
 feat(frontend): add user-selectable sort dimension dropdown to comparison board
+feat(api)!: rename refresh domain contract for map_data
+
+BREAKING CHANGE: refresh clients must send the updated domain contract.
 ```
 
 **Commit order strategy:**
