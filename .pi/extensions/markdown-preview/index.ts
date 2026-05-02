@@ -480,15 +480,28 @@ function buildMarkdownPreviewComponent(
 	box.addChild(new Text(titleLine, 0, 0))
 	box.addChild(new Spacer(1))
 
-	if (!options.expanded) {
-		box.addChild(new Text(theme.fg("toolOutput", summarizePreview(details)), 0, 0))
-		box.addChild(new Spacer(1))
-		box.addChild(new Text(theme.fg("muted", "Expand the tool output to show the full preview."), 0, 0))
+	if (details.blocks.length === 0) {
+		box.addChild(new Text(theme.fg("warning", "No renderable markdown content found."), 0, 0))
 		return box
 	}
 
-	if (details.blocks.length === 0) {
-		box.addChild(new Text(theme.fg("warning", "No renderable markdown content found."), 0, 0))
+	if (!options.expanded) {
+		const hasImageBlock = details.blocks.some(block => block.type === "image")
+		if (!hasImageBlock) {
+			for (const block of details.blocks) {
+				if (block.type === "markdown") {
+					box.addChild(new Markdown(block.text, 0, 0, markdownTheme, {
+						color: text => theme.fg("customMessageText", text),
+					}))
+					box.addChild(new Spacer(1))
+				}
+			}
+			return box
+		}
+
+		box.addChild(new Text(theme.fg("toolOutput", summarizePreview(details)), 0, 0))
+		box.addChild(new Spacer(1))
+		box.addChild(new Text(theme.fg("muted", "Expand the tool output to show the full preview."), 0, 0))
 		return box
 	}
 
