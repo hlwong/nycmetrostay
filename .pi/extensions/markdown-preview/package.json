@@ -1,8 +1,0 @@
-{
-  "name": "markdown-preview-extension",
-  "private": true,
-  "type": "module",
-  "dependencies": {
-    "@mermaid-js/mermaid-cli": "11.14.0"
-  }
-}
