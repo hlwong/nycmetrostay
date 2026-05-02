@@ -436,7 +436,20 @@ async function buildPreviewBlocks(
 		}
 	}
 
-	return resolvedBlocks.filter(block => block.type !== "markdown" || block.text.trim().length > 0)
+	const nonEmptyBlocks = resolvedBlocks.filter(block => block.type !== "markdown" || block.text.trim().length > 0)
+	const hasRenderableImage = nonEmptyBlocks.some(block => block.type === "image")
+	if (!hasRenderableImage) {
+		const mergedMarkdown = nonEmptyBlocks
+			.filter((block): block is MarkdownBlock => block.type === "markdown")
+			.map(block => block.text)
+			.filter(text => text.trim().length > 0)
+
+		if (mergedMarkdown.length > 1) {
+			return [{ type: "markdown", text: mergedMarkdown.join("\n\n") }]
+		}
+	}
+
+	return nonEmptyBlocks
 }
 
 function summarizePreview(details: PreviewDetails): string {
