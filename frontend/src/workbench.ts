@@ -4,6 +4,7 @@ import type {
     FiltersState,
     MustHaveState,
     RefreshDomain,
+    WorkflowFilter,
     WorkflowStatus
 } from "./types"
 
@@ -43,6 +44,12 @@ export const sortLabels: Record<SortDimension, string> = {
     commute: "Commute (shortest first)",
     subway: "Subway access (nearest first)",
     status: "Workflow status"
+}
+
+export const workflowFilterLabels: Record<WorkflowFilter, string> = {
+    all: "All apartments",
+    shortlist: "Shortlisted only",
+    toured: "Toured only"
 }
 
 const reviewWeights = {
@@ -159,16 +166,6 @@ export function filterApartments(
     apartments: Apartment[],
     filters: FiltersState
 ): Apartment[] {
-    const activeWorkflowFilters: WorkflowStatus[] = []
-
-    if (filters.showOnlyShortlisted) {
-        activeWorkflowFilters.push("shortlist")
-    }
-
-    if (filters.showTouredOnly) {
-        activeWorkflowFilters.push("toured")
-    }
-
     return apartments.filter(apartment => {
         if (!filters.showRejected && apartment.workflowStatus === "rejected") {
             return false
@@ -181,11 +178,13 @@ export function filterApartments(
             return false
         }
 
-        if (
-            activeWorkflowFilters.length > 0 &&
-            !activeWorkflowFilters.includes(apartment.workflowStatus)
-        ) {
-            return false
+        if (filters.workflowFilter !== "all") {
+            if (filters.workflowFilter === "shortlist") {
+                return apartment.workflowStatus === "shortlist"
+            }
+            if (filters.workflowFilter === "toured") {
+                return apartment.workflowStatus === "toured"
+            }
         }
 
         return true

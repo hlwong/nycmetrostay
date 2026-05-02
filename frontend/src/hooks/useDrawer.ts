@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createBlankApartment } from "../apartment-utils"
 import type { Apartment, DrawerMode } from "../types"
 
@@ -17,11 +17,32 @@ export function useDrawer(apartments: Apartment[]): UseDrawerReturn {
     const [drawerApartmentId, setDrawerApartmentId] = useState<number | null>(
         null
     )
+    const returnFocusRef = useRef<HTMLElement | null>(null)
+
+    const focusReturnTarget = useCallback(() => {
+        const trigger = returnFocusRef.current
+        if (trigger?.isConnected && !trigger.closest(".drawer-shell")) {
+            trigger.focus({ preventScroll: true })
+            return
+        }
+
+        const activeTabPanel = document.querySelector<HTMLElement>(
+            '.tab-panel[data-tab="board"]:not([hidden])'
+        )
+        const fallbackRoot =
+            activeTabPanel ??
+            document.querySelector<HTMLElement>(".page-header")
+        const fallback = fallbackRoot?.querySelector<HTMLElement>(
+            "button, input, select, textarea, [tabindex]:not([tabindex='-1'])"
+        )
+        fallback?.focus({ preventScroll: true })
+    }, [])
 
     const closeDrawer = useCallback(() => {
         setDrawerOpen(false)
         setDrawerApartmentId(null)
-    }, [])
+        focusReturnTarget()
+    }, [focusReturnTarget])
 
     // Drawer Escape key handler
     useEffect(() => {
@@ -55,6 +76,12 @@ export function useDrawer(apartments: Apartment[]): UseDrawerReturn {
     }, [apartments, drawerApartmentId, drawerMode, drawerOpen])
 
     function openDrawer(mode: DrawerMode, apartmentId?: number) {
+        const activeElement = document.activeElement
+        returnFocusRef.current =
+            activeElement instanceof HTMLElement &&
+            activeElement !== document.body
+                ? activeElement
+                : null
         setDrawerMode(mode)
         setDrawerApartmentId(apartmentId ?? null)
         setDrawerOpen(true)

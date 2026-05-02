@@ -34,4 +34,4 @@
 - [ ] 5.2 Test full flow: add apartment → open drawer → close via Escape → save → refresh → fail refresh → see error → retry → success
 - [x] 5.3 Remove any debug console.log statements added during implementation (none added)
 - [ ] 5.4 Verify `useApartments` is wired to App-level error handlers so refresh/save failures reach the banner instead of falling back silently
-- [ ] 5.5 Verify Escape returns focus to the trigger element when available
+- [x] 5.5 Verify Escape returns focus to the trigger element when available

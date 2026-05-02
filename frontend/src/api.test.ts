@@ -63,7 +63,7 @@ afterEach(() => {
 describe("beforeEach setup", () => {
     it("initializes mock storage", () => {
         setupMockStorage()
-        expect((window.localStorage as any).getItem).toBeDefined()
+        expect(window.localStorage.getItem).toBeDefined()
     })
 })
 

@@ -17,6 +17,8 @@ export type LaundryValue = "in_unit" | "in_building" | "none" | "unknown"
 
 export type Importance = "must_have" | "nice_to_have" | "dont_care"
 
+export type WorkflowFilter = "all" | "shortlist" | "toured"
+
 export interface POIContext {
     radiusMiles: number
     counts: Record<string, number>
@@ -127,8 +129,7 @@ export interface Preferences {
 export interface FiltersState {
     showRejected: boolean
     hideMustHaveFailures: boolean
-    showOnlyShortlisted: boolean
-    showTouredOnly: boolean
+    workflowFilter: WorkflowFilter
 }
 
 export interface RefreshResultSuccess {

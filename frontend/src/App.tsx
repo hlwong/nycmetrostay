@@ -31,6 +31,7 @@ import {
     getBestAvailableScore,
     refreshDomainLabels,
     sortLabels,
+    workflowFilterLabels,
     workflowLabels
 } from "./workbench"
 
@@ -41,8 +42,7 @@ const scoringCategories = new Set(["grocery", "pharmacy"])
 const _defaultFilters: FiltersState = {
     showRejected: false,
     hideMustHaveFailures: false,
-    showOnlyShortlisted: false,
-    showTouredOnly: false
+    workflowFilter: "all"
 }
 
 interface AppProps {
@@ -292,34 +292,29 @@ function App({ initialApartments, initialSource }: AppProps) {
                             />
                             Hide must-have failures
                         </label>
-                        <label>
-                            <input
-                                aria-label="Filter: Show only shortlisted"
-                                type="checkbox"
-                                checked={filters.showOnlyShortlisted}
-                                onChange={event =>
-                                    updateFilter(
-                                        "showOnlyShortlisted",
-                                        event.target.checked
-                                    )
-                                }
-                            />
-                            Show only shortlisted
-                        </label>
-                        <label>
-                            <input
-                                aria-label="Filter: Show toured only"
-                                type="checkbox"
-                                checked={filters.showTouredOnly}
-                                onChange={event =>
-                                    updateFilter(
-                                        "showTouredOnly",
-                                        event.target.checked
-                                    )
-                                }
-                            />
-                            Show toured only
-                        </label>
+                    </div>
+
+                    <div className="control-group">
+                        <span className="group-title">Workflow filter</span>
+                        {(
+                            Object.entries(workflowFilterLabels) as [
+                                keyof typeof workflowFilterLabels,
+                                string
+                            ][]
+                        ).map(([value, label]) => (
+                            <label key={value}>
+                                <input
+                                    aria-label={`Workflow filter: ${label}`}
+                                    checked={filters.workflowFilter === value}
+                                    name="workflow-filter"
+                                    onChange={() =>
+                                        updateFilter("workflowFilter", value)
+                                    }
+                                    type="radio"
+                                />
+                                {label}
+                            </label>
+                        ))}
                     </div>
 
                     <div className="control-group">

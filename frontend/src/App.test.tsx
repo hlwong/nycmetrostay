@@ -1,7 +1,8 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, waitFor } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
 import App from "./App"
 import { demoApartments } from "./data"
+import type { Apartment } from "./types"
 import {
     compareApartments,
     computeReviewAdjustment,
@@ -32,23 +33,51 @@ describe("comparison workbench", () => {
         const defaultVisible = filterApartments(sorted, {
             showRejected: false,
             hideMustHaveFailures: false,
-            showOnlyShortlisted: false,
-            showTouredOnly: false
+            workflowFilter: "all"
         })
 
-        const tightened = filterApartments(sorted, {
+        const shortlistedOnly = filterApartments(sorted, {
             showRejected: true,
-            hideMustHaveFailures: true,
-            showOnlyShortlisted: false,
-            showTouredOnly: false
+            hideMustHaveFailures: false,
+            workflowFilter: "shortlist"
+        })
+
+        const touredOnly = filterApartments(sorted, {
+            showRejected: true,
+            hideMustHaveFailures: false,
+            workflowFilter: "toured"
         })
 
         expect(defaultVisible.map(apartment => apartment.id)).toEqual([
             101, 103, 102
         ])
-        expect(tightened.map(apartment => apartment.id)).toEqual([
-            101, 103, 104
-        ])
+        expect(shortlistedOnly.map(apartment => apartment.id)).toEqual([101])
+        expect(touredOnly.map(apartment => apartment.id)).toEqual([102])
+    })
+
+    it("keeps keyboard focus inside the drawer and restores focus to the trigger on close", async () => {
+        const { user } = await import("@testing-library/user-event").then(
+            ({ default: userEvent }) => ({ user: userEvent.setup() })
+        )
+        render(<App initialApartments={demoApartments} initialSource="demo" />)
+
+        const addButton = screen.getAllByRole("button", {
+            name: /add apartment/i
+        })[0]
+        await user.click(addButton)
+
+        await waitFor(() =>
+            expect(screen.getByLabelText("Address")).toHaveFocus()
+        )
+
+        const drawer = screen.getByRole("dialog")
+        for (let index = 0; index < 24; index += 1) {
+            await user.tab()
+            expect(drawer.contains(document.activeElement)).toBe(true)
+        }
+
+        await user.keyboard("{Escape}")
+        expect(addButton).toHaveFocus()
     })
 
     it("shows confidence and must-have state on the default board", () => {
@@ -108,26 +137,26 @@ describe("comparison workbench", () => {
             buildingCommonRating: 5,
             streetNoiseRating: 5,
             valueAfterSeeingRating: 5
-        }
+        } as unknown as Apartment
         // 7*1 + 5*1 + 5*1 + 3*1 = 20 → clamped to 20
-        expect(computeReviewAdjustment(maxPositive as any)).toBe(20)
+        expect(computeReviewAdjustment(maxPositive)).toBe(20)
 
         const maxNegative = {
             layoutSpaceRating: 1,
             buildingCommonRating: 1,
             streetNoiseRating: 1,
             valueAfterSeeingRating: 1
-        }
+        } as unknown as Apartment
         // 7*(-1) + 5*(-1) + 5*(-1) + 3*(-1) = -20 → clamped to -20
-        expect(computeReviewAdjustment(maxNegative as any)).toBe(-20)
+        expect(computeReviewAdjustment(maxNegative)).toBe(-20)
 
         const noRatings = {
             layoutSpaceRating: 0,
             buildingCommonRating: 0,
             streetNoiseRating: 0,
             valueAfterSeeingRating: 0
-        }
-        expect(computeReviewAdjustment(noRatings as any)).toBeNull()
+        } as unknown as Apartment
+        expect(computeReviewAdjustment(noRatings)).toBeNull()
 
         // Partial ratings within bounds
         const partial = {
@@ -135,8 +164,8 @@ describe("comparison workbench", () => {
             buildingCommonRating: 3,
             streetNoiseRating: 2,
             valueAfterSeeingRating: 4
-        }
+        } as unknown as Apartment
         // 7*0.5 + 5*0 + 5*(-0.5) + 3*0.5 = 3.5 + 0 - 2.5 + 1.5 = 2.5 → rounds to 3
-        expect(computeReviewAdjustment(partial as any)).toBe(3)
+        expect(computeReviewAdjustment(partial)).toBe(3)
     })
 })

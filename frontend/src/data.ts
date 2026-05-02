@@ -3,8 +3,7 @@ import type { Apartment, FiltersState, RefreshDomain } from "./types"
 export const defaultFilters: FiltersState = {
     showRejected: false,
     hideMustHaveFailures: false,
-    showOnlyShortlisted: false,
-    showTouredOnly: false
+    workflowFilter: "all"
 }
 
 export const defaultRefreshDomains: RefreshDomain[] = [

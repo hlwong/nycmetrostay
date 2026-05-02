@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react"
+import type { KeyboardEvent as ReactKeyboardEvent } from "react"
+import { useEffect, useRef, useState } from "react"
 import { applyVendorSuggestion } from "../apartment-utils"
 import type { ApartmentDraft, DrawerMode } from "../types"
 import {
@@ -51,10 +52,23 @@ function ApartmentDrawer({
     onSave: (apartment: ApartmentDraft, isNew: boolean) => void
 }) {
     const [draft, setDraft] = useState<ApartmentDraft>(apartment)
+    const panelRef = useRef<HTMLElement | null>(null)
 
     useEffect(() => {
         setDraft(apartment)
     }, [apartment])
+
+    useEffect(() => {
+        const panel = panelRef.current
+        if (!panel) {
+            return
+        }
+
+        const firstField = panel.querySelector<HTMLElement>(
+            "input:not([type='hidden']), select, textarea"
+        )
+        ;(firstField ?? panel).focus({ preventScroll: true })
+    }, [])
 
     const isNew = mode === "add"
     const previewAdjustment = computeReviewAdjustment(draft)
@@ -70,6 +84,58 @@ function ApartmentDrawer({
         }))
     }
 
+    function handlePanelKeyDown(event: ReactKeyboardEvent<HTMLElement>) {
+        if (event.key !== "Tab") {
+            return
+        }
+
+        const panel = panelRef.current
+        if (!panel) {
+            return
+        }
+
+        const focusableElements = Array.from(
+            panel.querySelectorAll<HTMLElement>(
+                [
+                    "button:not([disabled])",
+                    "input:not([type='hidden']):not([disabled])",
+                    "select:not([disabled])",
+                    "textarea:not([disabled])",
+                    "[tabindex]:not([tabindex='-1'])"
+                ].join(", ")
+            )
+        ).filter(element => element.tabIndex >= 0)
+
+        if (focusableElements.length === 0) {
+            event.preventDefault()
+            return
+        }
+
+        const currentIndex = focusableElements.indexOf(
+            document.activeElement as HTMLElement
+        )
+        const lastIndex = focusableElements.length - 1
+
+        if (currentIndex < 0) {
+            event.preventDefault()
+            focusableElements[0]?.focus({ preventScroll: true })
+            return
+        }
+
+        if (event.shiftKey) {
+            if (currentIndex <= 0) {
+                event.preventDefault()
+                focusableElements[lastIndex]?.focus({ preventScroll: true })
+            }
+            return
+        }
+
+        if (currentIndex === lastIndex) {
+            event.preventDefault()
+            focusableElements[0]?.focus({ preventScroll: true })
+        }
+    }
+
     return (
         <div className="drawer-shell">
             <button
@@ -80,6 +146,7 @@ function ApartmentDrawer({
             />
             <aside
                 className="drawer-panel"
+                aria-modal="true"
                 aria-label={
                     mode === "review"
                         ? "Review apartment"
@@ -87,6 +154,11 @@ function ApartmentDrawer({
                           ? "Add apartment"
                           : "Edit apartment"
                 }
+                aria-labelledby="apartment-drawer-title"
+                onKeyDown={handlePanelKeyDown}
+                ref={panelRef}
+                role="dialog"
+                tabIndex={-1}
             >
                 <div className="drawer-header">
                     <div>
@@ -97,7 +169,9 @@ function ApartmentDrawer({
                                   ? "New Apartment"
                                   : "Edit Apartment"}
                         </p>
-                        <h2>{draft.addressInput || "Apartment details"}</h2>
+                        <h2 id="apartment-drawer-title">
+                            {draft.addressInput || "Apartment details"}
+                        </h2>
                     </div>
                     <button
                         className="secondary-button"
