@@ -78,6 +78,7 @@ This layer knows how to talk to the backend or local fallback storage, but it do
 - `frontend/src/api.ts` loads/saves apartments and preferences
 - It already understands the `{ data: ... }` envelope
 - Fallback state is persisted to `localStorage` when the API is unavailable
+- Reads are cache-first: `localStorage` is consulted before any API call, and API access is reserved for explicit refresh operations or cache misses
 - This is the only layer that should be aware of `fetch`, `localStorage`, or response-envelope parsing
 
 ### Layer 1 — shared app hooks
@@ -85,7 +86,7 @@ This layer knows how to talk to the backend or local fallback storage, but it do
 These hooks hold data or cross-cutting state that both tabs need.
 
 - `useApartments()` owns apartment records, loading/saving flags, and refresh actions
-- `usePreferences()` owns persisted scoring/search preferences
+- `usePreferences()` owns persisted scoring/search preferences and does not trigger implicit apartment reloads
 - `useDrawer()` owns drawer open/close state and selected apartment identity
 - `useAppState()` owns flash banners and error banners
 

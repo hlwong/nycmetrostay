@@ -46,7 +46,7 @@ Layer 4: leaf renderers
 
 ### Responsibilities by layer
 
-- **Data hook layer** fetches map DTOs and handles fallback behavior; it does not render Leaflet.
+- **Data hook layer** reads map DTOs from `localStorage` first, only hits the backend on explicit refresh or cache miss, and does not render Leaflet.
 - **Shell layer** owns the shared drawer and tab state; the map can request `openDrawer()` but cannot own the drawer itself.
 - **Map surface** owns all view-specific controls: detail mode, POI toggles, viewport filtering, and auto-fit.
 - **Leaf renderers** should remain purely visual and receive their state via props.
@@ -57,7 +57,7 @@ The map surface should also be layered internally so data fetching, map state, a
 
 ```
 MapTab
-├─ useMapData()        // fetch DTO + fallback data
+├─ useMapData()        // hydrate cache + explicit refresh path
 ├─ useMapState()       // detail mode, POI toggles, refresh/loading flags
 ├─ useLeafletMap()     // map init, fitBounds, invalidation, tile lifecycle
 └─ renderers
@@ -69,7 +69,7 @@ MapTab
 
 ### Suggested internal responsibilities
 
-- `useMapData()` should own only transport concerns: fetch `GET /api/map-data`, fall back to demo pins, and expose the data source.
+- `useMapData()` should own only transport concerns: hydrate `localStorage` first, fetch `GET /api/map-data` only on cache miss or explicit refresh, fall back to demo pins only when no cache and no backend data are available, and expose the data source.
 - `useMapState()` should own only UI concerns: Territory/Neighborhood/Street mode, category toggles, and any local banner or loading indicator specific to the map.
 - `useLeafletMap()` should own only Leaflet lifecycle concerns: initialize once, fit bounds on first open, invalidate size when shown again, and coordinate viewport filtering/debounce.
 - Renderers should remain props-only so the map can be tested by state snapshot rather than by hidden side effects.
@@ -92,7 +92,9 @@ Header tab click
   ↓ activeTab = Map
 AppShell renders MapTab
   ↓
-useMapData() fetches /api/map-data
+useMapData() hydrates from localStorage cache
+  ↓
+cache miss only: fetch /api/map-data
   ↓
 MapTab initializes Leaflet and fits bounds
 ```
@@ -131,7 +133,7 @@ PoiLayer rerenders with filtered points
 
 Fail soft, never dead-end:
 
-- `GET /api/map-data` fails → show demo pins only and let the shell banner explain the fallback.
+- `GET /api/map-data` fails during explicit refresh or cache miss → show demo pins only and let the shell banner explain the fallback.
 - Coordinates missing → omit the pin and increment the not-shown count.
 - Route missing → show the commute fallback or nothing, depending on minutes.
 - POIs missing → render the map without dots; toggles remain available.
@@ -270,7 +272,7 @@ The map surface relies on a small set of frontend-facing shapes and should treat
 - Alternatives considered: generous padding (unnecessary at small N), fixed borough zoom (rigid)
 
 **Decision: Hook data shape — lean DTO + lookup by ID**
-- `useMapData` returns lean map data from `GET /api/map-data`
+- `useMapData` returns lean map data from localStorage cache or `GET /api/map-data` on cache miss / explicit refresh
 - Full apartment fetched from existing store by ID when drawer opens
 - No merge — map doesn't need `positiveTags`, drawer doesn't need `poiPoints`
 - Alternatives considered: merged state (bloated), separate stores (duplication)
@@ -281,7 +283,7 @@ The map surface relies on a small set of frontend-facing shapes and should treat
 - Alternatives considered: geocode button on map (blurs mental model), auto-geocode (silent side-effect)
 
 **Decision: Demo fallback — pins only, no POIs/routes**
-- When backend unreachable, map renders with demo apartment coordinates
+- When backend unreachable and no cache exists, map renders with demo apartment coordinates
 - POI and route layers empty — no synthetic data
 - Alternatives considered: synthetic POIs (false precision), empty state (no map at all)
 
@@ -290,13 +292,15 @@ The map surface relies on a small set of frontend-facing shapes and should treat
 - Brief spinner overlay during fetch
 - Alternatives considered: refresh visible only (complex), per-apt only (tedious)
 
-**Decision: Load strategy — eager on tab click**
-- Data fetch starts immediately when Map tab is clicked
-- Runs in parallel with Leaflet map initialization
-- Alternatives considered: lazy on map ready (sequential), pre-fetch on hover (fragile)
+**Decision: Load strategy — cache-first on tab click, explicit refresh only**
+- `useMapData()` reads `localStorage` first and only fetches backend data on cache miss or explicit refresh
+- No optional background revalidate path
+- Cache hydration runs in parallel with Leaflet map initialization
+- Alternatives considered: eager network fetch on tab click (too expensive), background revalidate (violates explicit refresh rule)
 
 **Decision: Error state — demo pins + auto-dismiss banner**
-- On fetch failure, map shows demo pins with "Offline — using cached data" banner
+- On fetch failure with no cached data, map shows demo pins with an offline banner
+- If cached data already exists, keep showing the cached map data and surface the error banner instead of replacing it with demo data
 - Banner auto-dismisses after 5s
 - Alternatives considered: dead screen with retry (frustrating), silent fallback (hidden problem)
 
@@ -314,7 +318,7 @@ The map surface relies on a small set of frontend-facing shapes and should treat
 ## Risks / Trade-offs
 
 - [Risk] Large POI datasets (20 categories × 20 POIs × 20 apts = 8000 dots) could slow rendering. → Mitigated: viewport filter with 200ms debounce on `moveend`. Only 5 of 8 toggles on by default.
-- [Risk] Map tab loads slow on first visit (tiles streaming in). → Mitigated: eager data fetch + Leaflet init in parallel. Tile cache (map-foundation) eliminates repeat cost.
+- [Risk] Map tab loads slow on first visit (tiles streaming in). → Mitigated: cache hydration + Leaflet init in parallel. Tile cache (map-foundation) eliminates repeat cost.
 - [Risk] Drawer + map interaction conflicts (drawer covers map). → Mitigated: drawer slides from right, map remains visible on left. Pin remains interactive.
 - [Risk] Polyline decoder renders slightly off paths if precision mismatches. → Mitigated: backend stores precision level (store-map-data), frontend passes it to `@googlemaps/polyline-codec` decoder (dep installed in map-foundation).
 - [Risk] Overlapping Territory circles at dense apartment clusters. → Mitigated: 15% fill keeps circles subtle. Users switch to Neighborhood/Street for detail.
@@ -324,7 +328,7 @@ The map surface relies on a small set of frontend-facing shapes and should treat
 
 1. map-foundation: Leaflet deps/CSS installed, tab bar added, tile cache wired, drawer lifted
 2. store-map-data: `GET /api/map-data` endpoint live with POI points and route polylines
-3. This change: MapTab component connects to tab bar, pulls data from endpoint
+3. This change: MapTab component connects to tab bar, hydrates from localStorage and refreshes the backend data on explicit user action
 4. Test with Docker backend + local frontend
 5. No rollback needed — additive feature, board tab unaffected
 

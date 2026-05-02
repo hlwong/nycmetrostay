@@ -124,16 +124,28 @@ The system SHALL set the map bounds to include all apartment pins when the map t
 - **WHEN** the map tab is opened
 - **THEN** the map view is centered and zoomed to show all apartment pins within the viewport
 
-### Requirement: Map data is fetched from the backend
+### Requirement: Map data is loaded from localStorage before the backend
 
-The system SHALL fetch map data (apartments, POI points, route polylines) from the `GET /api/map-data` endpoint.
+The system SHALL use cached map data from localStorage when present and SHALL only fetch `GET /api/map-data` when the cache is empty or the user explicitly requests a refresh.
 
-#### Scenario: Map data loaded on tab open
-- **WHEN** the user opens the Map tab
-- **THEN** a request is made to `GET /api/map-data` and the response is used to render pins, POIs, and routes
+#### Scenario: Cached map data used on tab open
+- **WHEN** the user opens the Map tab and cached map data exists
+- **THEN** the cached data is used to render pins, POIs, and routes
+- **AND THEN** no network request is made on tab open
 
-#### Scenario: Demo data used as fallback
-- **WHEN** the map data endpoint is unavailable or returns an error
+#### Scenario: Cache miss bootstraps from backend
+- **WHEN** the user opens the Map tab and no cached map data exists
+- **THEN** a request is made to `GET /api/map-data`
+- **AND THEN** the response is persisted to localStorage
+- **AND THEN** the response is used to render pins, POIs, and routes
+
+#### Scenario: Explicit refresh replaces cache
+- **WHEN** the user clicks the map refresh button
+- **THEN** the app fetches fresh map data from `GET /api/map-data`
+- **AND THEN** the cached localStorage value is replaced with the fresh response
+
+#### Scenario: Demo data used only when no cache and no backend data are available
+- **WHEN** there is no cached map data and the backend is unavailable or returns an error
 - **THEN** the map falls back to demo apartment coordinates with no POI dots or routes
 
 #### Scenario: Polyline decoded with correct precision
