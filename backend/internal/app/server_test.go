@@ -37,6 +37,58 @@ func TestCreateApartmentDoesNotAutoRefresh(t *testing.T) {
 	}
 }
 
+func TestGetMapDataReturnsEnvelope(t *testing.T) {
+	server := newTestServer(t)
+	ctx := t.Context()
+
+	polyline := models.RoutePolyline{
+		Encoded:    "route",
+		Precision:  1,
+		Duration:   1200,
+		Distance:   5400,
+		StepsCount: 6,
+	}
+	apt := seededApartment(models.DefaultPreferences())
+	apt.CommutePayloadJSON = mustJSONServer(models.CommuteResult{Minutes: 31})
+	apt.RoutePolylineJSON = mustJSONServer(polyline)
+	id, err := server.store.CreateApartment(ctx, apt)
+	if err != nil {
+		t.Fatalf("create apartment: %v", err)
+	}
+	if err := server.store.InsertPOIPoints(ctx, id, []models.POIPoint{
+		{Name: "Coffee", Type: "coffee", Latitude: 40.1, Longitude: -73.9, DistanceM: 44, OSMID: 1},
+	}); err != nil {
+		t.Fatalf("insert poi points: %v", err)
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/map-data", nil)
+	rec := httptest.NewRecorder()
+
+	server.handleGetMapData(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	var payload struct {
+		Data []models.MapDataApartment `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if len(payload.Data) != 1 {
+		t.Fatalf("expected 1 map apartment, got %d", len(payload.Data))
+	}
+	if payload.Data[0].RoutePolyline == nil {
+		t.Fatalf("expected route polyline to be present")
+	}
+	if payload.Data[0].RoutePolyline.Encoded != "route" {
+		t.Fatalf("expected route polyline to round trip, got %q", payload.Data[0].RoutePolyline.Encoded)
+	}
+	if len(payload.Data[0].POIPoints) != 1 {
+		t.Fatalf("expected 1 poi point, got %d", len(payload.Data[0].POIPoints))
+	}
+}
+
 func TestDisplayRadiusChangeDoesNotChangeLocationFit(t *testing.T) {
 	prefs := models.DefaultPreferences()
 	apartment := seededApartment(prefs)
@@ -219,4 +271,9 @@ func newTestServer(t *testing.T) *Server {
 		store:   store,
 		clients: integrations.NewClients("", "", "", ""),
 	}
+}
+
+func mustJSONServer(v any) string {
+	b, _ := json.Marshal(v)
+	return string(b)
 }

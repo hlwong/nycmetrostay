@@ -65,6 +65,7 @@ func (s *Store) migrate(ctx context.Context) error {
 			commute_payload_json text not null default '',
 			subway_payload_json text not null default '',
 			poi_payload_json text not null default '',
+			route_polyline text,
 			workflow_status text not null default 'new',
 			positive_tags_json text not null default '[]',
 			warning_tags_json text not null default '[]',
@@ -109,6 +110,17 @@ func (s *Store) migrate(ctx context.Context) error {
 			commute_arrive_by_hour integer not null,
 			commute_arrive_by_minute integer not null
 		);`,
+		`create table if not exists poi_points (
+			id integer primary key autoincrement,
+			apartment_id integer not null,
+			name text not null default '',
+			type text not null default '',
+			latitude real not null default 0,
+			longitude real not null default 0,
+			distance_m real not null default 0,
+			osm_id integer not null default 0
+		);`,
+		`create index if not exists idx_poi_points_apartment_id on poi_points(apartment_id)`,
 	}
 	for _, stmt := range stmts {
 		if _, err := s.db.ExecContext(ctx, stmt); err != nil {
@@ -119,6 +131,7 @@ func (s *Store) migrate(ctx context.Context) error {
 		`alter table apartments add column subway_scoring_payload_json text not null default ''`,
 		`alter table apartments add column poi_scoring_payload_json text not null default ''`,
 		`alter table apartments add column poi_display_payload_json text not null default ''`,
+		`alter table apartments add column route_polyline text`,
 		`alter table apartments add column poi_scoring_refreshed_at text`,
 		`alter table apartments add column poi_display_refreshed_at text`,
 	} {
@@ -241,16 +254,18 @@ func (s *Store) CreateApartment(ctx context.Context, apartment *models.Apartment
 		address_input, address_normalized, listing_url, source_name, source_listing_id, rent, bedrooms, bathrooms, square_feet,
 		elevator, laundry, doorman, live_in_super, dishwasher, latitude, longitude,
 		vendor_payload_json, geocode_payload_json, commute_payload_json, subway_payload_json, poi_payload_json, subway_scoring_payload_json, poi_scoring_payload_json, poi_display_payload_json,
+		route_polyline,
 		workflow_status, positive_tags_json, warning_tags_json, short_note, detailed_note,
 		layout_space_rating, building_common_rating, street_noise_rating, value_after_seeing_rating,
 		must_have_state, confidence, search_fit_score, location_fit, apartment_spec_fit, review_adjustment, final_decision_score,
 		vendor_refreshed_at, geocoded_at, commute_refreshed_at, subway_refreshed_at, poi_scoring_refreshed_at, poi_display_refreshed_at, poi_refreshed_at, reviewed_at
-	) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+	) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		apartment.AddressInput, apartment.AddressNormalized, apartment.ListingURL, apartment.SourceName, apartment.SourceListingID,
 		apartment.Rent, apartment.Bedrooms, apartment.Bathrooms, apartment.SquareFeet,
 		apartment.Elevator, apartment.Laundry, apartment.Doorman, apartment.LiveInSuper, apartment.Dishwasher,
 		apartment.Latitude, apartment.Longitude,
 		apartment.VendorPayloadJSON, apartment.GeocodePayloadJSON, apartment.CommutePayloadJSON, apartment.SubwayPayloadJSON, apartment.POIPayloadJSON, apartment.SubwayScoringPayloadJSON, apartment.POIScoringPayloadJSON, apartment.POIDisplayPayloadJSON,
+		nullableStringValue(apartment.RoutePolylineJSON),
 		apartment.WorkflowStatus, string(positive), string(warnings), apartment.ShortNote, apartment.DetailedNote,
 		apartment.LayoutSpaceRating, apartment.BuildingCommonRating, apartment.StreetNoiseRating, apartment.ValueAfterSeeingRating,
 		apartment.MustHaveState, apartment.Confidence, apartment.SearchFitScore, apartment.LocationFit, apartment.ApartmentSpecFit, intPointerValue(apartment.ReviewAdjustment), intPointerValue(apartment.FinalDecisionScore),
@@ -271,7 +286,7 @@ func (s *Store) SaveApartment(ctx context.Context, apartment *models.Apartment) 
 		workflow_status=?, positive_tags_json=?, warning_tags_json=?, short_note=?, detailed_note=?,
 		layout_space_rating=?, building_common_rating=?, street_noise_rating=?, value_after_seeing_rating=?,
 		must_have_state=?, confidence=?, search_fit_score=?, location_fit=?, apartment_spec_fit=?, review_adjustment=?, final_decision_score=?,
-		vendor_refreshed_at=?, geocoded_at=?, commute_refreshed_at=?, subway_refreshed_at=?, poi_scoring_refreshed_at=?, poi_display_refreshed_at=?, poi_refreshed_at=?, reviewed_at=?
+		vendor_refreshed_at=?, geocoded_at=?, commute_refreshed_at=?, subway_refreshed_at=?, poi_scoring_refreshed_at=?, poi_display_refreshed_at=?, poi_refreshed_at=?, reviewed_at=?, route_polyline=?
 		where id=?`,
 		apartment.AddressInput, apartment.AddressNormalized, apartment.ListingURL, apartment.SourceName, apartment.SourceListingID,
 		apartment.Rent, apartment.Bedrooms, apartment.Bathrooms, apartment.SquareFeet,
@@ -281,7 +296,7 @@ func (s *Store) SaveApartment(ctx context.Context, apartment *models.Apartment) 
 		apartment.WorkflowStatus, string(positive), string(warnings), apartment.ShortNote, apartment.DetailedNote,
 		apartment.LayoutSpaceRating, apartment.BuildingCommonRating, apartment.StreetNoiseRating, apartment.ValueAfterSeeingRating,
 		apartment.MustHaveState, apartment.Confidence, apartment.SearchFitScore, apartment.LocationFit, apartment.ApartmentSpecFit, intPointerValue(apartment.ReviewAdjustment), intPointerValue(apartment.FinalDecisionScore),
-		timeValue(apartment.VendorRefreshedAt), timeValue(apartment.GeocodedAt), timeValue(apartment.CommuteRefreshedAt), timeValue(apartment.SubwayRefreshedAt), timeValue(apartment.POIScoringRefreshedAt), timeValue(apartment.POIDisplayRefreshedAt), timeValue(apartment.POIRefreshedAt), timeValue(apartment.ReviewedAt), apartment.ID)
+		timeValue(apartment.VendorRefreshedAt), timeValue(apartment.GeocodedAt), timeValue(apartment.CommuteRefreshedAt), timeValue(apartment.SubwayRefreshedAt), timeValue(apartment.POIScoringRefreshedAt), timeValue(apartment.POIDisplayRefreshedAt), timeValue(apartment.POIRefreshedAt), timeValue(apartment.ReviewedAt), nullableStringValue(apartment.RoutePolylineJSON), apartment.ID)
 	return err
 }
 
@@ -289,6 +304,7 @@ func (s *Store) GetApartment(ctx context.Context, id int64) (*models.Apartment, 
 	row := s.db.QueryRowContext(ctx, `select id, address_input, address_normalized, listing_url, source_name, source_listing_id, rent, bedrooms, bathrooms, square_feet,
 		elevator, laundry, doorman, live_in_super, dishwasher, latitude, longitude,
 		vendor_payload_json, geocode_payload_json, commute_payload_json, subway_payload_json, poi_payload_json, subway_scoring_payload_json, poi_scoring_payload_json, poi_display_payload_json,
+		route_polyline,
 		workflow_status, positive_tags_json, warning_tags_json, short_note, detailed_note,
 		layout_space_rating, building_common_rating, street_noise_rating, value_after_seeing_rating,
 		must_have_state, confidence, search_fit_score, location_fit, apartment_spec_fit, review_adjustment, final_decision_score,
@@ -308,6 +324,7 @@ func (s *Store) ListApartments(ctx context.Context) ([]models.Apartment, error) 
 	rows, err := s.db.QueryContext(ctx, `select id, address_input, address_normalized, listing_url, source_name, source_listing_id, rent, bedrooms, bathrooms, square_feet,
 		elevator, laundry, doorman, live_in_super, dishwasher, latitude, longitude,
 		vendor_payload_json, geocode_payload_json, commute_payload_json, subway_payload_json, poi_payload_json, subway_scoring_payload_json, poi_scoring_payload_json, poi_display_payload_json,
+		route_polyline,
 		workflow_status, positive_tags_json, warning_tags_json, short_note, detailed_note,
 		layout_space_rating, building_common_rating, street_noise_rating, value_after_seeing_rating,
 		must_have_state, confidence, search_fit_score, location_fit, apartment_spec_fit, review_adjustment, final_decision_score,
@@ -328,10 +345,135 @@ func (s *Store) ListApartments(ctx context.Context) ([]models.Apartment, error) 
 	return apartments, rows.Err()
 }
 
+func (s *Store) InsertPOIPoints(ctx context.Context, apartmentID int64, points []models.POIPoint) error {
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			_ = tx.Rollback()
+		}
+	}()
+	if _, err = tx.ExecContext(ctx, `delete from poi_points where apartment_id = ?`, apartmentID); err != nil {
+		return err
+	}
+	if len(points) == 0 {
+		return tx.Commit()
+	}
+	stmt, err := tx.PrepareContext(ctx, `insert into poi_points (
+		apartment_id, name, type, latitude, longitude, distance_m, osm_id
+	) values (?, ?, ?, ?, ?, ?, ?)`)
+	if err != nil {
+		return err
+	}
+	defer stmt.Close()
+	for _, point := range points {
+		if _, err = stmt.ExecContext(ctx, apartmentID, point.Name, point.Type, point.Latitude, point.Longitude, point.DistanceM, point.OSMID); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
+}
+
+func (s *Store) GetPOIPoints(ctx context.Context, apartmentID int64) ([]models.POIPoint, error) {
+	rows, err := s.db.QueryContext(ctx, `select id, apartment_id, name, type, latitude, longitude, distance_m, osm_id
+		from poi_points where apartment_id = ? order by distance_m asc, id asc`, apartmentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	points := make([]models.POIPoint, 0)
+	for rows.Next() {
+		var point models.POIPoint
+		if err := rows.Scan(&point.ID, &point.ApartmentID, &point.Name, &point.Type, &point.Latitude, &point.Longitude, &point.DistanceM, &point.OSMID); err != nil {
+			return nil, err
+		}
+		points = append(points, point)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return points, nil
+}
+
+func (s *Store) UpdateRoutePolyline(ctx context.Context, apartmentID int64, polylineJSON json.RawMessage) error {
+	value := nullableStringValue(string(polylineJSON))
+	if len(polylineJSON) == 0 {
+		value = nil
+	}
+	_, err := s.db.ExecContext(ctx, `update apartments set route_polyline = ? where id = ?`, value, apartmentID)
+	return err
+}
+
+func (s *Store) GetRoutePolyline(ctx context.Context, apartmentID int64) (json.RawMessage, error) {
+	row := s.db.QueryRowContext(ctx, `select route_polyline from apartments where id = ?`, apartmentID)
+	var value sql.NullString
+	if err := row.Scan(&value); err != nil {
+		return nil, err
+	}
+	if !value.Valid || strings.TrimSpace(value.String) == "" {
+		return nil, nil
+	}
+	return json.RawMessage(value.String), nil
+}
+
+func (s *Store) GetMapData(ctx context.Context) ([]models.MapDataApartment, error) {
+	apartments, err := s.ListApartments(ctx)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.db.QueryContext(ctx, `select id, apartment_id, name, type, latitude, longitude, distance_m, osm_id
+		from poi_points order by apartment_id asc, distance_m asc, id asc`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	poiByApartment := map[int64][]models.POIPoint{}
+	for rows.Next() {
+		var point models.POIPoint
+		if err := rows.Scan(&point.ID, &point.ApartmentID, &point.Name, &point.Type, &point.Latitude, &point.Longitude, &point.DistanceM, &point.OSMID); err != nil {
+			return nil, err
+		}
+		poiByApartment[point.ApartmentID] = append(poiByApartment[point.ApartmentID], point)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	result := make([]models.MapDataApartment, 0, len(apartments))
+	for _, apartment := range apartments {
+		finalDecision := 0
+		if apartment.FinalDecisionScore != nil {
+			finalDecision = *apartment.FinalDecisionScore
+		}
+		item := models.MapDataApartment{
+			ID:                    apartment.ID,
+			AddressInput:          apartment.AddressInput,
+			Latitude:              apartment.Latitude,
+			Longitude:             apartment.Longitude,
+			FinalDecisionScore:    finalDecision,
+			CommuteMinutes:        commuteMinutesFromJSON(apartment.CommutePayloadJSON),
+			POIDisplayRefreshedAt: apartment.POIDisplayRefreshedAt,
+			CommuteRefreshedAt:    apartment.CommuteRefreshedAt,
+			GeocodedAt:            apartment.GeocodedAt,
+			POIPoints:             poiByApartment[apartment.ID],
+		}
+		if len(item.POIPoints) == 0 {
+			item.POIPoints = []models.POIPoint{}
+		}
+		if route, ok := routePolylineFromJSON(apartment.RoutePolylineJSON); ok {
+			item.RoutePolyline = &route
+		}
+		result = append(result, item)
+	}
+	return result, nil
+}
+
 func scanApartment(scanner interface{ Scan(dest ...any) error }) (*models.Apartment, error) {
 	var apartment models.Apartment
 	var positiveTags, warningTags string
 	var vendorAt, geocodeAt, commuteAt, subwayAt, poiScoringAt, poiDisplayAt, poiAt, reviewedAt sql.NullString
+	var routePolyline sql.NullString
 	var reviewAdjustment, finalDecision int
 	err := scanner.Scan(
 		&apartment.ID, &apartment.AddressInput, &apartment.AddressNormalized, &apartment.ListingURL, &apartment.SourceName, &apartment.SourceListingID,
@@ -339,6 +481,7 @@ func scanApartment(scanner interface{ Scan(dest ...any) error }) (*models.Apartm
 		&apartment.Elevator, &apartment.Laundry, &apartment.Doorman, &apartment.LiveInSuper, &apartment.Dishwasher,
 		&apartment.Latitude, &apartment.Longitude,
 		&apartment.VendorPayloadJSON, &apartment.GeocodePayloadJSON, &apartment.CommutePayloadJSON, &apartment.SubwayPayloadJSON, &apartment.POIPayloadJSON, &apartment.SubwayScoringPayloadJSON, &apartment.POIScoringPayloadJSON, &apartment.POIDisplayPayloadJSON,
+		&routePolyline,
 		&apartment.WorkflowStatus, &positiveTags, &warningTags, &apartment.ShortNote, &apartment.DetailedNote,
 		&apartment.LayoutSpaceRating, &apartment.BuildingCommonRating, &apartment.StreetNoiseRating, &apartment.ValueAfterSeeingRating,
 		&apartment.MustHaveState, &apartment.Confidence, &apartment.SearchFitScore, &apartment.LocationFit, &apartment.ApartmentSpecFit, &reviewAdjustment, &finalDecision,
@@ -363,6 +506,9 @@ func scanApartment(scanner interface{ Scan(dest ...any) error }) (*models.Apartm
 	apartment.POIDisplayRefreshedAt = parseNullTime(poiDisplayAt)
 	apartment.POIRefreshedAt = parseNullTime(poiAt)
 	apartment.ReviewedAt = parseNullTime(reviewedAt)
+	if routePolyline.Valid {
+		apartment.RoutePolylineJSON = routePolyline.String
+	}
 	if apartment.LayoutSpaceRating != 0 || apartment.BuildingCommonRating != 0 || apartment.StreetNoiseRating != 0 || apartment.ValueAfterSeeingRating != 0 {
 		review := reviewAdjustment
 		final := finalDecision
@@ -383,11 +529,42 @@ func parseNullTime(value sql.NullString) *time.Time {
 	return &parsed
 }
 
+func routePolylineFromJSON(raw string) (models.RoutePolyline, bool) {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return models.RoutePolyline{}, false
+	}
+	var polyline models.RoutePolyline
+	if err := json.Unmarshal([]byte(raw), &polyline); err != nil {
+		return models.RoutePolyline{}, false
+	}
+	return polyline, true
+}
+
+func commuteMinutesFromJSON(raw string) int {
+	raw = strings.TrimSpace(raw)
+	if raw == "" {
+		return 0
+	}
+	var result models.CommuteResult
+	if err := json.Unmarshal([]byte(raw), &result); err != nil {
+		return 0
+	}
+	return result.Minutes
+}
+
 func timeValue(value *time.Time) any {
 	if value == nil {
 		return nil
 	}
 	return value.UTC().Format(time.RFC3339)
+}
+
+func nullableStringValue(value string) any {
+	if strings.TrimSpace(value) == "" {
+		return nil
+	}
+	return value
 }
 
 func intPointerValue(value *int) int {

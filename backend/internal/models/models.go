@@ -36,6 +36,7 @@ const (
 	RefreshCommute RefreshDomain = "commute"
 	RefreshSubway  RefreshDomain = "subway"
 	RefreshPOI     RefreshDomain = "poi"
+	RefreshMapData RefreshDomain = "map_data"
 )
 
 type Importance string
@@ -85,6 +86,7 @@ type Apartment struct {
 	VendorPayloadJSON        string        `json:"-"`
 	GeocodePayloadJSON       string        `json:"-"`
 	CommutePayloadJSON       string        `json:"-"`
+	RoutePolylineJSON        string        `json:"-"`
 	SubwayPayloadJSON        string        `json:"-"` // Deprecated combined field kept for transition.
 	POIPayloadJSON           string        `json:"-"` // Deprecated combined field kept for transition.
 	SubwayScoringPayloadJSON string        `json:"-"`
@@ -235,6 +237,39 @@ type POIContext struct {
 	RadiusMiles    float64        `json:"radiusMiles"`
 	Counts         map[string]int `json:"counts"`
 	NearestMinutes map[string]int `json:"nearestMinutes"`
+}
+
+type POIPoint struct {
+	ID          int64   `json:"id"`
+	ApartmentID int64   `json:"apartmentId"`
+	Name        string  `json:"name"`
+	Type        string  `json:"type"`
+	Latitude    float64 `json:"latitude"`
+	Longitude   float64 `json:"longitude"`
+	DistanceM   float64 `json:"distanceM"`
+	OSMID       int64   `json:"osmID"`
+}
+
+type RoutePolyline struct {
+	Encoded    string `json:"encoded"`
+	Precision  int    `json:"precision"`
+	Duration   int    `json:"duration"`
+	Distance   int    `json:"distance"`
+	StepsCount int    `json:"stepsCount"`
+}
+
+type MapDataApartment struct {
+	ID                    int64          `json:"id"`
+	AddressInput          string         `json:"addressInput"`
+	Latitude              float64        `json:"latitude"`
+	Longitude             float64        `json:"longitude"`
+	FinalDecisionScore    int            `json:"finalDecisionScore"`
+	CommuteMinutes        int            `json:"commuteMinutes"`
+	POIDisplayRefreshedAt *time.Time     `json:"POIDisplayRefreshedAt"`
+	CommuteRefreshedAt    *time.Time     `json:"CommuteRefreshedAt"`
+	GeocodedAt            *time.Time     `json:"GeocodedAt"`
+	POIPoints             []POIPoint     `json:"poiPoints"`
+	RoutePolyline         *RoutePolyline `json:"routePolyline"`
 }
 
 type Preferences struct {

@@ -343,6 +343,121 @@ func TestFullApartmentRoundTrip(t *testing.T) {
 	assertEqual(t, "ApartmentSpecFit", got.ApartmentSpecFit, original.ApartmentSpecFit)
 }
 
+func TestRoutePolylineRoundTrip(t *testing.T) {
+	store := newTestStore(t)
+
+	polyline := models.RoutePolyline{
+		Encoded:    "abc123",
+		Precision:  1,
+		Duration:   1530,
+		Distance:   8200,
+		StepsCount: 12,
+	}
+	apt := seedMinimalApartment()
+	apt.RoutePolylineJSON = mustJSON(polyline)
+
+	id, err := store.CreateApartment(t.Context(), apt)
+	if err != nil {
+		t.Fatalf("create apartment: %v", err)
+	}
+
+	got, err := store.GetApartment(t.Context(), id)
+	if err != nil {
+		t.Fatalf("get apartment: %v", err)
+	}
+	assertEqual(t, "RoutePolylineJSON", got.RoutePolylineJSON, mustJSON(polyline))
+
+	raw, err := store.GetRoutePolyline(t.Context(), id)
+	if err != nil {
+		t.Fatalf("get route polyline: %v", err)
+	}
+	assertEqual(t, "route polyline raw json", string(raw), mustJSON(polyline))
+}
+
+func TestPOIPointsPersistReplaceAndSort(t *testing.T) {
+	store := newTestStore(t)
+
+	id, err := store.CreateApartment(t.Context(), seedMinimalApartment())
+	if err != nil {
+		t.Fatalf("create apartment: %v", err)
+	}
+
+	first := []models.POIPoint{
+		{Name: "Far", Type: "restaurant", Latitude: 1, Longitude: 1, DistanceM: 300, OSMID: 10},
+		{Name: "Near", Type: "restaurant", Latitude: 2, Longitude: 2, DistanceM: 50, OSMID: 11},
+	}
+	if err := store.InsertPOIPoints(t.Context(), id, first); err != nil {
+		t.Fatalf("insert poi points: %v", err)
+	}
+
+	got, err := store.GetPOIPoints(t.Context(), id)
+	if err != nil {
+		t.Fatalf("get poi points: %v", err)
+	}
+	if len(got) != 2 {
+		t.Fatalf("expected 2 poi points, got %d", len(got))
+	}
+	assertEqual(t, "first poi sorted by distance", got[0].Name, "Near")
+	assertEqual(t, "second poi sorted by distance", got[1].Name, "Far")
+
+	replacement := []models.POIPoint{
+		{Name: "Only", Type: "coffee", Latitude: 3, Longitude: 3, DistanceM: 25, OSMID: 12},
+	}
+	if err := store.InsertPOIPoints(t.Context(), id, replacement); err != nil {
+		t.Fatalf("replace poi points: %v", err)
+	}
+
+	got, err = store.GetPOIPoints(t.Context(), id)
+	if err != nil {
+		t.Fatalf("get poi points after replace: %v", err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("expected 1 poi point after replace, got %d", len(got))
+	}
+	assertEqual(t, "replacement poi name", got[0].Name, "Only")
+	assertEqual(t, "replacement poi type", got[0].Type, "coffee")
+}
+
+func TestGetMapDataIncludesRetainedGeometry(t *testing.T) {
+	store := newTestStore(t)
+
+	polyline := models.RoutePolyline{
+		Encoded:    "encoded-route",
+		Precision:  1,
+		Duration:   1380,
+		Distance:   6400,
+		StepsCount: 8,
+	}
+	apt := seedFullApartment()
+	apt.CommutePayloadJSON = mustJSON(models.CommuteResult{Minutes: 23})
+	apt.RoutePolylineJSON = mustJSON(polyline)
+	id, err := store.CreateApartment(t.Context(), apt)
+	if err != nil {
+		t.Fatalf("create apartment: %v", err)
+	}
+	if err := store.InsertPOIPoints(t.Context(), id, []models.POIPoint{
+		{Name: "Coffee", Type: "coffee", Latitude: 1, Longitude: 1, DistanceM: 20, OSMID: 21},
+	}); err != nil {
+		t.Fatalf("insert poi points: %v", err)
+	}
+
+	got, err := store.GetMapData(t.Context())
+	if err != nil {
+		t.Fatalf("get map data: %v", err)
+	}
+	if len(got) != 1 {
+		t.Fatalf("expected 1 map apartment, got %d", len(got))
+	}
+	assertEqual(t, "map data id", got[0].ID, id)
+	assertEqual(t, "map data commute minutes", got[0].CommuteMinutes, 23)
+	assertNotNil(t, "map data route polyline", got[0].RoutePolyline)
+	assertEqual(t, "map data route encoded", got[0].RoutePolyline.Encoded, "encoded-route")
+	if len(got[0].POIPoints) != 1 {
+		t.Fatalf("expected 1 map poi point, got %d", len(got[0].POIPoints))
+	}
+	assertEqual(t, "map data poi type", got[0].POIPoints[0].Type, "coffee")
+}
+
 func TestSaveApartmentUpdatesFieldsPreservingOthers(t *testing.T) {
 	store := newTestStore(t)
 

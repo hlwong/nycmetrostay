@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"nycmetrostay/backend/internal/data"
 	"nycmetrostay/backend/internal/models"
 )
 
@@ -34,7 +35,7 @@ func NewClients(geoapifyKey, googleMapsKey, openRouteServiceKey, rentCastKey str
 	return &Clients{httpClient: &http.Client{Timeout: 20 * time.Second}, geoapifyKey: geoapifyKey, googleMapsKey: googleMapsKey, openRouteServiceKey: openRouteServiceKey, rentCastKey: rentCastKey}
 }
 
-func (c *Clients) Refresh(ctx context.Context, apartment *models.Apartment, prefs models.Preferences, domains []models.RefreshDomain) (error, []string) {
+func (c *Clients) Refresh(ctx context.Context, store *data.Store, apartment *models.Apartment, prefs models.Preferences, domains []models.RefreshDomain) (error, []string) {
 	if len(domains) == 0 {
 		domains = []models.RefreshDomain{models.RefreshVendor, models.RefreshGeocode, models.RefreshCommute, models.RefreshSubway, models.RefreshPOI}
 	}
@@ -82,8 +83,9 @@ func (c *Clients) Refresh(ctx context.Context, apartment *models.Apartment, pref
 	if apartment.Latitude == 0 || apartment.Longitude == 0 {
 		return nil, failedDomains
 	}
-	if domainSet[models.RefreshCommute] {
-		if commute, err := c.commute(ctx, apartment.Latitude, apartment.Longitude, prefs); err == nil {
+	refreshMapData := domainSet[models.RefreshMapData]
+	if domainSet[models.RefreshCommute] || refreshMapData {
+		if commute, err := c.commute(ctx, store, apartment, prefs); err == nil {
 			apartment.CommutePayloadJSON = mustJSON(commute)
 			apartment.CommuteRefreshedAt = &now
 		} else {
@@ -91,7 +93,7 @@ func (c *Clients) Refresh(ctx context.Context, apartment *models.Apartment, pref
 		}
 	}
 	if domainSet[models.RefreshSubway] {
-		if subway, err := c.subwayScoring(ctx, apartment.Latitude, apartment.Longitude); err == nil {
+		if subway, err := c.subwayScoring(ctx, store, apartment, apartment.Latitude, apartment.Longitude); err == nil {
 			apartment.SubwayScoringPayloadJSON = mustJSON(subway)
 			apartment.SubwayPayloadJSON = apartment.SubwayScoringPayloadJSON
 			apartment.SubwayRefreshedAt = &now
@@ -106,8 +108,17 @@ func (c *Clients) Refresh(ctx context.Context, apartment *models.Apartment, pref
 			apartment.POIScoringPayloadJSON = mustJSON(scoringPOI)
 			apartment.POIScoringRefreshedAt = &now
 		}
-		if displayPOI, err := c.poiDisplay(ctx, apartment.Latitude, apartment.Longitude, prefs.POIRadiusMiles); err != nil {
+		if displayPOI, err := c.poiDisplay(ctx, store, apartment, apartment.Latitude, apartment.Longitude, prefs.POIRadiusMiles); err != nil {
 			failedDomains = append(failedDomains, string(models.RefreshPOI))
+		} else {
+			apartment.POIDisplayPayloadJSON = mustJSON(displayPOI)
+			apartment.POIDisplayRefreshedAt = &now
+			apartment.POIRefreshedAt = &now
+		}
+	}
+	if refreshMapData && !domainSet[models.RefreshPOI] {
+		if displayPOI, err := c.poiDisplay(ctx, store, apartment, apartment.Latitude, apartment.Longitude, prefs.POIRadiusMiles); err != nil {
+			failedDomains = append(failedDomains, string(models.RefreshMapData))
 		} else {
 			apartment.POIDisplayPayloadJSON = mustJSON(displayPOI)
 			apartment.POIDisplayRefreshedAt = &now
@@ -208,15 +219,26 @@ func (c *Clients) geocode(ctx context.Context, address string) (models.GeocodeRe
 	return models.GeocodeResult{Provider: "nominatim", NormalizedAddress: payload[0].DisplayName, Latitude: asFloat(payload[0].Lat), Longitude: asFloat(payload[0].Lon)}, nil
 }
 
-func (c *Clients) commute(ctx context.Context, lat, lon float64, prefs models.Preferences) (models.CommuteResult, error) {
+func (c *Clients) commute(ctx context.Context, store *data.Store, apartment *models.Apartment, prefs models.Preferences) (models.CommuteResult, error) {
+	lat := apartment.Latitude
+	lon := apartment.Longitude
+	clearRoute := func() {
+		if store != nil && apartment != nil {
+			_ = store.UpdateRoutePolyline(ctx, apartment.ID, nil)
+			apartment.RoutePolylineJSON = ""
+		}
+	}
 	if prefs.CommuteDestination == "" {
+		clearRoute()
 		return models.CommuteResult{}, fmt.Errorf("missing commute destination")
 	}
 	if c.googleMapsKey == "" {
+		clearRoute()
 		return models.CommuteResult{}, fmt.Errorf("google directions unavailable")
 	}
 	geocode, err := c.geocode(ctx, prefs.CommuteDestination)
 	if err != nil {
+		clearRoute()
 		return models.CommuteResult{}, err
 	}
 	depart := nextWeekdayArrival(prefs.CommuteArriveByHour, prefs.CommuteArriveByMinute)
@@ -228,30 +250,56 @@ func (c *Clients) commute(ctx context.Context, lat, lon float64, prefs models.Pr
 	query.Set("key", c.googleMapsKey)
 	resp, err := c.httpClient.Get("https://maps.googleapis.com/maps/api/directions/json?" + query.Encode())
 	if err != nil {
+		clearRoute()
 		return models.CommuteResult{}, err
 	}
 	defer resp.Body.Close()
 	var payload struct {
 		Routes []struct {
+			OverviewPolyline struct {
+				Points string `json:"points"`
+			} `json:"overview_polyline"`
 			Legs []struct {
 				Duration struct {
 					Value int    `json:"value"`
 					Text  string `json:"text"`
 				} `json:"duration"`
+				Distance struct {
+					Value int    `json:"value"`
+					Text  string `json:"text"`
+				} `json:"distance"`
+				Steps []struct{} `json:"steps"`
 			} `json:"legs"`
 		} `json:"routes"`
 	}
 	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+		clearRoute()
 		return models.CommuteResult{}, err
 	}
 	if len(payload.Routes) == 0 || len(payload.Routes[0].Legs) == 0 {
+		clearRoute()
 		return models.CommuteResult{}, fmt.Errorf("no route")
 	}
-	leg := payload.Routes[0].Legs[0]
+	route := payload.Routes[0]
+	leg := route.Legs[0]
+	polyline := models.RoutePolyline{
+		Encoded:    route.OverviewPolyline.Points,
+		Precision:  1,
+		Duration:   leg.Duration.Value,
+		Distance:   leg.Distance.Value,
+		StepsCount: len(leg.Steps),
+	}
+	encoded, _ := json.Marshal(polyline)
+	if store != nil && apartment != nil {
+		if err := store.UpdateRoutePolyline(ctx, apartment.ID, encoded); err != nil {
+			return models.CommuteResult{}, err
+		}
+		apartment.RoutePolylineJSON = string(encoded)
+	}
 	return models.CommuteResult{Provider: "google_directions", Minutes: int(math.Round(float64(leg.Duration.Value) / 60.0)), Summary: leg.Duration.Text}, nil
 }
 
-func (c *Clients) subwayScoring(ctx context.Context, lat, lon float64) (models.SubwayScoringResult, error) {
+func (c *Clients) subwayScoring(ctx context.Context, store *data.Store, apartment *models.Apartment, lat, lon float64) (models.SubwayScoringResult, error) {
 	query := `[out:json][timeout:20];(node["station"="subway"](around:1800,` + fmt.Sprintf("%f,%f", lat, lon) + `);node["railway"="station"]["subway"="yes"](around:1800,` + fmt.Sprintf("%f,%f", lat, lon) + `););out tags center;`
 	payload, err := c.overpass(ctx, query)
 	if err != nil {
@@ -259,6 +307,10 @@ func (c *Clients) subwayScoring(ctx context.Context, lat, lon float64) (models.S
 	}
 	if len(payload.Elements) == 0 {
 		return models.SubwayScoringResult{}, fmt.Errorf("no subway stations")
+	}
+	points := collectSubwayPoints(apartment.ID, lat, lon, payload.Elements, 20)
+	if err := persistPOIPoints(ctx, store, apartment.ID, points); err != nil {
+		return models.SubwayScoringResult{}, err
 	}
 	candidates := make([]candidate, 0, len(payload.Elements))
 	for idx, element := range payload.Elements {
@@ -292,7 +344,7 @@ func (c *Clients) subwayScoring(ctx context.Context, lat, lon float64) (models.S
 	return models.SubwayScoringResult{Provider: "route-based", Candidates: toRoutedCandidates(routed), NearestMinutes: best, NearbyLines: len(lineSet), Summary: "Route-based top-candidate subway lookup"}, nil
 }
 
-func (c *Clients) poiDisplay(ctx context.Context, lat, lon, radius float64) (models.POIDisplayResult, error) {
+func (c *Clients) poiDisplay(ctx context.Context, store *data.Store, apartment *models.Apartment, lat, lon, radius float64) (models.POIDisplayResult, error) {
 	meters := int(radius * 1609.34)
 	query := fmt.Sprintf(`[out:json][timeout:25];(
 		node(around:%d,%f,%f)[shop];
@@ -323,6 +375,10 @@ func (c *Clients) poiDisplay(ctx context.Context, lat, lon, radius float64) (mod
 		if current, ok := result.NearestMinutes[category]; !ok || minutes < current {
 			result.NearestMinutes[category] = minutes
 		}
+	}
+	points := collectPOIPoints(apartment.ID, lat, lon, payload.Elements, 20, nil)
+	if err := persistPOIPoints(ctx, store, apartment.ID, points); err != nil {
+		return models.POIDisplayResult{}, err
 	}
 	return result, nil
 }
@@ -374,6 +430,7 @@ type overpassResponse struct {
 	Elements []overpassElement `json:"elements"`
 }
 type overpassElement struct {
+	ID     int64   `json:"id"`
 	Lat    float64 `json:"lat"`
 	Lon    float64 `json:"lon"`
 	Center *struct {
@@ -394,6 +451,84 @@ func (e overpassElement) Longitude() float64 {
 		return e.Center.Lon
 	}
 	return e.Lon
+}
+
+func collectPOIPoints(apartmentID int64, lat, lon float64, elements []overpassElement, limit int, categoryFilter func(string) bool) []models.POIPoint {
+	grouped := map[string][]models.POIPoint{}
+	for _, element := range elements {
+		category := classifyPOI(element.Tags)
+		if category == "" {
+			continue
+		}
+		if categoryFilter != nil && !categoryFilter(category) {
+			continue
+		}
+		point := models.POIPoint{
+			ApartmentID: apartmentID,
+			Name:        firstNonEmpty(element.Tags["name"], titleCaseWord(category)),
+			Type:        category,
+			Latitude:    element.Latitude(),
+			Longitude:   element.Longitude(),
+			DistanceM:   distanceMeters(lat, lon, element.Latitude(), element.Longitude()),
+			OSMID:       element.ID,
+		}
+		grouped[category] = append(grouped[category], point)
+	}
+	result := make([]models.POIPoint, 0)
+	for _, points := range grouped {
+		sort.Slice(points, func(i, j int) bool {
+			if points[i].DistanceM == points[j].DistanceM {
+				return points[i].OSMID < points[j].OSMID
+			}
+			return points[i].DistanceM < points[j].DistanceM
+		})
+		if limit > 0 && len(points) > limit {
+			points = points[:limit]
+		}
+		result = append(result, points...)
+	}
+	sort.Slice(result, func(i, j int) bool {
+		if result[i].Type == result[j].Type {
+			if result[i].DistanceM == result[j].DistanceM {
+				return result[i].OSMID < result[j].OSMID
+			}
+			return result[i].DistanceM < result[j].DistanceM
+		}
+		return result[i].Type < result[j].Type
+	})
+	return result
+}
+
+func persistPOIPoints(ctx context.Context, store *data.Store, apartmentID int64, points []models.POIPoint) error {
+	if store == nil {
+		return nil
+	}
+	return store.InsertPOIPoints(ctx, apartmentID, points)
+}
+
+func collectSubwayPoints(apartmentID int64, lat, lon float64, elements []overpassElement, limit int) []models.POIPoint {
+	points := make([]models.POIPoint, 0, len(elements))
+	for _, element := range elements {
+		points = append(points, models.POIPoint{
+			ApartmentID: apartmentID,
+			Name:        firstNonEmpty(element.Tags["name"], "Subway station"),
+			Type:        "subway",
+			Latitude:    element.Latitude(),
+			Longitude:   element.Longitude(),
+			DistanceM:   distanceMeters(lat, lon, element.Latitude(), element.Longitude()),
+			OSMID:       element.ID,
+		})
+	}
+	sort.Slice(points, func(i, j int) bool {
+		if points[i].DistanceM == points[j].DistanceM {
+			return points[i].OSMID < points[j].OSMID
+		}
+		return points[i].DistanceM < points[j].DistanceM
+	})
+	if limit > 0 && len(points) > limit {
+		points = points[:limit]
+	}
+	return points
 }
 
 func (c *Clients) overpass(ctx context.Context, query string) (overpassResponse, error) {
@@ -436,8 +571,12 @@ func classifyPOI(tags map[string]string) string {
 		return "bodega"
 	case amenity == "pharmacy":
 		return "pharmacy"
-	case amenity == "restaurant" || amenity == "cafe" || amenity == "fast_food" || amenity == "bar":
+	case amenity == "restaurant" || amenity == "fast_food":
 		return "restaurant"
+	case amenity == "cafe":
+		return "coffee"
+	case amenity == "bar":
+		return "bar"
 	case leisure == "fitness_centre" || leisure == "sports_centre" || amenity == "gym":
 		return "gym"
 	case leisure == "park":
@@ -499,6 +638,25 @@ func haversineMinutes(lat1, lon1, lat2, lon2 float64) int {
 }
 
 func radians(v float64) float64 { return v * math.Pi / 180 }
+
+func distanceMeters(lat1, lon1, lat2, lon2 float64) float64 {
+	const earthMeters = 6371000.0
+	dLat := radians(lat2 - lat1)
+	dLon := radians(lon2 - lon1)
+	a := math.Sin(dLat/2)*math.Sin(dLat/2) + math.Cos(radians(lat1))*math.Cos(radians(lat2))*math.Sin(dLon/2)*math.Sin(dLon/2)
+	c := 2 * math.Atan2(math.Sqrt(a), math.Sqrt(1-a))
+	return earthMeters * c
+}
+
+func titleCaseWord(value string) string {
+	value = strings.TrimSpace(strings.ToLower(value))
+	if value == "" {
+		return ""
+	}
+	runes := []rune(value)
+	runes[0] = []rune(strings.ToUpper(string(runes[0])))[0]
+	return string(runes)
+}
 
 type candidate struct {
 	Identifier   string

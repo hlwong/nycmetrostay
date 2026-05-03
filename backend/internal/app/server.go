@@ -32,6 +32,7 @@ func NewServer(cfg Config) (*http.Server, error) {
 	srv := &Server{config: cfg, store: store, clients: integrations.NewClients(cfg.GeoapifyAPIKey, cfg.GoogleMapsAPIKey, cfg.OpenRouteServiceKey, cfg.RentCastAPIKey)}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/apartments", srv.handleListApartments)
+	mux.HandleFunc("GET /api/map-data", srv.handleGetMapData)
 	mux.HandleFunc("POST /api/apartments", srv.handleCreateApartment)
 	mux.HandleFunc("POST /api/apartments/refresh", srv.handleRefreshBatch)
 	mux.HandleFunc("GET /api/apartments/{id}", srv.handleGetApartment)
@@ -98,6 +99,15 @@ func (s *Server) handlePutPreferences(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	jsonResponse(w, http.StatusOK, prefs)
+}
+
+func (s *Server) handleGetMapData(w http.ResponseWriter, r *http.Request) {
+	data, err := s.store.GetMapData(r.Context())
+	if err != nil {
+		internalError(w, err)
+		return
+	}
+	jsonResponse(w, http.StatusOK, data)
 }
 
 func (s *Server) handleCreateApartment(w http.ResponseWriter, r *http.Request) {
@@ -321,7 +331,7 @@ func (s *Server) handleRefreshBatch(w http.ResponseWriter, r *http.Request) {
 			results = append(results, models.RefreshResultItem{ID: id, Success: false, Error: errMsg})
 			continue
 		}
-		_, failedDomains := s.clients.Refresh(r.Context(), apartment, prefs, req.Domains)
+		_, failedDomains := s.clients.Refresh(r.Context(), s.store, apartment, prefs, req.Domains)
 		scoring.Apply(apartment, prefs)
 		saveErr := s.store.SaveApartment(r.Context(), apartment)
 		if saveErr != nil {
@@ -343,7 +353,7 @@ func (s *Server) refreshApartment(ctx context.Context, apartment *models.Apartme
 	if err != nil {
 		return nil, err
 	}
-	err, _ = s.clients.Refresh(ctx, apartment, prefs, domains)
+	err, _ = s.clients.Refresh(ctx, s.store, apartment, prefs, domains)
 	if err != nil {
 		// preserve partial refresh behavior
 	}
@@ -378,6 +388,7 @@ func invalidateAddressDerivedData(apartment *models.Apartment) {
 	apartment.GeocodedAt = nil
 	apartment.CommutePayloadJSON = ""
 	apartment.CommuteRefreshedAt = nil
+	apartment.RoutePolylineJSON = ""
 	apartment.SubwayScoringPayloadJSON = ""
 	apartment.SubwayPayloadJSON = ""
 	apartment.SubwayRefreshedAt = nil
@@ -393,6 +404,7 @@ func invalidateForPreferenceChanges(apartment *models.Apartment, previousPrefs, 
 	if previousPrefs.CommuteDestination != nextPrefs.CommuteDestination || previousPrefs.CommuteArriveByHour != nextPrefs.CommuteArriveByHour || previousPrefs.CommuteArriveByMinute != nextPrefs.CommuteArriveByMinute {
 		apartment.CommutePayloadJSON = ""
 		apartment.CommuteRefreshedAt = nil
+		apartment.RoutePolylineJSON = ""
 	}
 	if previousPrefs.POIRadiusMiles != nextPrefs.POIRadiusMiles {
 		// POI display-radius changes mark the prior display context stale without deleting it.
