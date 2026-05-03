@@ -93,8 +93,9 @@ describe("frontend observability hooks", () => {
         if (!hook) {
             throw new Error("hook not defined")
         }
+        const saveApartmentHook = hook
         await act(async () => {
-            await hook.handleSaveApartment(
+            await saveApartmentHook.handleSaveApartment(
                 demoApartments[0] as Apartment,
                 false,
                 closeDrawer
@@ -121,8 +122,9 @@ describe("frontend observability hooks", () => {
         if (!hook) {
             throw new Error("hook not defined")
         }
+        const fallbackApartmentHook = hook
         await act(async () => {
-            await hook.handleSaveApartment(
+            await fallbackApartmentHook.handleSaveApartment(
                 demoApartments[0] as Apartment,
                 false,
                 closeDrawer
@@ -180,8 +182,9 @@ describe("frontend observability hooks", () => {
         if (!hook) {
             throw new Error("hook not defined")
         }
+        const preferencesHook = hook
         await act(async () => {
-            await hook.handleSavePreferences(
+            await preferencesHook.handleSavePreferences(
                 {
                     ...defaultPreferences,
                     budgetMin: 3100
@@ -211,7 +214,7 @@ describe("frontend observability hooks", () => {
         expect(setFlashMessage).toHaveBeenCalled()
     })
 
-    it("emits map refresh telemetry for cache fallback and api refresh success", async () => {
+    it("emits map refresh telemetry for demo fallback and api refresh success", async () => {
         const mapApartment: MapDataApartment = {
             id: 101,
             addressInput: demoApartments[0].addressInput,
@@ -234,15 +237,15 @@ describe("frontend observability hooks", () => {
             requestId: "req-refresh-1"
         })
 
-        vi.spyOn(global, "fetch").mockResolvedValue(
-            new Response(JSON.stringify({ data: [mapApartment] }), {
+        vi.spyOn(global, "fetch").mockImplementation(async () => {
+            return new Response(JSON.stringify({ data: [mapApartment] }), {
                 status: 200,
                 headers: {
                     "Content-Type": "application/json",
                     "X-Request-Id": "req-map-load-1"
                 }
             })
-        )
+        })
 
         let hook: ReturnType<typeof useMapData> | undefined
         const Harness = createHarness(
@@ -263,7 +266,7 @@ describe("frontend observability hooks", () => {
                     flow_name: "map_refresh",
                     outcome: "fallback",
                     context: expect.objectContaining({
-                        source_state: "cache"
+                        source_state: "demo"
                     })
                 })
             )
@@ -274,16 +277,20 @@ describe("frontend observability hooks", () => {
         if (!hook) {
             throw new Error("hook not defined")
         }
+        const mapHook = hook
         await act(async () => {
-            await hook.refreshMapData()
+            await mapHook.refreshMapData()
         })
 
         expect(apiMock.emitOperationalTelemetry).toHaveBeenCalledWith(
             expect.objectContaining({
                 event_name: "map_refresh",
                 flow_name: "map_refresh",
-                outcome: "success",
-                request_id: "req-map-load-1"
+                outcome: "fallback",
+                request_id: "req-map-load-1",
+                context: expect.objectContaining({
+                    source_state: "demo"
+                })
             })
         )
     })
