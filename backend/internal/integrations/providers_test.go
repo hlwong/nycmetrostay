@@ -3,6 +3,8 @@ package integrations
 import (
 	"context"
 	"net/http"
+	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -132,7 +134,7 @@ func TestCollectSubwayPointsCapsAndSorts(t *testing.T) {
 	}
 }
 
-func TestRefreshUsesCachedRentCastSuggestionWithoutRefetch(t *testing.T) {
+func TestRefreshUsesCachedRentCastSuggestionWithoutRefetchWhenVendorPolicyDisabled(t *testing.T) {
 	cached := models.VendorResult{
 		Provider:        "rentcast",
 		SourceName:      "RentCast",
@@ -153,14 +155,12 @@ func TestRefreshUsesCachedRentCastSuggestionWithoutRefetch(t *testing.T) {
 		SubwayRefreshedAt:     nil,
 		POIScoringRefreshedAt: nil,
 	}
-	clients := &Clients{
-		httpClient: &http.Client{
-			Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
-				t.Fatalf("unexpected rentcast request: %s", req.URL.String())
-				return nil, nil
-			}),
-		},
-		rentCastKey: "test-key",
+	clients := NewClientsWithVendorPolicy("", "", "", "test-key", false)
+	clients.httpClient = &http.Client{
+		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
+			t.Fatalf("unexpected rentcast request: %s", req.URL.String())
+			return nil, nil
+		}),
 	}
 
 	err, failedDomains := clients.Refresh(context.Background(), nil, apartment, models.DefaultPreferences(), []models.RefreshDomain{models.RefreshVendor})
@@ -178,5 +178,67 @@ func TestRefreshUsesCachedRentCastSuggestionWithoutRefetch(t *testing.T) {
 	}
 	if apartment.VendorRefreshedAt == nil {
 		t.Fatal("expected cached vendor refreshed timestamp to remain set")
+	}
+}
+
+func TestRefreshBlocksLiveRentCastWhenVendorPolicyDisabled(t *testing.T) {
+	clients := NewClientsWithVendorPolicy("", "", "", "test-key", false)
+	clients.httpClient = &http.Client{
+		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
+			t.Fatalf("unexpected rentcast request: %s", req.URL.String())
+			return nil, nil
+		}),
+	}
+	apartment := &models.Apartment{
+		AddressInput: "123 Example St, Brooklyn, NY",
+		Latitude:     40.6840,
+		Longitude:    -73.9772,
+	}
+
+	err, failedDomains := clients.Refresh(
+		context.Background(),
+		nil,
+		apartment,
+		models.DefaultPreferences(),
+		[]models.RefreshDomain{models.RefreshVendor},
+	)
+
+	if err == nil || !strings.Contains(err.Error(), "vendor") {
+		t.Fatalf("expected vendor policy error, got %v", err)
+	}
+	if !reflect.DeepEqual(failedDomains, []string{string(models.RefreshVendor)}) {
+		t.Fatalf("expected vendor to be the only failed domain, got %v", failedDomains)
+	}
+	if apartment.VendorSuggestion != nil {
+		t.Fatal("expected no vendor suggestion when live enrichment is disabled and nothing is cached")
+	}
+}
+
+func TestRefreshDefaultDomainsExcludeVendor(t *testing.T) {
+	clients := NewClientsWithVendorPolicy("", "", "", "test-key", true)
+	clients.httpClient = &http.Client{
+		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
+			t.Fatalf("unexpected outbound request: %s", req.URL.String())
+			return nil, nil
+		}),
+	}
+	apartment := &models.Apartment{}
+
+	err, failedDomains := clients.Refresh(
+		context.Background(),
+		nil,
+		apartment,
+		models.DefaultPreferences(),
+		nil,
+	)
+
+	if err != nil {
+		t.Fatalf("expected early refresh return without error, got %v", err)
+	}
+	if !reflect.DeepEqual(failedDomains, []string{string(models.RefreshGeocode)}) {
+		t.Fatalf("expected only geocode to fail for empty-domain refresh, got %v", failedDomains)
+	}
+	if apartment.VendorSuggestion != nil {
+		t.Fatal("expected implicit refresh to leave vendor suggestion untouched")
 	}
 }

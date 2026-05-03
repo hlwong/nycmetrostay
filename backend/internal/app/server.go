@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -33,7 +34,17 @@ func NewServer(cfg Config) (*http.Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	srv := &Server{config: cfg, store: store, clients: integrations.NewClients(cfg.GeoapifyAPIKey, cfg.GoogleMapsAPIKey, cfg.OpenRouteServiceKey, cfg.RentCastAPIKey)}
+	srv := &Server{
+		config: cfg,
+		store:  store,
+		clients: integrations.NewClientsWithVendorPolicy(
+			cfg.GeoapifyAPIKey,
+			cfg.GoogleMapsAPIKey,
+			cfg.OpenRouteServiceKey,
+			cfg.RentCastAPIKey,
+			cfg.RentCastEnrichmentEnabled,
+		),
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /api/apartments", srv.handleListApartments)
 	mux.HandleFunc("GET /api/map-data", srv.handleGetMapData)
@@ -88,7 +99,11 @@ func (s *Server) withCORS(next http.Handler) http.Handler {
 		w.Header().Set("Access-Control-Allow-Origin", s.config.FrontendOrigin)
 		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Request-Id")
 		w.Header().Set("Access-Control-Allow-Methods", "GET,POST,PATCH,PUT,OPTIONS")
-		w.Header().Set("Access-Control-Expose-Headers", "X-Request-Id")
+		w.Header().Set("Access-Control-Expose-Headers", "X-Request-Id, X-Vendor-Enrichment-Enabled")
+		w.Header().Set(
+			"X-Vendor-Enrichment-Enabled",
+			strconv.FormatBool(s.config.RentCastEnrichmentEnabled),
+		)
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -377,7 +392,6 @@ func (s *Server) handleRefreshBatch(w http.ResponseWriter, r *http.Request) {
 	// Default empty domains to ALL (matching single-apartment refresh behavior).
 	if len(req.Domains) == 0 {
 		req.Domains = []models.RefreshDomain{
-			models.RefreshVendor,
 			models.RefreshGeocode,
 			models.RefreshCommute,
 			models.RefreshSubway,

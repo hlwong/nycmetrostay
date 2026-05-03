@@ -11,6 +11,7 @@ import (
 	"net/url"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -25,6 +26,7 @@ type Clients struct {
 	googleMapsKey       string
 	openRouteServiceKey string
 	rentCastKey         string
+	rentCastEnabled     bool
 }
 
 type providerMetricRegistry struct {
@@ -65,12 +67,34 @@ const (
 )
 
 func NewClients(geoapifyKey, googleMapsKey, openRouteServiceKey, rentCastKey string) *Clients {
-	return &Clients{httpClient: &http.Client{Timeout: 20 * time.Second}, geoapifyKey: geoapifyKey, googleMapsKey: googleMapsKey, openRouteServiceKey: openRouteServiceKey, rentCastKey: rentCastKey}
+	return NewClientsWithVendorPolicy(
+		geoapifyKey,
+		googleMapsKey,
+		openRouteServiceKey,
+		rentCastKey,
+		rentCastEnrichmentEnabledFromEnv(),
+	)
+}
+
+func NewClientsWithVendorPolicy(geoapifyKey, googleMapsKey, openRouteServiceKey, rentCastKey string, rentCastEnabled bool) *Clients {
+	return &Clients{
+		httpClient:          &http.Client{Timeout: 20 * time.Second},
+		geoapifyKey:         geoapifyKey,
+		googleMapsKey:       googleMapsKey,
+		openRouteServiceKey: openRouteServiceKey,
+		rentCastKey:         rentCastKey,
+		rentCastEnabled:     rentCastEnabled,
+	}
 }
 
 func (c *Clients) Refresh(ctx context.Context, store *data.Store, apartment *models.Apartment, prefs models.Preferences, domains []models.RefreshDomain) (error, []string) {
 	if len(domains) == 0 {
-		domains = []models.RefreshDomain{models.RefreshVendor, models.RefreshGeocode, models.RefreshCommute, models.RefreshSubway, models.RefreshPOI}
+		domains = []models.RefreshDomain{
+			models.RefreshGeocode,
+			models.RefreshCommute,
+			models.RefreshSubway,
+			models.RefreshPOI,
+		}
 	}
 	domainSet := map[models.RefreshDomain]bool{}
 	for _, domain := range domains {
@@ -88,6 +112,8 @@ func (c *Clients) Refresh(ctx context.Context, store *data.Store, apartment *mod
 			if strings.TrimSpace(apartment.VendorPayloadJSON) == "" {
 				apartment.VendorPayloadJSON = mustJSON(vendor)
 			}
+		} else if !c.rentCastEnabled {
+			failedDomains = append(failedDomains, string(models.RefreshVendor))
 		} else if vendor, err := c.fetchRentCast(ctx, apartment.AddressInput); err == nil {
 			apartment.VendorPayloadJSON = mustJSON(vendor)
 			apartment.VendorSuggestion = &vendor
@@ -194,6 +220,18 @@ func cachedRentCastSuggestion(apartment *models.Apartment) (models.VendorResult,
 		suggestion.Provider = "rentcast"
 	}
 	return suggestion, true
+}
+
+func rentCastEnrichmentEnabledFromEnv() bool {
+	value := os.Getenv("RENTCAST_ENRICHMENT_ENABLED")
+	if value == "" {
+		return false
+	}
+	enabled, err := strconv.ParseBool(value)
+	if err != nil {
+		return false
+	}
+	return enabled
 }
 
 func (c *Clients) fetchRentCast(ctx context.Context, address string) (models.VendorResult, error) {
