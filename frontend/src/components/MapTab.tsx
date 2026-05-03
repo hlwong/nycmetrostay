@@ -592,8 +592,9 @@ function MapTab({
                                         key={route.id}
                                         d={route.path}
                                         className={`map-route-path ${detailMode === "neighborhood" ? "map-route-dashed" : "map-route-solid"} ${route.freshnessBand}`}
-                                        title={route.title}
-                                    />
+                                    >
+                                        <title>{route.title}</title>
+                                    </path>
                                 ))}
                             </svg>
                         ) : null}
