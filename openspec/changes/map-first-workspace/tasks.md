@@ -63,3 +63,20 @@
 - [ ] 8.1 Run `cd frontend && npm test`.
 - [x] 8.2 Run `cd frontend && npm run build`.
 - [ ] 8.3 Run `rtk openspec validate --type change map-first-workspace`.
+
+## 9. Interaction contract freeze
+
+### Must decide before backend
+
+- [ ] 9.1 Decide whether sidebar search is local-only, cached search, or backend search.
+- [ ] 9.2 Decide whether cost stays a 100-step slider with typed input or slider-only.
+- [ ] 9.3 Decide which secondary filters are real, which are decorative, and whether they persist.
+- [ ] 9.4 Decide the compare overflow rule when a 4th apartment is checked.
+- [ ] 9.5 Decide whether add and edit share one sheet or remain separate flows.
+
+### Can defer
+
+- [ ] 9.6 Decide the required field set and duplicate-handling rule for add apartment.
+- [ ] 9.7 Decide what `Recenter`, `Toggle pins`, map click, and hover each do.
+- [ ] 9.8 Decide whether `Save filter set` is local-only or persisted.
+- [ ] 9.9 Decide whether export belongs in v1 and, if so, what format it emits.

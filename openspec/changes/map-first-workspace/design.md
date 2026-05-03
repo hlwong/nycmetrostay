@@ -441,6 +441,23 @@ Advanced filters:
 - subway threshold
 - score threshold
 
+## Interaction Contract
+
+### Must decide before backend
+
+- Sidebar search remains local-only unless the browse shell explicitly opts into cached search or backend search.
+- Cost uses a 100-step range slider, with typed input allowed only if it does not create a second control grammar.
+- Secondary filters must be either real or removed; no decorative controls remain in the sidebar.
+- Compare selection keeps the last 3 rows at most, and overflow behavior must be explicit.
+- Add and edit should be resolved as either one sheet or two separate flows before backend coupling.
+
+### Can defer
+
+- Quick-add required fields and duplicate-handling behavior can be finalized after the core add/edit shape is locked.
+- Map utility actions (`Recenter`, `Toggle pins`, map click, hover) can be tightened after the primary search and compare paths are frozen.
+- `Save filter set` needs a persistence decision before it can become a contract, but it can wait behind the higher-priority browse decisions.
+- Export should remain deferred unless the first pass can define a stable format and destination.
+
 ## Data Contract Notes
 
 - The canonical apartment contract must preserve unknown numeric quick-add fields as unknown semantics rather than conflating them with zero values.
