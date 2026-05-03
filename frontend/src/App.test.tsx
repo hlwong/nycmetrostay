@@ -544,6 +544,126 @@ describe("comparison workbench", () => {
         )
     })
 
+    it("submits the listing url when adding a new apartment", async () => {
+        const { user } = await import("@testing-library/user-event").then(
+            ({ default: userEvent }) => ({ user: userEvent.setup() })
+        )
+
+        const listingUrl =
+            "https://streeteasy.com/building/mima-450-west-42nd-street-new_york/39k?featured=1&utm_campaign=rental_listing&utm_medium=share&utm_source=web&lstt=5cz0bfzB37WoCGfeyeHFgIbAmROSLQ29R3pSEmfDoWtmGH_7ce_tUE0wiUE13_PI_DoiHPEgJjA713N2"
+
+        let submittedApartment: Apartment | null = null
+
+        const fetchSpy = vi
+            .spyOn(global, "fetch")
+            .mockImplementation(async (input, init) => {
+                const url =
+                    typeof input === "string"
+                        ? input
+                        : input instanceof URL
+                          ? input.toString()
+                          : input.url
+                const method = init?.method ?? "GET"
+
+                if (url === "/api/preferences" && method === "GET") {
+                    return new Response(
+                        JSON.stringify({ data: defaultPreferences }),
+                        {
+                            status: 200,
+                            headers: {
+                                "Content-Type": "application/json"
+                            }
+                        }
+                    )
+                }
+
+                if (url === "/api/apartments" && method === "POST") {
+                    submittedApartment = JSON.parse(
+                        String(init?.body)
+                    ) as Apartment
+                    return new Response(
+                        JSON.stringify({
+                            data: {
+                                ...submittedApartment,
+                                id: 904,
+                                sourceName: "StreetEasy",
+                                sourceListingId: "SE-39K"
+                            }
+                        }),
+                        {
+                            status: 201,
+                            headers: {
+                                "Content-Type": "application/json"
+                            }
+                        }
+                    )
+                }
+
+                if (
+                    url === "/api/apartments/904/refresh" &&
+                    method === "POST"
+                ) {
+                    return new Response(
+                        JSON.stringify({
+                            data: {
+                                ...submittedApartment,
+                                id: 904,
+                                sourceName: "StreetEasy",
+                                sourceListingId: "SE-39K",
+                                latitude: 40.753,
+                                longitude: -73.995,
+                                geocodedAt: "2026-05-03T01:02:00.000Z",
+                                poiScoringRefreshedAt:
+                                    "2026-05-03T01:03:00.000Z",
+                                poiDisplayRefreshedAt:
+                                    "2026-05-03T01:03:00.000Z",
+                                poiRefreshedAt: "2026-05-03T01:03:00.000Z"
+                            }
+                        }),
+                        {
+                            status: 200,
+                            headers: {
+                                "Content-Type": "application/json"
+                            }
+                        }
+                    )
+                }
+
+                throw new Error(`Unexpected fetch: ${method} ${url}`)
+            })
+
+        render(<App initialApartments={demoApartments} initialSource="api" />)
+
+        await user.click(
+            screen.getAllByRole("button", { name: /add apartment/i })[0]
+        )
+        await waitFor(() =>
+            expect(screen.getByLabelText("Address")).toHaveFocus()
+        )
+
+        await user.type(screen.getByLabelText("Address"), "904 Test Ave")
+        await user.type(screen.getByLabelText("Listing URL"), listingUrl)
+
+        await user.click(
+            within(screen.getByRole("dialog")).getByRole("button", {
+                name: /^add apartment$/i
+            })
+        )
+
+        await waitFor(() => expect(submittedApartment).not.toBeNull())
+        expect(submittedApartment?.listingUrl).toBe(listingUrl)
+        expect(fetchSpy).toHaveBeenCalledWith(
+            "/api/apartments",
+            expect.objectContaining({
+                method: "POST",
+                body: expect.stringContaining(`"listingUrl":"${listingUrl}"`)
+            })
+        )
+        await waitFor(() =>
+            expect(screen.getByText("StreetEasy · SE-39K")).toBeInTheDocument()
+        )
+    })
+
     it("shows an error banner and clears it after a failed refresh retry", async () => {
         const { user } = await import("@testing-library/user-event").then(
             ({ default: userEvent }) => ({ user: userEvent.setup() })
