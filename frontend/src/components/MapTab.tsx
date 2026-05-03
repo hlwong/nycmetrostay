@@ -22,6 +22,14 @@ import type {
     MapDetailMode,
     MapPoiCategory
 } from "../types"
+import { Alert, AlertDescription } from "./ui/alert"
+import { Badge } from "./ui/badge"
+import { Button } from "./ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "./ui/card"
+import { Checkbox } from "./ui/checkbox"
+import { Empty, EmptyDescription, EmptyTitle } from "./ui/empty"
+import { Field, FieldGroup, FieldLabel, FieldSet } from "./ui/field"
+import { ToggleGroup, ToggleGroupItem } from "./ui/toggle-group"
 
 const POI_CATEGORIES: Array<{
     category: MapPoiCategory
@@ -248,7 +256,8 @@ function createPoiPopupContent(
 
     const headerText = document.createElement("div")
     const label = document.createElement("span")
-    label.className = "card-label"
+    label.className =
+        "text-xs uppercase tracking-[0.14em] text-muted-foreground"
     label.textContent = formatPoiLabel(point.type)
     const title = document.createElement("strong")
     title.textContent = point.name
@@ -674,144 +683,212 @@ function MapTab({
     }
 
     return (
-        <section className="map-panel" aria-label="Interactive map view">
-            <section className="top-strip map-summary-strip">
-                <div className="top-strip-card">
-                    <span className="card-label">Map source</span>
-                    <strong>{sourceLabel}</strong>
-                    <span>{sourceDetail}</span>
-                    <span>
-                        {loading || mapLoading
-                            ? "Loading map snapshot…"
-                            : `${effectiveApartments.length} apartments with coordinates`}
-                    </span>
-                </div>
+        <section
+            className="flex flex-col gap-4 p-4"
+            aria-label="Interactive map view"
+        >
+            <section className="grid gap-3 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_auto]">
+                <Card size="sm" className="overflow-hidden">
+                    <CardHeader>
+                        <CardTitle>Map source</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <strong className="text-base text-[var(--foreground)]">
+                                {sourceLabel}
+                            </strong>
+                            <Badge>
+                                {effectiveState === "api"
+                                    ? "Live"
+                                    : sourceLabel}
+                            </Badge>
+                            <span className="text-sm text-[var(--muted-foreground)]">
+                                {loading || mapLoading
+                                    ? "Loading map snapshot…"
+                                    : `${effectiveApartments.length} apartments with coordinates`}
+                            </span>
+                        </div>
+                        <p className="text-sm leading-5 text-[var(--muted-foreground)]">
+                            {sourceDetail}
+                        </p>
+                    </CardContent>
+                </Card>
 
-                <div className="top-strip-card">
-                    <span className="card-label">Detail mode</span>
-                    <strong>
-                        {detailMode === "territory"
-                            ? "Territory"
-                            : detailMode === "neighborhood"
-                              ? "Neighborhood"
-                              : "Street"}
-                    </strong>
-                    <span>Routes and POIs follow the selected level.</span>
-                    <span>{missingCountLabel}</span>
-                </div>
+                <Card size="sm" className="overflow-hidden">
+                    <CardHeader>
+                        <CardTitle>Coverage</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-2">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <strong className="text-base text-[var(--foreground)]">
+                                {effectiveApartments.length} visible
+                            </strong>
+                            <Badge variant="secondary">
+                                {missingCountLabel}
+                            </Badge>
+                        </div>
+                        <p className="text-sm leading-5 text-[var(--muted-foreground)]">
+                            Routes and POIs follow the selected level, while
+                            missing coordinates stay explicitly surfaced.
+                        </p>
+                    </CardContent>
+                </Card>
 
-                <div className="top-strip-card">
-                    <span className="card-label">Refresh</span>
-                    <strong>Explicit map reload</strong>
-                    <span>{refreshDescription}</span>
-                    <button
-                        className="secondary-button"
-                        type="button"
-                        disabled={
-                            refreshing ||
-                            mapLoading ||
-                            dataSource !== "api" ||
-                            sourceState === "demo" ||
-                            hasContractFailure ||
-                            rawMapApartments.length === 0
-                        }
-                        onClick={handleRefresh}
-                    >
-                        {refreshing ? "Refreshing…" : "Refresh map data"}
-                    </button>
-                </div>
+                <Card size="sm" className="overflow-hidden lg:min-w-[250px]">
+                    <CardHeader>
+                        <CardTitle>Refresh</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-2">
+                        <strong className="block text-base text-[var(--foreground)]">
+                            Explicit map reload
+                        </strong>
+                        <p className="text-sm leading-5 text-[var(--muted-foreground)]">
+                            {refreshDescription}
+                        </p>
+                        <Button
+                            className="w-full"
+                            variant="secondary"
+                            type="button"
+                            disabled={
+                                refreshing ||
+                                mapLoading ||
+                                dataSource !== "api" ||
+                                sourceState === "demo" ||
+                                hasContractFailure ||
+                                rawMapApartments.length === 0
+                            }
+                            onClick={handleRefresh}
+                        >
+                            {refreshing ? "Refreshing…" : "Refresh map data"}
+                        </Button>
+                    </CardContent>
+                </Card>
             </section>
 
             {effectiveErrorMessage ? (
-                <div className="flash-banner flash-banner-error" role="status">
-                    <span>{effectiveErrorMessage}</span>
-                </div>
+                <Alert variant="destructive" role="status">
+                    <AlertDescription>{effectiveErrorMessage}</AlertDescription>
+                </Alert>
             ) : null}
 
-            <div className="map-toolbar">
-                <fieldset className="map-control-group">
-                    <legend>Detail mode</legend>
-                    <div
-                        className="map-button-row"
-                        role="radiogroup"
-                        aria-label="Detail mode"
-                    >
-                        {(
-                            [
-                                ["territory", "Territory"],
-                                ["neighborhood", "Neighborhood"],
-                                ["street", "Street"]
-                            ] as const
-                        ).map(([value, label]) => (
-                            <label
-                                key={value}
-                                className={`map-pill-button${detailMode === value ? " active" : ""}`}
-                            >
-                                <input
-                                    type="radio"
-                                    name="map-detail-mode"
-                                    checked={detailMode === value}
-                                    onChange={() => setDetailMode(value)}
-                                />
-                                <span>{label}</span>
-                            </label>
-                        ))}
-                    </div>
-                </fieldset>
+            <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
+                <Card size="sm" className="overflow-hidden">
+                    <CardHeader>
+                        <CardTitle>Detail mode</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-2">
+                        <ToggleGroup
+                            type="single"
+                            value={detailMode}
+                            onValueChange={value =>
+                                setDetailMode(value as MapDetailMode)
+                            }
+                            aria-label="Detail mode"
+                            className="grid grid-cols-3 gap-2"
+                        >
+                            {(
+                                [
+                                    ["territory", "Territory"],
+                                    ["neighborhood", "Neighborhood"],
+                                    ["street", "Street"]
+                                ] as const
+                            ).map(([value, label]) => (
+                                <ToggleGroupItem
+                                    key={value}
+                                    value={value}
+                                    aria-label={label}
+                                >
+                                    {label}
+                                </ToggleGroupItem>
+                            ))}
+                        </ToggleGroup>
+                        <p className="text-sm text-[var(--muted-foreground)]">
+                            Routes and nearby places follow the selected
+                            zoomed-in level.
+                        </p>
+                    </CardContent>
+                </Card>
 
-                <fieldset className="map-control-group map-poi-group">
-                    <legend>POI layers</legend>
-                    <div className="map-poi-controls">
-                        {POI_CATEGORIES.map(({ category, label, color }) => (
-                            <label key={category} className="map-poi-toggle">
-                                <input
-                                    type="checkbox"
-                                    checked={poiToggles[category]}
-                                    onChange={() => togglePoi(category)}
-                                />
-                                <span
-                                    className="map-poi-toggle-swatch"
-                                    style={{ background: color }}
-                                />
-                                <span>{label}</span>
-                            </label>
-                        ))}
-                    </div>
-                </fieldset>
+                <Card size="sm" className="overflow-hidden">
+                    <CardHeader>
+                        <CardTitle>POI layers</CardTitle>
+                    </CardHeader>
+                    <CardContent>
+                        <FieldSet>
+                            <FieldGroup className="grid gap-2 md:grid-cols-2">
+                                {POI_CATEGORIES.map(({ category, label }) => (
+                                    <Field
+                                        key={category}
+                                        orientation="horizontal"
+                                        className="rounded-xl border border-[var(--border)] bg-[var(--surface-muted)] px-3 py-2"
+                                    >
+                                        <Checkbox
+                                            id={`${category}-poi-toggle`}
+                                            aria-label={label}
+                                            checked={poiToggles[category]}
+                                            onCheckedChange={() =>
+                                                togglePoi(category)
+                                            }
+                                        />
+                                        <FieldLabel
+                                            className="flex-1"
+                                            htmlFor={`${category}-poi-toggle`}
+                                        >
+                                            {label}
+                                        </FieldLabel>
+                                    </Field>
+                                ))}
+                            </FieldGroup>
+                        </FieldSet>
+                        <p className="mt-2 text-sm text-[var(--muted-foreground)]">
+                            Keep the list focused by only showing the nearby
+                            layers that matter right now.
+                        </p>
+                    </CardContent>
+                </Card>
             </div>
 
-            <div className="map-stage">
+            <div className="relative min-h-[720px] overflow-hidden rounded-[30px] border border-[var(--border)] bg-[radial-gradient(circle_at_20%_20%,rgba(47,93,80,0.12),transparent_36%),radial-gradient(circle_at_80%_30%,rgba(52,95,139,0.1),transparent_32%),rgba(225,231,225,0.92)]">
                 <section
-                    className="map-canvas"
                     ref={mapHostRef}
                     aria-label="Leaflet map canvas"
+                    className="absolute inset-0"
                 />
 
                 {missingCoordinateCount > 0 ? (
-                    <div className="map-missing-badge" role="status">
+                    <div
+                        className="absolute right-4 bottom-4 z-[6] rounded-full border border-[rgba(31,41,55,0.18)] bg-[rgba(31,41,55,0.92)] px-3 py-2 text-sm text-[#f8fafc]"
+                        role="status"
+                    >
                         {missingCountLabel}
                     </div>
                 ) : null}
 
                 {!mapReady && !mapLoading ? (
-                    <div className="map-empty-state">
-                        <strong>Preparing map canvas</strong>
-                        <span>Loading Leaflet layers and cached tiles.</span>
-                    </div>
+                    <Empty className="absolute left-4 bottom-4 z-10 max-w-[320px] border border-dashed bg-background/90 shadow-[var(--shadow-soft)]">
+                        <EmptyTitle>
+                            <strong>Preparing map canvas</strong>
+                        </EmptyTitle>
+                        <EmptyDescription>
+                            Loading Leaflet layers and cached tiles.
+                        </EmptyDescription>
+                    </Empty>
                 ) : null}
 
                 {mapReady &&
                 effectiveState === "empty" &&
                 !loading &&
                 !mapLoading ? (
-                    <div className="map-empty-state">
-                        <strong>Map context not ready</strong>
-                        <span>
+                    <Empty className="absolute left-4 bottom-4 z-10 max-w-[320px] border border-dashed bg-background/90 shadow-[var(--shadow-soft)]">
+                        <EmptyTitle>
+                            <strong>Map context not ready</strong>
+                        </EmptyTitle>
+                        <EmptyDescription>
                             The current apartments need coordinates or a
                             reconciled backend map snapshot before this pane can
                             show routes and nearby places.
-                        </span>
-                    </div>
+                        </EmptyDescription>
+                    </Empty>
                 ) : null}
             </div>
         </section>

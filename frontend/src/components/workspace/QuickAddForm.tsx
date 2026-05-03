@@ -1,4 +1,16 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useId, useRef, useState } from "react"
+import { Button } from "../ui/button"
+import { Card, CardContent, CardHeader } from "../ui/card"
+import {
+    Field,
+    FieldDescription,
+    FieldGroup,
+    FieldLabel,
+    FieldLegend,
+    FieldSet
+} from "../ui/field"
+import { Input } from "../ui/input"
+import { Separator } from "../ui/separator"
 
 export interface QuickAddValues {
     addressInput: string
@@ -45,6 +57,7 @@ export function QuickAddForm({
 }) {
     const [values, setValues] = useState(createInitialValues)
     const addressInputRef = useRef<HTMLInputElement | null>(null)
+    const idPrefix = useId()
 
     useEffect(() => {
         if (!busy) {
@@ -68,118 +81,145 @@ export function QuickAddForm({
     }
 
     return (
-        <form className="quick-add-card" onSubmit={handleSubmit}>
-            <div className="panel-heading">
-                <div>
-                    <p className="eyebrow">Quick Add</p>
-                    <h2>Capture an address now</h2>
-                </div>
-                <button
-                    className="ghost-button"
-                    type="button"
-                    onClick={onCancel}
-                >
-                    Close
-                </button>
-            </div>
+        <Card className="p-0">
+            <form className="space-y-4" onSubmit={handleSubmit}>
+                <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0 pb-0">
+                    <div className="space-y-2">
+                        <p className="eyebrow">Quick Add</p>
+                        <h2 className="text-2xl font-semibold tracking-[-0.03em] text-[var(--foreground)]">
+                            Capture an address now
+                        </h2>
+                    </div>
+                    <Button
+                        variant="ghost"
+                        size="sm"
+                        type="button"
+                        onClick={onCancel}
+                    >
+                        Close
+                    </Button>
+                </CardHeader>
 
-            <label>
-                Address
-                <input
-                    aria-label="Quick add address"
-                    ref={addressInputRef}
-                    value={values.addressInput}
-                    onChange={event =>
-                        setValues(current => ({
-                            ...current,
-                            addressInput: event.target.value
-                        }))
-                    }
-                />
-            </label>
-            <label>
-                Listing URL
-                <input
-                    aria-label="Quick add listing URL"
-                    value={values.listingUrl}
-                    onChange={event =>
-                        setValues(current => ({
-                            ...current,
-                            listingUrl: event.target.value
-                        }))
-                    }
-                />
-            </label>
+                <CardContent className="space-y-4">
+                    <FieldGroup>
+                        <Field>
+                            <FieldLabel htmlFor={`${idPrefix}-address`}>
+                                Address
+                            </FieldLabel>
+                            <Input
+                                aria-label="Quick add address"
+                                id={`${idPrefix}-address`}
+                                ref={addressInputRef}
+                                value={values.addressInput}
+                                onChange={event =>
+                                    setValues(current => ({
+                                        ...current,
+                                        addressInput: event.target.value
+                                    }))
+                                }
+                            />
+                        </Field>
+                        <Field>
+                            <FieldLabel htmlFor={`${idPrefix}-listing-url`}>
+                                Listing URL
+                            </FieldLabel>
+                            <Input
+                                aria-label="Quick add listing URL"
+                                id={`${idPrefix}-listing-url`}
+                                value={values.listingUrl}
+                                onChange={event =>
+                                    setValues(current => ({
+                                        ...current,
+                                        listingUrl: event.target.value
+                                    }))
+                                }
+                            />
+                        </Field>
+                    </FieldGroup>
 
-            <div className="quick-add-grid">
-                <label>
-                    Rent
-                    <input
-                        aria-label="Quick add rent"
-                        inputMode="decimal"
-                        placeholder="Unknown"
-                        value={values.rent}
-                        onChange={event =>
-                            setValues(current => ({
-                                ...current,
-                                rent: event.target.value
-                            }))
-                        }
-                    />
-                </label>
-                <label>
-                    Bedrooms
-                    <input
-                        aria-label="Quick add bedrooms"
-                        inputMode="decimal"
-                        placeholder="Unknown"
-                        value={values.bedrooms}
-                        onChange={event =>
-                            setValues(current => ({
-                                ...current,
-                                bedrooms: event.target.value
-                            }))
-                        }
-                    />
-                </label>
-                <label>
-                    Bathrooms
-                    <input
-                        aria-label="Quick add bathrooms"
-                        inputMode="decimal"
-                        placeholder="Unknown"
-                        value={values.bathrooms}
-                        onChange={event =>
-                            setValues(current => ({
-                                ...current,
-                                bathrooms: event.target.value
-                            }))
-                        }
-                    />
-                </label>
-            </div>
+                    <Separator />
 
-            <p className="helper-copy">
-                Leave rent, bedrooms, or bathrooms blank to preserve them as
-                explicitly unknown instead of inventing placeholder zeros.
-            </p>
+                    <FieldSet>
+                        <FieldLegend variant="label">Known details</FieldLegend>
+                        <FieldDescription>
+                            Leave rent, bedrooms, or bathrooms blank to keep
+                            them explicitly unknown instead of inventing zeros.
+                        </FieldDescription>
+                        <FieldGroup className="grid gap-3 md:grid-cols-3">
+                            <Field>
+                                <FieldLabel htmlFor={`${idPrefix}-rent`}>
+                                    Rent
+                                </FieldLabel>
+                                <Input
+                                    aria-label="Quick add rent"
+                                    id={`${idPrefix}-rent`}
+                                    inputMode="decimal"
+                                    placeholder="Unknown"
+                                    value={values.rent}
+                                    onChange={event =>
+                                        setValues(current => ({
+                                            ...current,
+                                            rent: event.target.value
+                                        }))
+                                    }
+                                />
+                            </Field>
+                            <Field>
+                                <FieldLabel htmlFor={`${idPrefix}-bedrooms`}>
+                                    Bedrooms
+                                </FieldLabel>
+                                <Input
+                                    aria-label="Quick add bedrooms"
+                                    id={`${idPrefix}-bedrooms`}
+                                    inputMode="decimal"
+                                    placeholder="Unknown"
+                                    value={values.bedrooms}
+                                    onChange={event =>
+                                        setValues(current => ({
+                                            ...current,
+                                            bedrooms: event.target.value
+                                        }))
+                                    }
+                                />
+                            </Field>
+                            <Field>
+                                <FieldLabel htmlFor={`${idPrefix}-bathrooms`}>
+                                    Bathrooms
+                                </FieldLabel>
+                                <Input
+                                    aria-label="Quick add bathrooms"
+                                    id={`${idPrefix}-bathrooms`}
+                                    inputMode="decimal"
+                                    placeholder="Unknown"
+                                    value={values.bathrooms}
+                                    onChange={event =>
+                                        setValues(current => ({
+                                            ...current,
+                                            bathrooms: event.target.value
+                                        }))
+                                    }
+                                />
+                            </Field>
+                        </FieldGroup>
+                    </FieldSet>
 
-            <div className="inline-actions">
-                <button
-                    className="secondary-button"
-                    type="button"
-                    onClick={onCancel}
-                >
-                    Cancel
-                </button>
-                <button
-                    className="primary-button"
-                    type="submit"
-                    disabled={busy || values.addressInput.trim() === ""}
-                >
-                    {busy ? "Saving…" : "Add apartment"}
-                </button>
-            </div>
-        </form>
+                    <div className="flex flex-wrap gap-2">
+                        <Button
+                            variant="secondary"
+                            type="button"
+                            onClick={onCancel}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            type="submit"
+                            disabled={busy || values.addressInput.trim() === ""}
+                        >
+                            {busy ? "Saving…" : "Add apartment"}
+                        </Button>
+                    </div>
+                </CardContent>
+            </form>
+        </Card>
     )
 }

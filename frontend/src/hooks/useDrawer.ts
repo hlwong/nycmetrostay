@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useMemo, useRef, useState } from "react"
 import { createBlankApartment } from "../apartment-utils"
 import type { Apartment, DrawerMode } from "../types"
 
@@ -9,6 +9,7 @@ export interface UseDrawerReturn {
     activeDrawerApartment: Apartment | null
     openDrawer: (mode: DrawerMode, apartmentId?: number) => void
     closeDrawer: () => void
+    restoreDrawerFocus: () => void
 }
 
 export function useDrawer(apartments: Apartment[]): UseDrawerReturn {
@@ -21,7 +22,10 @@ export function useDrawer(apartments: Apartment[]): UseDrawerReturn {
 
     const focusReturnTarget = useCallback(() => {
         const trigger = returnFocusRef.current
-        if (trigger?.isConnected && !trigger.closest(".drawer-shell")) {
+        if (
+            trigger?.isConnected &&
+            !trigger.closest('[data-slot="sheet-content"]')
+        ) {
             trigger.focus({ preventScroll: true })
             return
         }
@@ -30,8 +34,7 @@ export function useDrawer(apartments: Apartment[]): UseDrawerReturn {
             '.tab-panel[data-tab="board"]:not([hidden])'
         )
         const fallbackRoot =
-            activeTabPanel ??
-            document.querySelector<HTMLElement>(".page-header")
+            activeTabPanel ?? document.querySelector<HTMLElement>("header")
         const fallback = fallbackRoot?.querySelector<HTMLElement>(
             "button, input, select, textarea, [tabindex]:not([tabindex='-1'])"
         )
@@ -41,19 +44,7 @@ export function useDrawer(apartments: Apartment[]): UseDrawerReturn {
     const closeDrawer = useCallback(() => {
         setDrawerOpen(false)
         setDrawerApartmentId(null)
-        focusReturnTarget()
-    }, [focusReturnTarget])
-
-    // Drawer Escape key handler
-    useEffect(() => {
-        function handleKeyDown(event: KeyboardEvent) {
-            if (event.key === "Escape" && drawerOpen) {
-                closeDrawer()
-            }
-        }
-        document.addEventListener("keydown", handleKeyDown)
-        return () => document.removeEventListener("keydown", handleKeyDown)
-    }, [drawerOpen, closeDrawer])
+    }, [])
 
     const activeDrawerApartment = useMemo(() => {
         if (!drawerOpen) {
@@ -93,6 +84,7 @@ export function useDrawer(apartments: Apartment[]): UseDrawerReturn {
         drawerApartmentId,
         activeDrawerApartment,
         openDrawer,
-        closeDrawer
+        closeDrawer,
+        restoreDrawerFocus: focusReturnTarget
     }
 }

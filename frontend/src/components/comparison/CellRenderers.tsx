@@ -16,6 +16,7 @@ import {
     workflowLabels
 } from "../../workbench"
 import { TagList } from "../ApartmentDrawer"
+import { Badge } from "../ui/badge"
 
 export function formatContextRadiusSummary(
     cachedRadiusMiles: number,
@@ -38,7 +39,7 @@ export function renderContextFreshness(
     const cachedTimestamp = apartment.poiRefreshedAt
     if (!cachedRadius) {
         return (
-            <p className="context-hint">
+            <p className="text-sm text-muted-foreground">
                 Current preference: {selectedPoiRadiusMiles.toFixed(1)} mi.
                 Refresh to load context.
             </p>
@@ -46,7 +47,7 @@ export function renderContextFreshness(
     }
     if (cachedRadius !== selectedPoiRadiusMiles) {
         return (
-            <p className="context-hint">
+            <p className="text-sm text-muted-foreground">
                 Current preference: {selectedPoiRadiusMiles.toFixed(1)} mi.
                 Context is still based on the last {cachedRadius.toFixed(1)} mi
                 refresh. Refresh to update.
@@ -54,7 +55,7 @@ export function renderContextFreshness(
         )
     }
     return (
-        <p className="context-hint">
+        <p className="text-sm text-muted-foreground">
             Last refreshed {formatTimestamp(cachedTimestamp)} at{" "}
             {cachedRadius.toFixed(1)} mi.
         </p>
@@ -105,11 +106,17 @@ export function renderCell(
         case "status":
             return (
                 <>
-                    <span
-                        className={`status-pill status-${apartment.workflowStatus}`}
+                    <Badge
+                        className={
+                            apartment.workflowStatus === "rejected"
+                                ? "border-[var(--danger-border)] bg-[var(--danger-soft)] text-[var(--danger)]"
+                                : apartment.workflowStatus === "shortlist"
+                                  ? "border-[var(--accent-strong)]/20 bg-[var(--accent-soft)] text-[var(--accent-strong)]"
+                                  : "border-border bg-secondary text-secondary-foreground"
+                        }
                     >
                         {workflowLabels[apartment.workflowStatus]}
-                    </span>
+                    </Badge>
                     <span>
                         {apartment.reviewedAt
                             ? `Reviewed ${formatTimestamp(apartment.reviewedAt)}`
@@ -121,11 +128,9 @@ export function renderCell(
             return (
                 <>
                     <strong>{formatScore(apartment.searchFitScore)}</strong>
-                    <span
-                        className={`confidence-pill confidence-${apartment.confidence}`}
-                    >
+                    <Badge variant="secondary">
                         {confidenceLabels[apartment.confidence]}
-                    </span>
+                    </Badge>
                 </>
             )
         case "reviewAdjustment":
@@ -149,15 +154,13 @@ export function renderCell(
                         </>
                     ) : (
                         <>
-                            <div className="score-with-pill">
+                            <div className="flex flex-wrap items-center gap-2">
                                 <strong>
                                     {formatScore(apartment.finalDecisionScore)}
                                 </strong>
-                                <span
-                                    className={`confidence-pill confidence-${apartment.confidence}`}
-                                >
+                                <Badge variant="secondary">
                                     {confidenceLabels[apartment.confidence]}
-                                </span>
+                                </Badge>
                             </div>
                             <span>{`Search Fit ${formatScore(apartment.searchFitScore)}${apartment.reviewAdjustment != null ? ` + Review ${apartment.reviewAdjustment > 0 ? "+" : ""}${apartment.reviewAdjustment}` : ""}`}</span>
                         </>
@@ -186,11 +189,19 @@ export function renderCell(
             )
         case "commuteScenario": {
             if (!commuteScenario) {
-                return <span className="empty-copy">Not configured</span>
+                return (
+                    <span className="text-sm text-muted-foreground">
+                        Not configured
+                    </span>
+                )
             }
             const { destination, hour, minute } = commuteScenario
             if (!destination || !hour) {
-                return <span className="empty-copy">Not configured</span>
+                return (
+                    <span className="text-sm text-muted-foreground">
+                        Not configured
+                    </span>
+                )
             }
             return (
                 <>
@@ -247,11 +258,9 @@ export function renderCell(
         case "mustHaveStatus":
             return (
                 <>
-                    <span
-                        className={`must-have-pill must-have-${apartment.mustHaveState}`}
-                    >
+                    <Badge variant="secondary">
                         {mustHaveLabels[apartment.mustHaveState]}
-                    </span>
+                    </Badge>
                     <span>
                         {apartment.mustHaveState === "fails"
                             ? "Visible by default as a strong warning."
@@ -270,13 +279,17 @@ export function renderCell(
             return apartment.positiveTags.length > 0 ? (
                 <TagList values={apartment.positiveTags} tone="positive" />
             ) : (
-                <span className="empty-copy">No positive tags yet.</span>
+                <span className="text-sm text-muted-foreground">
+                    No positive tags yet.
+                </span>
             )
         case "warnings":
             return apartment.warningTags.length > 0 ? (
                 <TagList values={apartment.warningTags} tone="warning" />
             ) : (
-                <span className="empty-copy">No warnings recorded.</span>
+                <span className="text-sm text-muted-foreground">
+                    No warnings recorded.
+                </span>
             )
         case "shortNote":
             return <span>{apartment.shortNote || "No short note yet."}</span>

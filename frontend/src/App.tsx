@@ -9,6 +9,28 @@ import {
 import ApartmentDrawer from "./components/ApartmentDrawer"
 import MapTab from "./components/MapTab"
 import { PreferencesPanel } from "./components/PreferencesPanel"
+import { Alert, AlertDescription } from "./components/ui/alert"
+import { Button } from "./components/ui/button"
+import { Card } from "./components/ui/card"
+import { Checkbox } from "./components/ui/checkbox"
+import { Empty, EmptyDescription, EmptyTitle } from "./components/ui/empty"
+import {
+    Field,
+    FieldDescription,
+    FieldGroup,
+    FieldLabel,
+    FieldLegend,
+    FieldSet
+} from "./components/ui/field"
+import {
+    Select,
+    SelectContent,
+    SelectGroup,
+    SelectItem,
+    SelectTrigger,
+    SelectValue
+} from "./components/ui/select"
+import { ToggleGroup, ToggleGroupItem } from "./components/ui/toggle-group"
 import { CompareSheet } from "./components/workspace/CompareSheet"
 import { PropertySheet } from "./components/workspace/PropertySheet"
 import {
@@ -105,7 +127,8 @@ function App({ initialApartments, initialSource }: AppProps) {
         drawerMode,
         activeDrawerApartment,
         openDrawer,
-        closeDrawer
+        closeDrawer,
+        restoreDrawerFocus
     } = useDrawer(apartments)
 
     const { preferences, handleSavePreferences: handleSavePreferencesHook } =
@@ -337,165 +360,224 @@ function App({ initialApartments, initialSource }: AppProps) {
     }
 
     return (
-        <div className="app-shell workspace-shell-root">
-            <header className="page-header workspace-header">
-                <div>
+        <div className="mx-auto w-full max-w-[1680px] px-7 py-8">
+            <header className="mx-auto mb-5 grid max-w-[1680px] gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
+                <div className="space-y-3">
                     <p className="eyebrow">Desktop Comparison Workbench</p>
-                    <h1>Map-first workspace</h1>
-                    <p className="page-copy">
-                        Keep results, the map, and the selected apartment in
-                        view. This pass favors faster scanning, explicit compare
-                        mode, and Google Maps handoff outside the in-app
-                        renderer.
-                    </p>
+                    <div className="space-y-2">
+                        <h1 className="text-[2.6rem] font-semibold tracking-[-0.05em] text-[var(--foreground)] md:text-[3.2rem]">
+                            Map-first workspace
+                        </h1>
+                        <p className="max-w-3xl text-sm leading-6 text-[var(--muted-foreground)]">
+                            Keep results, the map, and the selected apartment in
+                            view. This pass favors faster scanning, explicit
+                            compare mode, and Google Maps handoff outside the
+                            in-app renderer.
+                        </p>
+                    </div>
                 </div>
 
-                <div className="header-actions">
-                    <button
-                        className="primary-button"
-                        type="button"
-                        onClick={() => setQuickAddOpen(true)}
-                    >
+                <div className="flex flex-wrap items-start gap-3">
+                    <Button type="button" onClick={() => setQuickAddOpen(true)}>
                         Quick add
-                    </button>
-                    <button
-                        className="secondary-button"
+                    </Button>
+                    <Button
+                        variant="secondary"
                         type="button"
                         onClick={handleRefreshVisible}
                         disabled={sortedAndFilteredApartments.length === 0}
                     >
                         Refresh visible ({sortedAndFilteredApartments.length})
-                    </button>
+                    </Button>
                 </div>
             </header>
 
-            <section className="workspace-toolbar">
-                <div className="control-group">
-                    <span className="group-title">Filters</span>
-                    <label>
-                        <input
-                            aria-label="Filter: Show rejected"
-                            type="checkbox"
-                            checked={filters.showRejected}
-                            onChange={event =>
-                                updateFilter(
-                                    "showRejected",
-                                    event.target.checked
-                                )
-                            }
-                        />
-                        Show rejected
-                    </label>
-                    <label>
-                        <input
-                            aria-label="Filter: Hide must-have failures"
-                            type="checkbox"
-                            checked={filters.hideMustHaveFailures}
-                            onChange={event =>
-                                updateFilter(
-                                    "hideMustHaveFailures",
-                                    event.target.checked
-                                )
-                            }
-                        />
-                        Hide must-have failures
-                    </label>
-                </div>
+            <Card className="mx-auto mb-4 max-w-[1680px] p-4">
+                <FieldGroup className="grid gap-4 lg:grid-cols-[1fr_1.1fr_minmax(180px,.75fr)_1.45fr] lg:items-start">
+                    <FieldSet>
+                        <FieldLegend variant="label">Filters</FieldLegend>
+                        <FieldGroup className="gap-3">
+                            <Field orientation="horizontal">
+                                <Checkbox
+                                    aria-label="Filter: Show rejected"
+                                    checked={filters.showRejected}
+                                    onCheckedChange={checked =>
+                                        updateFilter(
+                                            "showRejected",
+                                            checked === true
+                                        )
+                                    }
+                                />
+                                <FieldLabel>Show rejected</FieldLabel>
+                            </Field>
+                            <Field orientation="horizontal">
+                                <Checkbox
+                                    aria-label="Filter: Hide must-have failures"
+                                    checked={filters.hideMustHaveFailures}
+                                    onCheckedChange={checked =>
+                                        updateFilter(
+                                            "hideMustHaveFailures",
+                                            checked === true
+                                        )
+                                    }
+                                />
+                                <FieldLabel>Hide must-have failures</FieldLabel>
+                            </Field>
+                        </FieldGroup>
+                    </FieldSet>
 
-                <div className="control-group">
-                    <span className="group-title">Workflow filter</span>
-                    {(
-                        Object.entries(workflowFilterLabels) as [
-                            keyof typeof workflowFilterLabels,
-                            string
-                        ][]
-                    ).map(([value, label]) => (
-                        <label key={value}>
-                            <input
-                                aria-label={`Workflow filter: ${label}`}
-                                checked={filters.workflowFilter === value}
-                                name="workflow-filter"
-                                onChange={() =>
-                                    updateFilter("workflowFilter", value)
+                    <FieldSet>
+                        <FieldLegend variant="label">
+                            Workflow filter
+                        </FieldLegend>
+                        <FieldDescription>
+                            Keep the list scoped to the current review step.
+                        </FieldDescription>
+                        <ToggleGroup
+                            aria-label="Workflow filter"
+                            className="w-full flex-wrap"
+                            type="single"
+                            value={filters.workflowFilter}
+                            onValueChange={value => {
+                                if (value !== "") {
+                                    updateFilter(
+                                        "workflowFilter",
+                                        value as keyof typeof workflowFilterLabels
+                                    )
                                 }
-                                type="radio"
-                            />
-                            {label}
-                        </label>
-                    ))}
-                </div>
+                            }}
+                        >
+                            {(
+                                Object.entries(workflowFilterLabels) as [
+                                    keyof typeof workflowFilterLabels,
+                                    string
+                                ][]
+                            ).map(([value, label]) => (
+                                <ToggleGroupItem
+                                    key={value}
+                                    aria-label={`Workflow filter: ${label}`}
+                                    value={value}
+                                >
+                                    {label}
+                                </ToggleGroupItem>
+                            ))}
+                        </ToggleGroup>
+                    </FieldSet>
 
-                <div className="control-group">
-                    <span className="group-title">Sort by</span>
-                    <select
-                        aria-label="Sort dimension"
-                        value={sortDimension}
-                        onChange={event =>
-                            setSortDimension(
-                                event.target.value as SortDimension
-                            )
-                        }
-                    >
-                        {Object.entries(sortLabels).map(([key, label]) => (
-                            <option key={key} value={key}>
-                                {label}
-                            </option>
-                        ))}
-                    </select>
-                </div>
+                    <FieldSet>
+                        <FieldLegend variant="label">Sort by</FieldLegend>
+                        <Field>
+                            <FieldLabel
+                                className="sr-only"
+                                htmlFor="sort-dimension"
+                            >
+                                Sort dimension
+                            </FieldLabel>
+                            <Select
+                                value={sortDimension}
+                                onValueChange={value =>
+                                    setSortDimension(value as SortDimension)
+                                }
+                            >
+                                <SelectTrigger
+                                    id="sort-dimension"
+                                    aria-label="Sort dimension"
+                                    className="w-full"
+                                >
+                                    <SelectValue placeholder="Choose sort" />
+                                </SelectTrigger>
+                                <SelectContent>
+                                    <SelectGroup>
+                                        {Object.entries(sortLabels).map(
+                                            ([key, label]) => (
+                                                <SelectItem
+                                                    key={key}
+                                                    value={key}
+                                                >
+                                                    {label}
+                                                </SelectItem>
+                                            )
+                                        )}
+                                    </SelectGroup>
+                                </SelectContent>
+                            </Select>
+                        </Field>
+                    </FieldSet>
 
-                <div className="control-group">
-                    <span className="group-title">Refresh domains</span>
-                    {(
-                        (vendorEnrichmentEnabled
-                            ? ["vendor", "geocode", "commute", "subway", "poi"]
-                            : [
-                                  "geocode",
-                                  "commute",
-                                  "subway",
-                                  "poi"
-                              ]) as RefreshDomain[]
-                    ).map(domain => (
-                        <label key={domain}>
-                            <input
-                                type="checkbox"
-                                checked={refreshDomains.includes(domain)}
-                                onChange={() => toggleRefreshDomain(domain)}
-                            />
-                            {refreshDomainLabels[domain]}
-                        </label>
-                    ))}
-                </div>
-            </section>
+                    <FieldSet>
+                        <FieldLegend variant="label">
+                            Refresh domains
+                        </FieldLegend>
+                        <FieldDescription>
+                            Explicit refresh only. Cache stays primary until you
+                            choose a domain to refresh.
+                        </FieldDescription>
+                        <FieldGroup className="grid gap-3 md:grid-cols-2">
+                            {(
+                                (vendorEnrichmentEnabled
+                                    ? [
+                                          "vendor",
+                                          "geocode",
+                                          "commute",
+                                          "subway",
+                                          "poi"
+                                      ]
+                                    : [
+                                          "geocode",
+                                          "commute",
+                                          "subway",
+                                          "poi"
+                                      ]) as RefreshDomain[]
+                            ).map(domain => (
+                                <Field key={domain} orientation="horizontal">
+                                    <Checkbox
+                                        aria-label={`Refresh domain: ${refreshDomainLabels[domain]}`}
+                                        checked={refreshDomains.includes(
+                                            domain
+                                        )}
+                                        onCheckedChange={() =>
+                                            toggleRefreshDomain(domain)
+                                        }
+                                    />
+                                    <FieldLabel>
+                                        {refreshDomainLabels[domain]}
+                                    </FieldLabel>
+                                </Field>
+                            ))}
+                        </FieldGroup>
+                    </FieldSet>
+                </FieldGroup>
+            </Card>
 
             {flashMessage ? (
                 <button
                     type="button"
-                    className="flash-banner"
+                    className="mx-auto mb-4 flex w-full max-w-[1680px] items-center justify-between rounded-2xl border border-[var(--border-strong)] bg-[var(--surface-strong)] px-4 py-3 text-left text-sm text-[var(--foreground)] shadow-[var(--shadow-soft)]"
                     onClick={() => setFlashMessage("")}
                 >
                     {flashMessage}
                 </button>
             ) : null}
             {errorState ? (
-                <div
-                    className="flash-banner flash-banner-error"
-                    role="status"
+                <Alert
+                    className="mx-auto mb-4 max-w-[1680px]"
                     aria-live="polite"
+                    role="status"
+                    variant="destructive"
                 >
-                    <span>{errorState.message}</span>
-                    <button
-                        className="secondary-button"
+                    <AlertDescription>{errorState.message}</AlertDescription>
+                    <Button
+                        variant="secondary"
                         type="button"
                         onClick={() => errorState.retry?.()}
                     >
                         Retry
-                    </button>
-                </div>
+                    </Button>
+                </Alert>
             ) : null}
 
-            <main className="workspace-shell">
-                <div className="workspace-left-rail">
+            <main className="mx-auto grid max-w-[1680px] gap-4 xl:grid-cols-[minmax(320px,420px)_minmax(520px,1fr)_minmax(320px,420px)]">
+                <div className="space-y-4">
                     {quickAddOpen ? (
                         <QuickAddForm
                             busy={saving}
@@ -525,14 +607,22 @@ function App({ initialApartments, initialSource }: AppProps) {
                     />
                 </div>
 
-                <section className="workspace-map-pane">
+                <Card className="min-h-[720px] overflow-hidden p-0 shadow-[var(--shadow-soft)]">
                     {loading ? (
-                        <div className="empty-state">Loading workspace…</div>
+                        <Empty className="m-4 border border-dashed">
+                            <EmptyTitle>Loading workspace…</EmptyTitle>
+                        </Empty>
                     ) : null}
                     {!loading && apartments.length === 0 ? (
-                        <div className="empty-state">
-                            No apartments match the current shell.
-                        </div>
+                        <Empty className="m-4 border border-dashed">
+                            <EmptyTitle>
+                                No apartments match the current shell.
+                            </EmptyTitle>
+                            <EmptyDescription>
+                                Adjust filters or add another address to bring
+                                results back into the workspace.
+                            </EmptyDescription>
+                        </Empty>
                     ) : null}
                     <MapTab
                         apartments={apartments}
@@ -550,53 +640,57 @@ function App({ initialApartments, initialSource }: AppProps) {
                         visible
                         activeApartmentId={focusedApartmentId}
                     />
-                </section>
+                </Card>
 
-                {compareMode ? (
-                    <CompareSheet
-                        apartments={comparedApartments}
-                        onClose={handleExitCompareMode}
-                        preferences={preferences}
-                    />
-                ) : (
-                    <PropertySheet
-                        apartment={focusedApartment}
-                        compareApartmentIds={compareApartmentIds}
-                        mapApartment={null}
-                        origin={focusedApartmentOrigin}
-                        preferences={preferences}
-                        onClose={() => setFocusedApartmentId(null)}
-                        onEdit={apartmentId =>
-                            openDrawerFromOrigin(
-                                "edit",
-                                apartmentId,
-                                focusedApartmentOrigin
-                            )
-                        }
-                        onOpenApartmentGoogleMaps={
-                            handleOpenApartmentGoogleMaps
-                        }
-                        onOpenCommuteGoogleMaps={handleOpenCommuteGoogleMaps}
-                        onOpenPoiGoogleMaps={handleOpenPoiGoogleMaps}
-                        onOpenReview={apartmentId =>
-                            openDrawerFromOrigin(
-                                "review",
-                                apartmentId,
-                                focusedApartmentOrigin
-                            )
-                        }
-                        onRefresh={apartmentId =>
-                            handleRefresh(
-                                [apartmentId],
-                                focusedApartmentOrigin === "map"
-                                    ? ["map_data"]
-                                    : refreshDomains
-                            )
-                        }
-                        onShowPoi={handleShowPoi}
-                        onToggleCompare={handleToggleCompare}
-                    />
-                )}
+                <div className="min-w-0">
+                    {compareMode ? (
+                        <CompareSheet
+                            apartments={comparedApartments}
+                            onClose={handleExitCompareMode}
+                            preferences={preferences}
+                        />
+                    ) : (
+                        <PropertySheet
+                            apartment={focusedApartment}
+                            compareApartmentIds={compareApartmentIds}
+                            mapApartment={null}
+                            origin={focusedApartmentOrigin}
+                            preferences={preferences}
+                            onClose={() => setFocusedApartmentId(null)}
+                            onEdit={apartmentId =>
+                                openDrawerFromOrigin(
+                                    "edit",
+                                    apartmentId,
+                                    focusedApartmentOrigin
+                                )
+                            }
+                            onOpenApartmentGoogleMaps={
+                                handleOpenApartmentGoogleMaps
+                            }
+                            onOpenCommuteGoogleMaps={
+                                handleOpenCommuteGoogleMaps
+                            }
+                            onOpenPoiGoogleMaps={handleOpenPoiGoogleMaps}
+                            onOpenReview={apartmentId =>
+                                openDrawerFromOrigin(
+                                    "review",
+                                    apartmentId,
+                                    focusedApartmentOrigin
+                                )
+                            }
+                            onRefresh={apartmentId =>
+                                handleRefresh(
+                                    [apartmentId],
+                                    focusedApartmentOrigin === "map"
+                                        ? ["map_data"]
+                                        : refreshDomains
+                                )
+                            }
+                            onShowPoi={handleShowPoi}
+                            onToggleCompare={handleToggleCompare}
+                        />
+                    )}
+                </div>
             </main>
 
             {drawerOpen && activeDrawerApartment ? (
@@ -606,6 +700,7 @@ function App({ initialApartments, initialSource }: AppProps) {
                     mode={drawerMode}
                     provenance={drawerProvenance}
                     onClose={closeDrawer}
+                    onRestoreFocus={restoreDrawerFocus}
                     onRefresh={(apartmentId, domains) =>
                         handleRefresh([apartmentId], domains)
                     }

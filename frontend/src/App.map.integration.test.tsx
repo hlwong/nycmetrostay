@@ -8,6 +8,7 @@ import {
 import { afterEach, describe, expect, it, vi } from "vitest"
 import App from "./App"
 import { defaultPreferences } from "./api"
+import { Card, CardContent } from "./components/ui/card"
 import { demoApartments } from "./data"
 import type { Apartment, MapDataApartment } from "./types"
 
@@ -150,10 +151,12 @@ vi.mock("./components/MapTab", () => ({
         ) => void
     }) => (
         <section aria-label="Interactive map view">
-            <div className="top-strip-card">
-                <span className="card-label">Map source</span>
-                <strong>Cached browser snapshot</strong>
-            </div>
+            <Card className="p-4">
+                <CardContent className="flex flex-col gap-2 p-0">
+                    <p className="eyebrow">Map source</p>
+                    <strong>Cached browser snapshot</strong>
+                </CardContent>
+            </Card>
             <button type="button" onClick={() => onOpenDrawer("edit", 101)}>
                 145 Bergen St, Brooklyn, NY pin
             </button>

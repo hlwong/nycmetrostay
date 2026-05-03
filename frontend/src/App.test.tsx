@@ -9,6 +9,7 @@ import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import App from "./App"
 import { defaultPreferences } from "./api"
+import { Card, CardContent } from "./components/ui/card"
 import { demoApartments } from "./data"
 import type { Apartment } from "./types"
 import {
@@ -47,13 +48,16 @@ vi.mock("./components/MapTab", () => ({
         const firstApartment = apartments[0] ?? null
 
         return (
-            <section className="map-panel" aria-label="Interactive map view">
-                <div className="top-strip map-summary-strip">
-                    <div className="top-strip-card">
-                        <span className="card-label">Map source</span>
+            <section
+                className="flex flex-col gap-4 p-4"
+                aria-label="Interactive map view"
+            >
+                <Card className="p-4">
+                    <CardContent className="flex flex-col gap-2 p-0">
+                        <p className="eyebrow">Map source</p>
                         <strong>Cached browser snapshot</strong>
-                    </div>
-                </div>
+                    </CardContent>
+                </Card>
                 <button
                     className="secondary-button"
                     type="button"
