@@ -58,7 +58,7 @@ The backend SHALL accept small structured telemetry events from the frontend at 
 
 #### Scenario: Telemetry flow names are bounded
 - **WHEN** the frontend submits a telemetry event
-- **THEN** the flow name identifies a critical app flow such as apartment load, apartment save, refresh, preferences save, map refresh, or runtime error capture
+- **THEN** the flow name identifies a bounded operational flow such as apartment load, apartment save, refresh, preferences save, map refresh, workspace interaction, external handoff, or runtime error capture
 
 #### Scenario: Telemetry endpoint is operationally safe
 - **WHEN** the frontend submits a telemetry event
@@ -69,7 +69,7 @@ The backend SHALL accept small structured telemetry events from the frontend at 
 - **THEN** the originating user action continues without waiting on telemetry delivery
 
 ### Requirement: Frontend emits operational telemetry for critical flows
-The frontend SHALL emit operational telemetry for critical flows including apartment loading, apartment save, refresh, preference save, and fallback-to-cache or fallback-to-demo behavior.
+The frontend SHALL emit operational telemetry for critical flows including apartment loading, apartment save, refresh, preference save, fallback-to-cache or fallback-to-demo behavior, and bounded workspace interaction transitions.
 
 #### Scenario: Failed save is observable
 - **WHEN** a save request fails or falls back to cached state
@@ -78,6 +78,21 @@ The frontend SHALL emit operational telemetry for critical flows including apart
 #### Scenario: Fallback behavior is visible
 - **WHEN** the frontend uses cached or demo data instead of live API data
 - **THEN** the frontend records which fallback path was used and the affected flow name
+
+#### Scenario: Focus and compare transitions are observable
+- **WHEN** the user changes the focused apartment across surfaces or changes compare-set state
+- **THEN** the frontend records a bounded operational event for that state transition
+- **AND THEN** the event identifies the interaction surface or transition type without turning into raw click analytics
+
+#### Scenario: Explicit viewport-scoped search is observable
+- **WHEN** the user triggers an explicit viewport-scoped search action such as `Search this area`
+- **THEN** the frontend records a bounded operational event for that action
+- **AND THEN** the event does not require emitting telemetry for every underlying pan or zoom interaction
+
+#### Scenario: External handoff actions are observable
+- **WHEN** the user opens an external handoff such as Google Maps from the apartment, commute, or POI UI
+- **THEN** the frontend records a bounded operational event identifying the handoff target kind
+- **AND THEN** the event can be searched in logs without requiring a dedicated high-cardinality metric label
 
 ### Requirement: Frontend preserves request identifiers from API responses
 The frontend SHALL preserve the `X-Request-Id` header from API responses for use in later telemetry events for the same flow.
@@ -122,6 +137,18 @@ The frontend SHALL avoid reporting telemetry transport failures back through the
 #### Scenario: Telemetry transport failure is not re-reported
 - **WHEN** submitting a telemetry event fails
 - **THEN** the frontend does not emit a second telemetry event for that transport failure
+
+### Requirement: Frontend interaction telemetry remains operational rather than analytical
+The frontend SHALL keep interaction telemetry focused on bounded state transitions and explicit actions that help debug the app, and SHALL avoid broad behavior tracking.
+
+#### Scenario: Low-level interaction noise is excluded
+- **WHEN** the user hovers, scrolls, drags the map, or types within ordinary controls
+- **THEN** the frontend does not emit telemetry for those low-level interactions by default
+
+#### Scenario: Detailed interaction traces stay in logs, not metric labels
+- **WHEN** the frontend emits a bounded interaction event
+- **THEN** Prometheus aggregation remains limited to bounded flow/outcome dimensions
+- **AND THEN** detailed interaction shape is preserved through structured log fields and compact context suitable for Loki search
 
 ### Requirement: Local observability services are available in Docker Compose
 The Docker Compose stack SHALL include local observability services for metrics collection and log storage, and those services SHALL be configured to observe the backend and application containers.

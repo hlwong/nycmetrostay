@@ -96,11 +96,57 @@ Grafana Alloy should collect container logs and forward them to Loki. Prometheus
 
 Alternative considered: no log sink, stdout only. That preserves simplicity but does not satisfy the need to drill into issues quickly.
 
+### 11. Trace only bounded frontend interaction transitions, not raw interaction noise
+
+The frontend should emit operational telemetry for a small set of interaction transitions that are useful when debugging state synchronization problems in the workspace.
+
+Good candidates include:
+- focused apartment changes across surfaces such as row click vs pin click
+- compare-set changes and compare-mode entry/exit
+- explicit viewport-scoping actions such as `Search this area`
+- external handoff actions such as opening Google Maps from an apartment, commute, or POI surface
+
+These events should not turn into product analytics. The frontend should not emit telemetry for:
+- hovers
+- every map pan or zoom frame
+- every keypress
+- every POI click when no state transition follows
+- raw pointer movement or scroll activity
+
+Alternative considered: emit telemetry for every user interaction. That would make Loki noisy, weaken the operational signal, and push the stack toward analytics rather than debugging.
+
+### 12. Keep Prometheus labels bounded and use Loki for detailed interaction traces
+
+Prometheus should continue to aggregate frontend telemetry at a low-cardinality `flow` and `outcome` level. Detailed interaction shape should live in structured log fields searchable through Loki, primarily through `event_name` plus a compact serialized context payload.
+
+That means interaction telemetry should prefer:
+- a small bounded set of `flow_name` values such as `workspace_interaction` or `external_handoff`
+- specific `event_name` values such as `apartment_focus_changed`, `compare_mode_entered`, or `google_maps_handoff`
+- compact context fields like `surface`, `target_kind`, `source_state`, or `compare_count`
+
+It should avoid putting apartment IDs, addresses, raw map coordinates, or arbitrary user text into Prometheus labels.
+
+Alternative considered: create a separate Prometheus metric family for every interaction event name. That would either explode label cardinality or duplicate information that Loki is already better suited to store and query.
+
+### 13. Frontend interaction telemetry should align with the map-first workspace contract
+
+As the shell moves to a map-first workspace, the telemetry boundary should follow the same state model:
+- focused apartment changes
+- compare-set transitions
+- compare-mode entry/exit
+- explicit viewport search actions
+- Google Maps handoffs
+
+This keeps the interaction trace tied to the actual user-visible workflow rather than the old board-centric control layout.
+
+Alternative considered: continue emitting only API-flow telemetry and rely on runtime errors for the rest. That leaves too little traceability when the bug is a frontend state transition problem rather than an API failure.
+
 ## Risks / Trade-offs
 
 - [More containers in local dev] -> Mitigate by keeping the stack optional and documenting the exact `docker compose` commands.
 - [Extra code in hot paths] -> Mitigate by keeping metrics increments and log writes cheap, and avoiding expensive payload serialization in the common case.
 - [Frontend telemetry could become noisy] -> Mitigate by limiting events to critical operational paths only.
+- [Interaction telemetry could drift into analytics] -> Mitigate by restricting events to bounded state transitions and handoffs, not broad behavior tracking.
 - [Logs may expose too much detail] -> Mitigate by keeping sensitive request bodies out of logs and using concise summaries for failures.
 - [Collector configuration may drift from app changes] -> Mitigate by keeping Grafana/Prometheus/Loki/Alloy config under version control with the app.
 - [Ephemeral observability state would erase useful history] -> Mitigate by using named volumes for Prometheus, Loki, and Grafana data.

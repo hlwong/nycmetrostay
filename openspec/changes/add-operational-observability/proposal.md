@@ -6,7 +6,7 @@ NYCMetroStay needs faster operational debugging across the browser, API, databas
 
 - Add structured backend logs for HTTP requests, database operations, and external provider calls.
 - Expose Prometheus-compatible backend metrics for critical request paths and internal work.
-- Add lightweight frontend operational telemetry for critical flows such as load, save, refresh, and fallback paths, with backend request correlation.
+- Add lightweight frontend operational telemetry for critical flows such as load, save, refresh, fallback paths, and bounded workspace interaction transitions, with backend request correlation when available.
 - Add a local observability stack in Docker Compose so metrics and logs can be inspected without production infrastructure and survive container restarts, with Grafana available as an optional convenience layer behind a compose profile.
 - Keep observability behavior consistent whether the frontend is run directly with Vite or through Docker Compose.
 - Keep standard `docker compose logs` output available while also enabling searchable log storage and dashboarding.

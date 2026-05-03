@@ -1,0 +1,65 @@
+## 1. Shell and state model
+
+- [x] 1.1 Replace the top-level board/map tab split with a three-pane desktop workspace shell.
+- [x] 1.2 Define separate shell state for focused apartment, compare-set membership, property-sheet visibility, quick-add visibility, and compare mode entry/exit.
+- [x] 1.3 Keep the shell apartment dataset as the canonical source for list rows, property sheet data, and compare state.
+
+## 2. Results pane
+
+- [x] 2.1 Add a dense left-side results pane with compact apartment rows.
+- [x] 2.2 Ensure default results rows keep address, workflow status, rent, beds/baths, commute, and best available score primary, with confidence and provenance treated as secondary metadata.
+- [x] 2.3 Keep apartments without coordinates visible and selectable in the results pane.
+- [ ] 2.4 Add resizable or collapsible desktop behavior for the results pane without removing it from the default layout.
+- [x] 2.5 Use an explicit compare toggle affordance in rows instead of a generic checkbox selection pattern.
+
+## 3. Property sheet and edit mode
+
+- [x] 3.1 Replace the current default drill-down interaction with a read-first docked property sheet.
+- [x] 3.2 Add grouped sections for overview, decision, location, home details, notes/review, and data provenance.
+- [ ] 3.3 Add a compact nearby-places table inside the `Location` section for the selected apartment.
+- [ ] 3.4 Expose `Show on map` and `Open in Google Maps` actions for POI rows in that table.
+- [x] 3.5 Make edit an explicit mode switch inside the property sheet instead of the default selection behavior.
+- [x] 3.6 Replace modal-drawer keyboard assumptions with persistent-sheet keyboard behavior and focus return rules.
+
+## 4. Quick add
+
+- [x] 4.1 Add a lightweight quick-add flow with `address` required.
+- [x] 4.2 Include optional `listingUrl`, `rent`, `bedrooms`, and `bathrooms` fields directly in quick add.
+- [x] 4.3 Select the newly created apartment immediately after quick add and route the user into the property sheet for optional follow-up edits.
+- [x] 4.4 Preserve unknown numeric fields and explicit pending map/location states instead of collapsing them into zero-like defaults.
+- [x] 4.5 Keep quick add correct even when no automatic follow-up enrichment succeeds.
+
+## 5. Map interaction
+
+- [ ] 5.1 Keep the map as the primary center-pane surface and synchronize row selection with pin selection.
+- [ ] 5.2 Make route and POI overlays contextual to the selected apartment instead of always-on global clutter.
+- [x] 5.3 Ensure apartments without coordinates show explicit non-map states rather than silently disappearing from the workspace.
+- [ ] 5.4 Restrict default POI overlays to the selected apartment and keep map popovers lightweight.
+- [ ] 5.5 Add Google Maps handoff from map POI popovers.
+- [ ] 5.6 Keep nearby-place row actions backed by the existing raw POI shape in v1 rather than implying routed walking minutes or ratings.
+- [ ] 5.7 Add explicit viewport behavior so map pan/zoom does not rewrite the results pane without a `Search this area` style action.
+- [ ] 5.8 Ensure raw nearby-place rows use distance-based wording rather than fake walk-time precision.
+
+## 6. Compare mode
+
+- [x] 6.1 Add an explicit `Compare selected` entry point for small selected sets.
+- [x] 6.2 Replace the right-side property sheet with compare mode in-place while keeping the map visible.
+- [ ] 6.3 Start compare mode with a curated subset of rows and allow expansion to the full comparison attribute set.
+
+## 7. Regression coverage
+
+- [ ] 7.1 Add tests for row/pin/property-sheet synchronization.
+- [x] 7.2 Add tests for quick-add with partial apartment data.
+- [ ] 7.3 Add tests for apartments without coordinates remaining visible in the results pane.
+- [ ] 7.4 Add tests for compare-mode entry, in-place replacement of the property sheet, and exit behavior.
+- [ ] 7.5 Add tests for property-sheet nearby-place rows, `Show on map`, and Google Maps POI handoff behavior.
+- [ ] 7.6 Add tests that browse rows keep primary and secondary metadata separated, and that quick-add unknown values remain explicit rather than rendering as false precision.
+- [ ] 7.7 Add tests that focused apartment state and compare-set state remain distinct.
+- [x] 7.8 Add tests for non-modal property-sheet keyboard behavior and transient overlay dismissal order.
+- [ ] 7.9 Add tests for the explicit compare affordance and for supported desktop-width layout behavior.
+
+## 8. Verify
+
+- [ ] 8.1 Run `cd frontend && npm test`.
+- [x] 8.2 Run `cd frontend && npm run build`.
+- [ ] 8.3 Run `rtk openspec validate --type change map-first-workspace`.

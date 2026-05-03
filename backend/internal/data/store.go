@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"path/filepath"
 	"sort"
@@ -547,31 +548,55 @@ func (s *Store) GetMapData(ctx context.Context) ([]models.MapDataApartment, erro
 	}
 	result := make([]models.MapDataApartment, 0, len(apartments))
 	for _, apartment := range apartments {
-		finalDecision := 0
-		if apartment.FinalDecisionScore != nil {
-			finalDecision = *apartment.FinalDecisionScore
-		}
-		item := models.MapDataApartment{
-			ID:                    apartment.ID,
-			AddressInput:          apartment.AddressInput,
-			Latitude:              apartment.Latitude,
-			Longitude:             apartment.Longitude,
-			FinalDecisionScore:    finalDecision,
-			CommuteMinutes:        commuteMinutesFromJSON(apartment.CommutePayloadJSON),
-			POIDisplayRefreshedAt: apartment.POIDisplayRefreshedAt,
-			CommuteRefreshedAt:    apartment.CommuteRefreshedAt,
-			GeocodedAt:            apartment.GeocodedAt,
-			POIPoints:             poiByApartment[apartment.ID],
-		}
-		if len(item.POIPoints) == 0 {
-			item.POIPoints = []models.POIPoint{}
-		}
-		if route, ok := routePolylineFromJSON(apartment.RoutePolylineJSON); ok {
-			item.RoutePolyline = &route
-		}
-		result = append(result, item)
+		result = append(result, buildMapDataApartment(apartment, poiByApartment[apartment.ID]))
 	}
 	return result, nil
+}
+
+func (s *Store) GetScopedMapData(ctx context.Context, apartmentIDs []int64) (models.MapDataResponse, error) {
+	start := time.Now()
+	var err error
+	defer func() {
+		observeDB(ctx, "get_scoped_map_data", start, err)
+	}()
+
+	requestedApartmentIDs := normalizeApartmentIDs(apartmentIDs)
+	response := models.MapDataResponse{
+		Data:                  []models.MapDataApartment{},
+		RequestedApartmentIDs: requestedApartmentIDs,
+		MissingApartmentIDs:   []int64{},
+	}
+
+	if len(requestedApartmentIDs) == 0 {
+		return response, nil
+	}
+
+	for _, apartmentID := range requestedApartmentIDs {
+		apartment, getErr := s.GetApartment(ctx, apartmentID)
+		if getErr != nil {
+			if errors.Is(getErr, ErrNotFound) {
+				response.MissingApartmentIDs = append(response.MissingApartmentIDs, apartmentID)
+				continue
+			}
+			err = getErr
+			return response, err
+		}
+
+		if !apartmentHasRenderableMapSnapshot(*apartment) {
+			response.MissingApartmentIDs = append(response.MissingApartmentIDs, apartmentID)
+			continue
+		}
+
+		poiPoints, getErr := s.GetPOIPoints(ctx, apartmentID)
+		if getErr != nil {
+			err = getErr
+			return response, err
+		}
+
+		response.Data = append(response.Data, buildMapDataApartment(*apartment, poiPoints))
+	}
+
+	return response, nil
 }
 
 func scanApartment(scanner interface{ Scan(dest ...any) error }) (*models.Apartment, error) {
@@ -656,6 +681,61 @@ func commuteMinutesFromJSON(raw string) int {
 		return 0
 	}
 	return result.Minutes
+}
+
+func buildMapDataApartment(apartment models.Apartment, poiPoints []models.POIPoint) models.MapDataApartment {
+	finalDecision := 0
+	if apartment.FinalDecisionScore != nil {
+		finalDecision = *apartment.FinalDecisionScore
+	}
+
+	item := models.MapDataApartment{
+		ID:                    apartment.ID,
+		AddressInput:          apartment.AddressInput,
+		Latitude:              apartment.Latitude,
+		Longitude:             apartment.Longitude,
+		FinalDecisionScore:    finalDecision,
+		CommuteMinutes:        commuteMinutesFromJSON(apartment.CommutePayloadJSON),
+		POIDisplayRefreshedAt: apartment.POIDisplayRefreshedAt,
+		CommuteRefreshedAt:    apartment.CommuteRefreshedAt,
+		GeocodedAt:            apartment.GeocodedAt,
+		POIPoints:             poiPoints,
+	}
+	if len(item.POIPoints) == 0 {
+		item.POIPoints = []models.POIPoint{}
+	}
+	if route, ok := routePolylineFromJSON(apartment.RoutePolylineJSON); ok {
+		item.RoutePolyline = &route
+	}
+
+	return item
+}
+
+func apartmentHasRenderableMapSnapshot(apartment models.Apartment) bool {
+	return isFiniteCoordinate(apartment.Latitude) &&
+		isFiniteCoordinate(apartment.Longitude) &&
+		apartment.Latitude != 0 &&
+		apartment.Longitude != 0
+}
+
+func isFiniteCoordinate(value float64) bool {
+	return !math.IsNaN(value) && !math.IsInf(value, 0)
+}
+
+func normalizeApartmentIDs(apartmentIDs []int64) []int64 {
+	normalized := make([]int64, 0, len(apartmentIDs))
+	seen := make(map[int64]struct{}, len(apartmentIDs))
+	for _, apartmentID := range apartmentIDs {
+		if apartmentID <= 0 {
+			continue
+		}
+		if _, ok := seen[apartmentID]; ok {
+			continue
+		}
+		seen[apartmentID] = struct{}{}
+		normalized = append(normalized, apartmentID)
+	}
+	return normalized
 }
 
 func timeValue(value *time.Time) any {

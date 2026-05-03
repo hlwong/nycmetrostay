@@ -272,6 +272,12 @@ type MapDataApartment struct {
 	RoutePolyline         *RoutePolyline `json:"routePolyline"`
 }
 
+type MapDataResponse struct {
+	Data                  []MapDataApartment `json:"data"`
+	RequestedApartmentIDs []int64            `json:"requestedApartmentIds"`
+	MissingApartmentIDs   []int64            `json:"missingApartmentIds"`
+}
+
 type Preferences struct {
 	BudgetMin       float64 `json:"budgetMin"`
 	BudgetMax       float64 `json:"budgetMax"`

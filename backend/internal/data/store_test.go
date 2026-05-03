@@ -458,6 +458,87 @@ func TestGetMapDataIncludesRetainedGeometry(t *testing.T) {
 	assertEqual(t, "map data poi type", got[0].POIPoints[0].Type, "coffee")
 }
 
+func TestGetScopedMapDataFiltersRequestedApartmentsAndReportsMissing(t *testing.T) {
+	store := newTestStore(t)
+
+	first := seedFullApartment()
+	first.AddressInput = "11 Atlantic Ave, Brooklyn, NY"
+	firstID, err := store.CreateApartment(t.Context(), first)
+	if err != nil {
+		t.Fatalf("create first apartment: %v", err)
+	}
+	if err := store.InsertPOIPoints(t.Context(), firstID, []models.POIPoint{
+		{Name: "Market", Type: "grocery", Latitude: 40.68, Longitude: -73.95, DistanceM: 60, OSMID: 22},
+	}); err != nil {
+		t.Fatalf("insert first poi points: %v", err)
+	}
+
+	second := seedFullApartment()
+	second.AddressInput = "22 Dean St, Brooklyn, NY"
+	second.Latitude = 0
+	second.Longitude = 0
+	second.GeocodePayloadJSON = ""
+	secondID, err := store.CreateApartment(t.Context(), second)
+	if err != nil {
+		t.Fatalf("create second apartment: %v", err)
+	}
+
+	third := seedFullApartment()
+	third.AddressInput = "33 Hoyt St, Brooklyn, NY"
+	third.RoutePolylineJSON = ""
+	thirdID, err := store.CreateApartment(t.Context(), third)
+	if err != nil {
+		t.Fatalf("create third apartment: %v", err)
+	}
+
+	got, err := store.GetScopedMapData(
+		t.Context(),
+		[]int64{thirdID, 9999, secondID, firstID, thirdID},
+	)
+	if err != nil {
+		t.Fatalf("get scoped map data: %v", err)
+	}
+
+	assertEqualSlice(
+		t,
+		"requested apartment ids",
+		[]int64{thirdID, 9999, secondID, firstID},
+		got.RequestedApartmentIDs,
+	)
+	assertEqualSlice(
+		t,
+		"missing apartment ids",
+		[]int64{9999, secondID},
+		got.MissingApartmentIDs,
+	)
+	if len(got.Data) != 2 {
+		t.Fatalf("expected 2 scoped map apartments, got %d", len(got.Data))
+	}
+	assertEqual(t, "first scoped id", got.Data[0].ID, thirdID)
+	assertEqual(t, "second scoped id", got.Data[1].ID, firstID)
+	if got.Data[0].RoutePolyline != nil {
+		t.Fatalf("expected third apartment route polyline to be nil")
+	}
+	if len(got.Data[1].POIPoints) != 1 {
+		t.Fatalf("expected first apartment poi points to round trip")
+	}
+}
+
+func TestGetScopedMapDataReturnsEmptyEnvelopeForEmptyRequest(t *testing.T) {
+	store := newTestStore(t)
+
+	got, err := store.GetScopedMapData(t.Context(), nil)
+	if err != nil {
+		t.Fatalf("get scoped map data: %v", err)
+	}
+
+	if len(got.Data) != 0 {
+		t.Fatalf("expected no map apartments, got %d", len(got.Data))
+	}
+	assertEqualSlice(t, "requested apartment ids", []int64{}, got.RequestedApartmentIDs)
+	assertEqualSlice(t, "missing apartment ids", []int64{}, got.MissingApartmentIDs)
+}
+
 func TestSaveApartmentUpdatesFieldsPreservingOthers(t *testing.T) {
 	store := newTestStore(t)
 

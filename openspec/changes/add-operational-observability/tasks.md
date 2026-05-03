@@ -13,6 +13,10 @@
 - [x] 2.3 Capture uncaught browser errors and unhandled promise rejections in the frontend telemetry path.
 - [x] 2.4 Prevent telemetry transport failures from recursively generating more telemetry.
 - [x] 2.5 Add or update tests in `frontend/src/api.test.ts`, `frontend/src/App.test.tsx`, or hook tests to cover telemetry behavior, fallback logging, global error capture, and recursion prevention.
+- [ ] 2.6 Extend the bounded frontend telemetry flow list to cover workspace interaction and external handoff events without broadening into analytics-style tracking.
+- [ ] 2.7 Emit interaction telemetry only for high-value state transitions such as focused-apartment changes, compare-set changes, compare-mode entry/exit, explicit viewport search actions, and Google Maps handoffs.
+- [ ] 2.8 Keep Prometheus aggregation low-cardinality while preserving interaction detail for Loki through structured `event_name` and compact context fields.
+- [ ] 2.9 Add or update tests to prove that low-level interactions like hover, pan, scroll, and keypress noise are not emitted as telemetry by default.
 
 ## 3. Local observability stack (Docker rebuild required)
 

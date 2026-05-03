@@ -1,0 +1,51 @@
+## Why
+
+The current frontend behaves like two competing primary products: a dense comparison board and a separate map tab. That split makes the experience feel operational and admin-heavy instead of spatial and decision-oriented. Users have to move between a spreadsheet-style board for apartment facts and a separate map surface for geography, even though the real workflow is one continuous loop: browse area, inspect a property, decide whether to keep it, then compare a small set of finalists.
+
+The next iteration should make the map the home surface, keep the apartment inventory visible in a dense left-side results pane, and use a read-first docked property sheet for drill-down. The current full board remains valuable, but only as an explicit compare mode rather than the default landing surface.
+
+## What Changes
+
+- Replace the top-level board/map tab split with a map-first desktop workspace.
+- Introduce a permanent left-side apartment results pane with dense rows instead of the current full comparison grid as the home view.
+- Introduce a persistent right-side docked property sheet for the selected apartment.
+- Treat the current shared apartment dataset as the canonical source for results rows, property sheets, compare state, and map selection.
+- Treat map DTO data as enrichment only for pins, routes, POIs, and location context.
+- Make apartment drill-down read-first, with edit as an explicit mode switch instead of the default interaction.
+- Make quick-added apartments first-class immediately, with explicit pending states for missing map, commute, and nearby-place context instead of implying enrichment is already complete.
+- Add a compact nearby-places table inside the property sheet's `Location` section for the selected apartment.
+- Define nearby-place rows in v1 from the existing raw POI contract instead of implying richer provider semantics such as ratings or routed walk times.
+- Reduce the default results-row payload so address, workflow, rent, beds/baths, commute, and best score stay primary while source/provenance and confidence remain secondary.
+- Replace the current full-board home screen with an explicit `Compare selected` mode that keeps the map visible and reuses the board's strongest side-by-side evaluation logic.
+- Add a lightweight quick-add flow with `address` required and `listingUrl`, `rent`, `bedrooms`, and `bathrooms` optional.
+- Keep route and POI overlays contextual to the selected apartment instead of always-on global clutter.
+- Make POI surfaces support Google Maps handoff for selected nearby places.
+
+## Non-goals
+
+- No mobile-first or responsive redesign in this change; this is a desktop workspace redesign.
+- No migration of the in-app map renderer to Google Maps JavaScript SDK.
+- No photo-gallery or image-card listing experience.
+- No new backend tables or persistence model beyond what existing shell and map contracts already provide.
+- No backend schema normalization or table breakup as part of this change.
+- No public sharing page or embed surface.
+- No removal of compare functionality; it is re-scoped, not deleted.
+
+## Capabilities
+
+### New Capabilities
+- `map-first-workspace`: defines the desktop shell, interaction model, and state boundaries for browsing, selecting, inspecting, editing, and comparing apartments from a map-first workspace.
+
+### Modified Capabilities
+_(none)_
+
+## Impact
+
+- `frontend/src/App.tsx` and shell-level hooks — replace the top-level board/map tab shell with a three-pane desktop workspace.
+- `frontend/src/components/MapTab.tsx` and related map state — shift the map into the primary center-pane role and make routes/POIs contextual to selection.
+- `frontend/src/components/ApartmentDrawer.tsx` or successor property-sheet components — split read-first detail from edit mode and add a nearby-places table inside the property sheet.
+- `frontend/src/hooks/useFilters.ts` and workspace sorting/filtering state — adapt filters and selection semantics to a persistent results pane and explicit compare mode.
+- `frontend/src/types.ts` and view models — preserve the shell apartment as the canonical result/detail model while keeping map DTOs enrichment-only.
+- `frontend/src/api.ts`, `backend/internal/models/models.go`, and shell/map adapters — tighten nullability and pending-state semantics for quick add plus raw nearby-place row transport.
+- `frontend/src/App.test.tsx`, map interaction tests, and compare-flow tests — cover row/pin/detail synchronization, quick-add, and explicit compare mode entry/exit.
+- Active map-related changes such as `interactive-map-view` and `stabilize-map-shell-contract` — this change supersedes the board/map top-level shell assumption while depending on shell/map identity hardening rather than replacing it.
