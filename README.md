@@ -51,6 +51,8 @@ The app still starts without API keys, but external lookups will fall back or re
 - no `OPENROUTESERVICE_API_KEY`: walking-route lookups fall back to public OSRM
 - no `RENTCAST_API_KEY`: vendor enrichment is unavailable
 
+RentCast vendor enrichment is cached per apartment in the backend once fetched, and the cache is cleared when an apartment address changes. Geocode, commute, subway, and POI lookups remain live provider calls.
+
 ## Quick Setup With Docker Compose
 
 ### 1. Create an env file

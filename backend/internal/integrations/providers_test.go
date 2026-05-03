@@ -98,7 +98,7 @@ func TestCollectSubwayPointsCapsAndSorts(t *testing.T) {
 	}
 }
 
-func TestRefreshUsesCachedRentCastSuggestion(t *testing.T) {
+func TestRefreshUsesCachedRentCastSuggestionWithoutRefetch(t *testing.T) {
 	cached := models.VendorResult{
 		Provider:        "rentcast",
 		SourceName:      "RentCast",

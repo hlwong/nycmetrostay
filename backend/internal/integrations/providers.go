@@ -79,6 +79,8 @@ func (c *Clients) Refresh(ctx context.Context, store *data.Store, apartment *mod
 	now := time.Now().UTC()
 	previousLat := apartment.Latitude
 	previousLon := apartment.Longitude
+	// RentCast vendor enrichment is cached per apartment via persisted payloads.
+	// Geocode, commute, subway, and POI remain live provider calls.
 	if domainSet[models.RefreshVendor] {
 		if vendor, ok := cachedRentCastSuggestion(apartment); ok {
 			apartment.VendorSuggestion = &vendor
