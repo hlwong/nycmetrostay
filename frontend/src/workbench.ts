@@ -28,6 +28,17 @@ export const confidenceLabels: Record<Confidence, string> = {
     low: "Low confidence"
 }
 
+export function formatListingSource(
+    sourceName: string,
+    sourceListingId: string
+): string {
+    if (!sourceName) {
+        return "Manual entry"
+    }
+
+    return sourceListingId ? `${sourceName} · ${sourceListingId}` : sourceName
+}
+
 export const refreshDomainLabels: Record<RefreshDomain, string> = {
     vendor: "Vendor",
     geocode: "Geocode",

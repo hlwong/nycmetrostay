@@ -3,6 +3,7 @@ package app
 import (
 	"bytes"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
@@ -34,6 +35,103 @@ func TestCreateApartmentDoesNotAutoRefresh(t *testing.T) {
 	}
 	if payload.Data.VendorRefreshedAt != nil || payload.Data.GeocodedAt != nil || payload.Data.CommuteRefreshedAt != nil {
 		t.Fatalf("expected no automatic refresh timestamps on create")
+	}
+}
+
+func TestCreateApartmentCanonicalizesListingSource(t *testing.T) {
+	server := newTestServer(t)
+	body := bytes.NewBufferString(`{"addressInput":"123 Example St, Brooklyn, NY","listingUrl":"https://streeteasy.com/building/mima-450-west-42nd-street-new_york/39k?featured=1"}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/apartments", body)
+	rec := httptest.NewRecorder()
+
+	server.handleCreateApartment(rec, req)
+
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d", rec.Code)
+	}
+	var payload struct {
+		Data models.Apartment `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if payload.Data.SourceName != "StreetEasy" {
+		t.Fatalf("expected StreetEasy source, got %q", payload.Data.SourceName)
+	}
+	if payload.Data.SourceListingID != "SE-39K" {
+		t.Fatalf("expected SE-39K source listing id, got %q", payload.Data.SourceListingID)
+	}
+	if payload.Data.ListingURL != "https://streeteasy.com/building/mima-450-west-42nd-street-new_york/39k?featured=1" {
+		t.Fatalf("expected raw listing URL to be preserved, got %q", payload.Data.ListingURL)
+	}
+}
+
+func TestCreateApartmentLeavesUnrecognizedListingSourceBlank(t *testing.T) {
+	server := newTestServer(t)
+	body := bytes.NewBufferString(`{"addressInput":"123 Example St, Brooklyn, NY","listingUrl":"https://example.com/listing/123"}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/apartments", body)
+	rec := httptest.NewRecorder()
+
+	server.handleCreateApartment(rec, req)
+
+	if rec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d", rec.Code)
+	}
+	var payload struct {
+		Data models.Apartment `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if payload.Data.SourceName != "" {
+		t.Fatalf("expected unrecognized source name to stay blank, got %q", payload.Data.SourceName)
+	}
+	if payload.Data.SourceListingID != "" {
+		t.Fatalf("expected unrecognized source listing id to stay blank, got %q", payload.Data.SourceListingID)
+	}
+}
+
+func TestUpdateApartmentRecomputesListingSource(t *testing.T) {
+	server := newTestServer(t)
+
+	createBody := bytes.NewBufferString(`{"addressInput":"123 Example St, Brooklyn, NY","listingUrl":"https://streeteasy.com/building/mima-450-west-42nd-street-new_york/39k"}`)
+	createReq := httptest.NewRequest(http.MethodPost, "/api/apartments", createBody)
+	createRec := httptest.NewRecorder()
+	server.handleCreateApartment(createRec, createReq)
+	if createRec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d", createRec.Code)
+	}
+	var createPayload struct {
+		Data models.Apartment `json:"data"`
+	}
+	if err := json.Unmarshal(createRec.Body.Bytes(), &createPayload); err != nil {
+		t.Fatalf("decode create response: %v", err)
+	}
+
+	updateBody := bytes.NewBufferString(`{"listingUrl":"https://www.zillow.com/homedetails/123-Example-St-New-York-NY/12345_zpid/"}`)
+	updateReq := httptest.NewRequest(http.MethodPatch, "/api/apartments/"+fmt.Sprint(createPayload.Data.ID), updateBody)
+	updateReq.SetPathValue("id", fmt.Sprint(createPayload.Data.ID))
+	updateRec := httptest.NewRecorder()
+
+	server.handleUpdateApartment(updateRec, updateReq)
+
+	if updateRec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", updateRec.Code)
+	}
+	var updatePayload struct {
+		Data models.Apartment `json:"data"`
+	}
+	if err := json.Unmarshal(updateRec.Body.Bytes(), &updatePayload); err != nil {
+		t.Fatalf("decode update response: %v", err)
+	}
+	if updatePayload.Data.SourceName != "Zillow" {
+		t.Fatalf("expected Zillow source after update, got %q", updatePayload.Data.SourceName)
+	}
+	if updatePayload.Data.SourceListingID != "ZI-12345-ZPID" {
+		t.Fatalf("expected ZI-12345-ZPID after update, got %q", updatePayload.Data.SourceListingID)
+	}
+	if updatePayload.Data.ListingURL != "https://www.zillow.com/homedetails/123-Example-St-New-York-NY/12345_zpid/" {
+		t.Fatalf("expected updated raw listing URL to be preserved, got %q", updatePayload.Data.ListingURL)
 	}
 }
 

@@ -10,6 +10,7 @@ import {
     formatCurrency,
     formatFeatureValue,
     formatLaundryValue,
+    formatListingSource,
     formatScore,
     formatTimestamp,
     joinTagString,
@@ -249,6 +250,15 @@ function ApartmentDrawer({
                                 }
                             />
                         </label>
+                        <p className="helper-copy">
+                            Listing source:{" "}
+                            <strong>
+                                {formatListingSource(
+                                    draft.sourceName,
+                                    draft.sourceListingId
+                                )}
+                            </strong>
+                        </p>
                         <div className="field-row">
                             <label>
                                 Rent

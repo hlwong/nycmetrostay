@@ -6,6 +6,7 @@ import {
     formatCurrency,
     formatFeatureValue,
     formatLaundryValue,
+    formatListingSource,
     formatMinutes,
     formatPricePerSqft,
     formatScore,
@@ -74,9 +75,10 @@ export function renderCell(
                         {apartment.addressNormalized || apartment.addressInput}
                     </strong>
                     <span>
-                        {apartment.sourceName
-                            ? `${apartment.sourceName}${apartment.sourceListingId ? ` · ${apartment.sourceListingId}` : ""}`
-                            : "Manual entry"}
+                        {formatListingSource(
+                            apartment.sourceName,
+                            apartment.sourceListingId
+                        )}
                     </span>
                 </>
             )

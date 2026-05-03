@@ -169,6 +169,7 @@ func (s *Server) handleCreateApartment(w http.ResponseWriter, r *http.Request) {
 	if req.WorkflowStatus != nil {
 		apartment.WorkflowStatus = *req.WorkflowStatus
 	}
+	applyListingSourceFromURL(&apartment)
 	scoring.Apply(&apartment, prefs)
 	id, err := s.store.CreateApartment(r.Context(), &apartment)
 	if err != nil {
@@ -227,6 +228,7 @@ func (s *Server) handleUpdateApartment(w http.ResponseWriter, r *http.Request) {
 	if strings.TrimSpace(previousAddress) != strings.TrimSpace(apartment.AddressInput) {
 		invalidateAddressDerivedData(apartment)
 	}
+	applyListingSourceFromURL(apartment)
 	prefs, err := s.store.GetPreferences(r.Context())
 	if err != nil {
 		internalError(w, err)

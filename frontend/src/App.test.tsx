@@ -327,6 +327,78 @@ describe("comparison workbench", () => {
         )
     })
 
+    it("shows inferred source identity for recognized listing URLs", async () => {
+        const listingUrl =
+            "https://streeteasy.com/building/mima-450-west-42nd-street-new_york/39k?featured=1&utm_campaign=rental_listing&utm_medium=share&utm_source=web&lstt=5cz0bfzB37WoCGfeyeHFgIbAmROSLQ29R3pSEmfDoWtmGH_7ce_tUE0wiUE13_PI_DoiHPEgJjA713N2"
+        const inferredApartment: Apartment = {
+            ...demoApartments[0],
+            id: 902,
+            addressInput: "450 West 42nd St, New York, NY",
+            addressNormalized: "450 West 42nd St, New York, NY",
+            listingUrl,
+            sourceName: "StreetEasy",
+            sourceListingId: "SE-39K"
+        }
+
+        render(
+            <App initialApartments={[inferredApartment]} initialSource="api" />
+        )
+
+        expect(screen.getByText("StreetEasy · SE-39K")).toBeInTheDocument()
+        expect(screen.getByTestId("apartment-column-902")).toHaveTextContent(
+            "450 West 42nd St, New York, NY"
+        )
+
+        const { user } = await import("@testing-library/user-event").then(
+            ({ default: userEvent }) => ({ user: userEvent.setup() })
+        )
+        await user.click(
+            within(screen.getByTestId("apartment-column-902")).getByRole(
+                "button",
+                { name: /^edit$/i }
+            )
+        )
+
+        const drawer = screen.getByRole("dialog")
+        expect(drawer).toHaveTextContent(/listing source/i)
+        expect(drawer).toHaveTextContent(/streeteasy · se-39k/i)
+    })
+
+    it("shows manual source entry for an unrecognized listing URL", async () => {
+        const inferredApartment: Apartment = {
+            ...demoApartments[0],
+            id: 903,
+            addressInput: "123 Example St, Brooklyn, NY",
+            addressNormalized: "123 Example St, Brooklyn, NY",
+            listingUrl: "https://example.com/listing/123",
+            sourceName: "",
+            sourceListingId: ""
+        }
+
+        render(
+            <App initialApartments={[inferredApartment]} initialSource="api" />
+        )
+
+        expect(screen.getByText("Manual entry")).toBeInTheDocument()
+        expect(screen.getByTestId("apartment-column-903")).toHaveTextContent(
+            "123 Example St, Brooklyn, NY"
+        )
+
+        const { user } = await import("@testing-library/user-event").then(
+            ({ default: userEvent }) => ({ user: userEvent.setup() })
+        )
+        await user.click(
+            within(screen.getByTestId("apartment-column-903")).getByRole(
+                "button",
+                { name: /^edit$/i }
+            )
+        )
+
+        const drawer = screen.getByRole("dialog")
+        expect(drawer).toHaveTextContent(/listing source/i)
+        expect(drawer).toHaveTextContent(/manual entry/i)
+    })
+
     it("shows an error banner and clears it after a failed refresh retry", async () => {
         const { user } = await import("@testing-library/user-event").then(
             ({ default: userEvent }) => ({ user: userEvent.setup() })
