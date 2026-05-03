@@ -120,8 +120,8 @@ export function getSortComparator(
             return compareApartments
         case "price":
             return (left, right) => {
-                const leftRent = left.rent || Number.POSITIVE_INFINITY
-                const rightRent = right.rent || Number.POSITIVE_INFINITY
+                const leftRent = left.rent ?? Number.POSITIVE_INFINITY
+                const rightRent = right.rent ?? Number.POSITIVE_INFINITY
                 if (leftRent !== rightRent) return leftRent - rightRent
                 return (
                     getBestAvailableScore(right) - getBestAvailableScore(left)

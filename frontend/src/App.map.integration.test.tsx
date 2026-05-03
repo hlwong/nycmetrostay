@@ -140,6 +140,27 @@ vi.mock("idb-keyval", () => ({
     keys: idbKeyvalMock.keys
 }))
 
+vi.mock("./components/MapTab", () => ({
+    default: ({
+        onOpenDrawer
+    }: {
+        onOpenDrawer: (
+            mode: "edit" | "add" | "review",
+            apartmentId?: number
+        ) => void
+    }) => (
+        <section aria-label="Interactive map view">
+            <div className="top-strip-card">
+                <span className="card-label">Map source</span>
+                <strong>Cached browser snapshot</strong>
+            </div>
+            <button type="button" onClick={() => onOpenDrawer("edit", 101)}>
+                145 Bergen St, Brooklyn, NY pin
+            </button>
+        </section>
+    )
+}))
+
 vi.mock("leaflet", () => ({
     default: leafletMock,
     ...leafletMock
@@ -205,7 +226,7 @@ const boardApartments: Apartment[] = [
 ]
 
 describe("App map integration", () => {
-    it("opens the real map drawer from a pin and refreshes it from the shell", async () => {
+    it("keeps map-origin refresh scoped to map_data through the property sheet and drawer", async () => {
         const { user } = await import("@testing-library/user-event").then(
             ({ default: userEvent }) => ({ user: userEvent.setup() })
         )
@@ -253,13 +274,7 @@ describe("App map integration", () => {
                     const body = JSON.parse(String(init?.body)) as {
                         domains: string[]
                     }
-                    expect(body.domains).toEqual([
-                        "vendor",
-                        "geocode",
-                        "commute",
-                        "subway",
-                        "poi"
-                    ])
+                    expect(body.domains).toEqual(["map_data"])
                     return new Response(
                         JSON.stringify({ data: refreshedApartment }),
                         {
@@ -276,7 +291,6 @@ describe("App map integration", () => {
 
         render(<App />)
 
-        await user.click(screen.getByRole("tab", { name: /^map$/i }))
         await waitFor(() =>
             expect(
                 screen.getByText("Cached browser snapshot", {
@@ -285,21 +299,40 @@ describe("App map integration", () => {
             ).toBeInTheDocument()
         )
 
-        const pinButton = await screen.findByRole("button", {
+        const pinButton = within(
+            screen.getByRole("region", { name: /interactive map view/i })
+        ).getByRole("button", {
             name: /145 bergen st, brooklyn, ny pin/i
         })
         await user.click(pinButton)
 
-        const drawer = screen.getByRole("dialog")
-        expect(drawer).toHaveTextContent(/opened from map tab/i)
-        expect(drawer).toHaveTextContent(/cached browser snapshot/i)
+        const propertySheetHeading = screen.getByRole("heading", {
+            name: /145 bergen st, brooklyn, ny/i,
+            level: 2
+        })
+        const propertySheet = propertySheetHeading.closest("aside")
+        expect(propertySheet).not.toBeNull()
         expect(
-            within(drawer).getByRole("button", { name: /refresh map data/i })
+            within(propertySheet as HTMLElement).getByRole("button", {
+                name: /^refresh map data$/i
+            })
         ).toBeInTheDocument()
 
         await user.click(
-            within(drawer).getByRole("button", { name: /refresh map data/i })
+            within(propertySheet as HTMLElement).getByRole("button", {
+                name: /^edit details$/i
+            })
         )
+
+        const drawer = screen.getByRole("dialog")
+        expect(drawer).toHaveTextContent(/opened from map tab/i)
+        expect(drawer).toHaveTextContent(/cached browser snapshot/i)
+        const refreshButtons = within(drawer).getAllByRole("button", {
+            name: /refresh map data/i
+        })
+        expect(refreshButtons.length).toBeGreaterThan(0)
+
+        await user.click(refreshButtons[0])
 
         await waitFor(() =>
             expect(drawer).toHaveTextContent(/live backend data/i)

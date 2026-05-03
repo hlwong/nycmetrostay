@@ -21,6 +21,8 @@ export type TelemetryFlowName =
     | "refresh"
     | "preferences_save"
     | "map_refresh"
+    | "workspace_interaction"
+    | "external_handoff"
     | "runtime_error"
 
 export interface OperationalTelemetryEvent {
@@ -57,6 +59,10 @@ function hasStorage(): boolean {
 
 function readRequestId(response: Response): string | null {
     return response.headers.get("X-Request-Id")
+}
+
+function readVendorEnrichmentEnabled(response: Response): boolean {
+    return response.headers.get("X-Vendor-Enrichment-Enabled") === "true"
 }
 
 function summarizeError(error: unknown): string {
@@ -131,6 +137,30 @@ export function emitOperationalTelemetry(
         keepalive: true
     }).catch(() => {
         // Telemetry transport is best-effort and must never recurse.
+    })
+}
+
+export function emitWorkspaceInteractionTelemetry(
+    event_name: string,
+    context: Record<string, string | number | boolean | null>
+): void {
+    emitOperationalTelemetry({
+        event_name,
+        flow_name: "workspace_interaction",
+        outcome: "success",
+        context
+    })
+}
+
+export function emitExternalHandoffTelemetry(
+    event_name: string,
+    context: Record<string, string | number | boolean | null>
+): void {
+    emitOperationalTelemetry({
+        event_name,
+        flow_name: "external_handoff",
+        outcome: "success",
+        context
     })
 }
 
@@ -253,6 +283,7 @@ export async function loadApartments(): Promise<{
     source: DataSource
     sourceState: ApartmentSourceState
     requestId: string | null
+    vendorEnrichmentEnabled: boolean
 }> {
     const snapshot = await loadApartmentSnapshot()
     if (snapshot != null) {
@@ -261,7 +292,8 @@ export async function loadApartments(): Promise<{
             apartments: snapshot,
             source: "demo",
             sourceState: "cache",
-            requestId: null
+            requestId: null,
+            vendorEnrichmentEnabled: false
         }
     }
 
@@ -282,12 +314,19 @@ export async function loadApartments(): Promise<{
             apartments: payload.data,
             source: "api",
             sourceState: "api",
-            requestId
+            requestId,
+            vendorEnrichmentEnabled: readVendorEnrichmentEnabled(response)
         }
     } catch {
         const { apartments, sourceState } = loadFallbackApartmentsWithState()
         await persistApartmentSnapshot(apartments)
-        return { apartments, source: "demo", sourceState, requestId }
+        return {
+            apartments,
+            source: "demo",
+            sourceState,
+            requestId,
+            vendorEnrichmentEnabled: false
+        }
     }
 }
 
@@ -299,6 +338,7 @@ export async function saveApartment(
     source: DataSource
     sourceState: ApartmentSourceState
     requestId: string | null
+    vendorEnrichmentEnabled: boolean
 }> {
     let requestId: string | null = null
     try {
@@ -323,7 +363,8 @@ export async function saveApartment(
             apartment: payload.data,
             source: "api",
             sourceState: "api",
-            requestId
+            requestId,
+            vendorEnrichmentEnabled: readVendorEnrichmentEnabled(response)
         }
     } catch {
         // Fallback to the cached snapshot with the submitted apartment.
@@ -340,7 +381,13 @@ export async function saveApartment(
             }
         }
         await persistApartmentSnapshot(allApartments)
-        return { apartment, source: "demo", sourceState, requestId }
+        return {
+            apartment,
+            source: "demo",
+            sourceState,
+            requestId,
+            vendorEnrichmentEnabled: false
+        }
     }
 }
 
@@ -353,6 +400,7 @@ export async function refreshApartments(
     source: DataSource
     sourceState: ApartmentSourceState
     requestId: string | null
+    vendorEnrichmentEnabled: boolean
 }> {
     let requestId: string | null = null
     try {
@@ -401,7 +449,8 @@ export async function refreshApartments(
                     .map(r => r.apartment),
                 source: "api",
                 sourceState: "api",
-                requestId
+                requestId,
+                vendorEnrichmentEnabled: readVendorEnrichmentEnabled(response)
             }
         }
 
@@ -414,7 +463,8 @@ export async function refreshApartments(
                 apartments: payload.data,
                 source: "api",
                 sourceState: "api",
-                requestId
+                requestId,
+                vendorEnrichmentEnabled: readVendorEnrichmentEnabled(response)
             }
         }
 
@@ -422,7 +472,8 @@ export async function refreshApartments(
             apartments: [payload.data],
             source: "api",
             sourceState: "api",
-            requestId
+            requestId,
+            vendorEnrichmentEnabled: readVendorEnrichmentEnabled(response)
         }
     } catch {
         // Fallback: update timestamps in the cached snapshot and return current data.
@@ -458,7 +509,8 @@ export async function refreshApartments(
             apartments: allApartments,
             source: "demo",
             sourceState,
-            requestId
+            requestId,
+            vendorEnrichmentEnabled: false
         }
     }
 }

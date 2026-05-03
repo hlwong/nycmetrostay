@@ -28,7 +28,6 @@ export function useFilters(apartments: Apartment[]): UseFiltersReturn {
     const [sortDimension, setSortDimension] = useState<SortDimension>("score")
     const [selectedIds, setSelectedIds] = useState<number[]>([])
     const [refreshDomains, setRefreshDomains] = useState<RefreshDomain[]>([
-        "vendor",
         "geocode",
         "commute",
         "subway",

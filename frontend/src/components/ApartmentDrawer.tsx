@@ -1,7 +1,16 @@
 import type { KeyboardEvent as ReactKeyboardEvent } from "react"
 import { useEffect, useRef, useState } from "react"
 import { applyVendorSuggestion } from "../apartment-utils"
-import type { ApartmentDraft, DrawerMode, DrawerProvenance } from "../types"
+import {
+    canOpenCommuteInGoogleMaps,
+    canOpenGoogleMapsForApartment
+} from "../googleMaps"
+import type {
+    ApartmentDraft,
+    DrawerMode,
+    DrawerProvenance,
+    RefreshDomain
+} from "../types"
 import {
     computeFinalDecisionScore,
     computeReviewAdjustment,
@@ -42,7 +51,10 @@ function ApartmentDrawer({
     busy,
     mode,
     provenance,
+    commuteDestination,
     onClose,
+    onOpenApartmentGoogleMaps,
+    onOpenCommuteGoogleMaps,
     onRefresh,
     onSave
 }: {
@@ -50,8 +62,11 @@ function ApartmentDrawer({
     busy: boolean
     mode: DrawerMode
     provenance: DrawerProvenance
+    commuteDestination: string
     onClose: () => void
-    onRefresh: (apartmentId: number) => void
+    onOpenApartmentGoogleMaps: (apartmentId: number) => void
+    onOpenCommuteGoogleMaps: (apartmentId: number) => void
+    onRefresh: (apartmentId: number, domains?: RefreshDomain[]) => void
     onSave: (apartment: ApartmentDraft, isNew: boolean) => void
 }) {
     const [draft, setDraft] = useState<ApartmentDraft>(apartment)
@@ -85,6 +100,14 @@ function ApartmentDrawer({
         board: "Board tab",
         map: "Map tab"
     }
+    const refreshDomains =
+        provenance.origin === "map"
+            ? (["map_data"] as RefreshDomain[])
+            : undefined
+    const canOpenApartmentMap = canOpenGoogleMapsForApartment(draft)
+    const canOpenCommuteMap = canOpenCommuteInGoogleMaps(draft, {
+        commuteDestination
+    })
 
     function updateDraft<K extends keyof ApartmentDraft>(
         key: K,
@@ -215,7 +238,9 @@ function ApartmentDrawer({
                                 className="secondary-button"
                                 type="button"
                                 disabled={busy}
-                                onClick={() => onRefresh(apartment.id)}
+                                onClick={() =>
+                                    onRefresh(apartment.id, ["map_data"])
+                                }
                             >
                                 Refresh map data
                             </button>
@@ -628,9 +653,33 @@ function ApartmentDrawer({
                                 <button
                                     className="secondary-button"
                                     type="button"
-                                    onClick={() => onRefresh(draft.id)}
+                                    onClick={() =>
+                                        onRefresh(draft.id, refreshDomains)
+                                    }
                                 >
-                                    Refresh this apartment
+                                    {provenance.origin === "map"
+                                        ? "Refresh map data"
+                                        : "Refresh this apartment"}
+                                </button>
+                                <button
+                                    className="secondary-button"
+                                    type="button"
+                                    onClick={() =>
+                                        onOpenApartmentGoogleMaps(draft.id)
+                                    }
+                                    disabled={!canOpenApartmentMap}
+                                >
+                                    Open in Google Maps
+                                </button>
+                                <button
+                                    className="secondary-button"
+                                    type="button"
+                                    onClick={() =>
+                                        onOpenCommuteGoogleMaps(draft.id)
+                                    }
+                                    disabled={!canOpenCommuteMap}
+                                >
+                                    Open commute in Google Maps
                                 </button>
                                 {draft.vendorSuggestion ? (
                                     <button

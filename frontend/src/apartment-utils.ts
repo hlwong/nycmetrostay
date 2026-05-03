@@ -9,10 +9,10 @@ export function createBlankApartment(nextId: number): ApartmentDraft {
         listingUrl: "",
         sourceName: "",
         sourceListingId: "",
-        rent: 0,
-        bedrooms: 0,
-        bathrooms: 0,
-        squareFeet: 0,
+        rent: null,
+        bedrooms: null,
+        bathrooms: null,
+        squareFeet: null,
         elevator: "unknown",
         laundry: "unknown",
         doorman: "unknown",
@@ -98,10 +98,10 @@ export function applyVendorSuggestion(
         sourceName: apartment.sourceName || suggestion.sourceName,
         sourceListingId:
             apartment.sourceListingId || suggestion.sourceListingId,
-        rent: apartment.rent ?? (suggestion.rent || null),
-        bedrooms: apartment.bedrooms ?? (suggestion.bedrooms || null),
-        bathrooms: apartment.bathrooms ?? (suggestion.bathrooms || null),
-        squareFeet: apartment.squareFeet ?? (suggestion.squareFeet || null),
+        rent: apartment.rent ?? suggestion.rent,
+        bedrooms: apartment.bedrooms ?? suggestion.bedrooms,
+        bathrooms: apartment.bathrooms ?? suggestion.bathrooms,
+        squareFeet: apartment.squareFeet ?? suggestion.squareFeet,
         elevator:
             apartment.elevator === "unknown"
                 ? suggestion.elevator

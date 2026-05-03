@@ -1,15 +1,26 @@
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { createBlankApartment } from "./apartment-utils"
 import type { DataSource } from "./api"
-import { installOperationalTelemetryCapture } from "./api"
-import ApartmentDrawer from "./components/ApartmentDrawer"
 import {
-    formatContextRadiusSummary,
-    renderContextFreshness
-} from "./components/comparison/CellRenderers"
-import ComparisonRow from "./components/comparison/ComparisonRow"
+    emitExternalHandoffTelemetry,
+    emitWorkspaceInteractionTelemetry,
+    installOperationalTelemetryCapture
+} from "./api"
+import ApartmentDrawer from "./components/ApartmentDrawer"
 import MapTab from "./components/MapTab"
 import { PreferencesPanel } from "./components/PreferencesPanel"
-import { defaultVisibleRows } from "./data"
+import { CompareSheet } from "./components/workspace/CompareSheet"
+import { PropertySheet } from "./components/workspace/PropertySheet"
+import {
+    QuickAddForm,
+    type QuickAddValues
+} from "./components/workspace/QuickAddForm"
+import { ResultsPane } from "./components/workspace/ResultsPane"
+import {
+    buildApartmentGoogleMapsUrl,
+    buildCommuteGoogleMapsUrl,
+    buildPoiGoogleMapsUrl
+} from "./googleMaps"
 import { useApartments } from "./hooks/useApartments"
 import { useAppState } from "./hooks/useAppState"
 import { useDrawer } from "./hooks/useDrawer"
@@ -20,47 +31,50 @@ import type {
     ApartmentDraft,
     DrawerOrigin,
     DrawerProvenance,
-    FiltersState,
+    MapPoiPoint,
     Preferences,
     RefreshDomain
 } from "./types"
 import type { SortDimension } from "./workbench"
 import {
-    confidenceLabels,
-    formatMinutes,
-    formatScore,
-    formatTimestamp,
-    getBestAvailableLabel,
-    getBestAvailableScore,
     refreshDomainLabels,
     sortLabels,
-    workflowFilterLabels,
-    workflowLabels
+    workflowFilterLabels
 } from "./workbench"
-
-// Scoring-critical POI categories that directly affect Location Fit.
-// All other categories (bodega, shopping, parks, etc.) are context-only and should be visually muted.
-const scoringCategories = new Set(["grocery", "pharmacy"])
-
-const _defaultFilters: FiltersState = {
-    showRejected: false,
-    hideMustHaveFailures: false,
-    workflowFilter: "all"
-}
 
 interface AppProps {
     initialApartments?: Apartment[]
     initialSource?: DataSource
 }
 
+function openExternalUrl(url: string | null): boolean {
+    if (url == null || typeof window === "undefined") {
+        return false
+    }
+
+    window.open(url, "_blank", "noopener,noreferrer")
+    return true
+}
+
 function App({ initialApartments, initialSource }: AppProps) {
     const { flashMessage, errorState, setFlashMessage, setErrorState } =
         useAppState()
+    const [focusedApartmentId, setFocusedApartmentId] = useState<number | null>(
+        null
+    )
+    const [focusedApartmentOrigin, setFocusedApartmentOrigin] =
+        useState<DrawerOrigin>("board")
+    const [compareApartmentIds, setCompareApartmentIds] = useState<number[]>([])
+    const [compareMode, setCompareMode] = useState(false)
+    const [quickAddOpen, setQuickAddOpen] = useState(false)
+    const [drawerOrigin, setDrawerOrigin] = useState<DrawerOrigin>("board")
+    const [pendingQuickAddAddress, setPendingQuickAddAddress] = useState("")
 
     const {
         apartments,
         dataSource,
         sourceState,
+        vendorEnrichmentEnabled,
         setApartments,
         setDataSource,
         loading,
@@ -81,14 +95,9 @@ function App({ initialApartments, initialSource }: AppProps) {
         filters,
         sortDimension,
         setSortDimension,
-        selectedIds,
         sortedAndFilteredApartments,
-        selectedVisibleIds,
-        selectedCount,
         updateFilter,
-        toggleRefreshDomain,
-        toggleSelectedApartment,
-        toggleSelectVisible
+        toggleRefreshDomain
     } = useFilters(apartments)
 
     const {
@@ -106,8 +115,71 @@ function App({ initialApartments, initialSource }: AppProps) {
         return installOperationalTelemetryCapture()
     }, [])
 
-    const [activeTab, setActiveTab] = useState<"board" | "map">("board")
-    const [drawerOrigin, setDrawerOrigin] = useState<DrawerOrigin>("board")
+    useEffect(() => {
+        if (apartments.length === 0) {
+            setFocusedApartmentId(null)
+            setFocusedApartmentOrigin("board")
+            return
+        }
+
+        const focusedStillExists = apartments.some(
+            apartment => apartment.id === focusedApartmentId
+        )
+        if (!focusedStillExists) {
+            setFocusedApartmentId(
+                sortedAndFilteredApartments[0]?.id ?? apartments[0].id
+            )
+        }
+    }, [apartments, focusedApartmentId, sortedAndFilteredApartments])
+
+    useEffect(() => {
+        setCompareApartmentIds(current =>
+            current.filter(id =>
+                apartments.some(apartment => apartment.id === id)
+            )
+        )
+    }, [apartments])
+
+    useEffect(() => {
+        if (compareMode && compareApartmentIds.length < 2) {
+            setCompareMode(false)
+        }
+    }, [compareApartmentIds, compareMode])
+
+    useEffect(() => {
+        if (pendingQuickAddAddress.trim() === "") {
+            return
+        }
+
+        const createdApartment = apartments.find(
+            apartment =>
+                apartment.addressInput.trim() === pendingQuickAddAddress.trim()
+        )
+        if (createdApartment == null) {
+            return
+        }
+
+        setFocusedApartmentId(createdApartment.id)
+        setFocusedApartmentOrigin("board")
+        setPendingQuickAddAddress("")
+        setQuickAddOpen(false)
+        emitWorkspaceInteractionTelemetry("apartment_focus_changed", {
+            apartment_id: createdApartment.id,
+            source_surface: "quick_add"
+        })
+    }, [apartments, pendingQuickAddAddress])
+
+    const focusedApartment =
+        apartments.find(apartment => apartment.id === focusedApartmentId) ??
+        null
+
+    const comparedApartments = useMemo(
+        () =>
+            sortedAndFilteredApartments.filter(apartment =>
+                compareApartmentIds.includes(apartment.id)
+            ),
+        [compareApartmentIds, sortedAndFilteredApartments]
+    )
 
     const drawerProvenance: DrawerProvenance = {
         origin: drawerOrigin,
@@ -123,15 +195,17 @@ function App({ initialApartments, initialSource }: AppProps) {
         openDrawer(mode, apartmentId)
     }
 
-    // Wire hooks together for App-specific handlers
     async function handleSaveApartment(draft: ApartmentDraft, isNew: boolean) {
         setSaving(true)
         await handleSaveApartmentHook(draft, isNew, closeDrawer)
         setSaving(false)
     }
 
-    async function handleRefresh(apartmentIds: number[]) {
-        await handleRefreshHook(apartmentIds, refreshDomains)
+    async function handleRefresh(
+        apartmentIds: number[],
+        domains: RefreshDomain[] = refreshDomains
+    ) {
+        await handleRefreshHook(apartmentIds, domains)
     }
 
     async function handleRefreshVisible() {
@@ -147,16 +221,132 @@ function App({ initialApartments, initialSource }: AppProps) {
         )
     }
 
+    function handleFocusApartment(apartmentId: number, sourceSurface: string) {
+        setFocusedApartmentId(apartmentId)
+        setFocusedApartmentOrigin(sourceSurface === "map" ? "map" : "board")
+        emitWorkspaceInteractionTelemetry("apartment_focus_changed", {
+            apartment_id: apartmentId,
+            source_surface: sourceSurface
+        })
+    }
+
+    function handleToggleCompare(apartmentId: number) {
+        setCompareApartmentIds(current => {
+            const next = current.includes(apartmentId)
+                ? current.filter(id => id !== apartmentId)
+                : [...current, apartmentId]
+
+            emitWorkspaceInteractionTelemetry("compare_set_changed", {
+                apartment_id: apartmentId,
+                compare_count: next.length,
+                action: current.includes(apartmentId) ? "removed" : "added"
+            })
+
+            return next
+        })
+    }
+
+    function handleEnterCompareMode() {
+        if (compareApartmentIds.length < 2) {
+            return
+        }
+
+        setCompareMode(true)
+        emitWorkspaceInteractionTelemetry("compare_mode_entered", {
+            compare_count: compareApartmentIds.length
+        })
+    }
+
+    function handleExitCompareMode() {
+        setCompareMode(false)
+        emitWorkspaceInteractionTelemetry("compare_mode_exited", {
+            compare_count: compareApartmentIds.length
+        })
+    }
+
+    async function handleQuickAdd(values: QuickAddValues) {
+        const nextId =
+            apartments.reduce(
+                (max, apartment) => Math.max(max, apartment.id),
+                100
+            ) + 1
+        const draft = createBlankApartment(nextId)
+        draft.addressInput = values.addressInput
+        draft.addressNormalized = values.addressInput
+        draft.listingUrl = values.listingUrl
+        draft.rent = values.rent
+        draft.bedrooms = values.bedrooms
+        draft.bathrooms = values.bathrooms
+
+        setPendingQuickAddAddress(values.addressInput)
+        setSaving(true)
+        await handleSaveApartmentHook(draft, true, () => {
+            setQuickAddOpen(false)
+        })
+        setSaving(false)
+    }
+
+    function handleOpenApartmentGoogleMaps(apartmentId: number) {
+        const apartment = apartments.find(item => item.id === apartmentId)
+        if (apartment == null) {
+            return
+        }
+
+        const opened = openExternalUrl(buildApartmentGoogleMapsUrl(apartment))
+        if (opened) {
+            emitExternalHandoffTelemetry("google_maps_handoff", {
+                apartment_id: apartmentId,
+                target_kind: "apartment",
+                source_surface: "property_sheet"
+            })
+        }
+    }
+
+    function handleOpenCommuteGoogleMaps(apartmentId: number) {
+        const apartment = apartments.find(item => item.id === apartmentId)
+        if (apartment == null) {
+            return
+        }
+
+        const opened = openExternalUrl(
+            buildCommuteGoogleMapsUrl(apartment, preferences)
+        )
+        if (opened) {
+            emitExternalHandoffTelemetry("google_maps_handoff", {
+                apartment_id: apartmentId,
+                target_kind: "commute",
+                source_surface: "property_sheet"
+            })
+        }
+    }
+
+    function handleOpenPoiGoogleMaps(point: MapPoiPoint) {
+        const opened = openExternalUrl(buildPoiGoogleMapsUrl(point))
+        if (opened) {
+            emitExternalHandoffTelemetry("google_maps_handoff", {
+                apartment_id: point.apartmentId,
+                target_kind: "poi",
+                source_surface: "property_sheet"
+            })
+        }
+    }
+
+    function handleShowPoi(point: MapPoiPoint) {
+        handleFocusApartment(point.apartmentId, "property_sheet_poi")
+        setFlashMessage(`Map focus will stay on ${point.name}.`)
+    }
+
     return (
-        <div className="app-shell">
-            <header className="page-header">
+        <div className="app-shell workspace-shell-root">
+            <header className="page-header workspace-header">
                 <div>
                     <p className="eyebrow">Desktop Comparison Workbench</p>
-                    <h1>Apartment board</h1>
+                    <h1>Map-first workspace</h1>
                     <p className="page-copy">
-                        Dense side-by-side triage with best-available-score
-                        sorting, rejected apartments hidden by default, and
-                        softer POI context collapsed until you need it.
+                        Keep results, the map, and the selected apartment in
+                        view. This pass favors faster scanning, explicit compare
+                        mode, and Google Maps handoff outside the in-app
+                        renderer.
                     </p>
                 </div>
 
@@ -164,529 +354,250 @@ function App({ initialApartments, initialSource }: AppProps) {
                     <button
                         className="primary-button"
                         type="button"
-                        onClick={() => openDrawerFromOrigin("add")}
+                        onClick={() => setQuickAddOpen(true)}
                     >
-                        Add apartment
+                        Quick add
                     </button>
                     <button
                         className="secondary-button"
                         type="button"
-                        onClick={() => handleRefresh(selectedIds)}
-                        disabled={selectedCount === 0}
+                        onClick={handleRefreshVisible}
+                        disabled={sortedAndFilteredApartments.length === 0}
                     >
-                        Refresh selected ({selectedCount})
-                    </button>
-                </div>
-
-                <div className="tab-bar" role="tablist" aria-label="Views">
-                    <button
-                        className="tab-button"
-                        aria-selected={activeTab === "board"}
-                        role="tab"
-                        type="button"
-                        onClick={() => setActiveTab("board")}
-                    >
-                        Board
-                    </button>
-                    <button
-                        className="tab-button"
-                        aria-selected={activeTab === "map"}
-                        role="tab"
-                        type="button"
-                        onClick={() => setActiveTab("map")}
-                    >
-                        Map
+                        Refresh visible ({sortedAndFilteredApartments.length})
                     </button>
                 </div>
             </header>
 
-            <section
-                className="tab-panel"
-                data-tab="board"
-                hidden={activeTab !== "board"}
-                aria-hidden={activeTab !== "board"}
-            >
-                <section className="top-strip">
-                    <div className="top-strip-card">
-                        <span className="card-label">Default sort</span>
-                        <strong>Best Available Score</strong>
-                        <span>
-                            Final Decision Score, otherwise Search Fit Score
-                        </span>
-                        <span>
-                            Tie-breakers: lower rent, then shorter commute
-                        </span>
-                    </div>
-
-                    <div className="top-strip-card">
-                        <span className="card-label">Source mode</span>
-                        <strong>
-                            {dataSource === "api"
-                                ? "Backend-connected"
-                                : "Frontend fallback dataset"}
-                        </strong>
-                        <span>
-                            {dataSource === "api"
-                                ? "Using live API responses."
-                                : "Using local demo-backed state until backend endpoints exist."}
-                        </span>
-                    </div>
-
-                    <div className="top-strip-card">
-                        <span className="card-label">Visible apartments</span>
-                        <strong>{sortedAndFilteredApartments.length}</strong>
-                        <span>{apartments.length} loaded total</span>
-                        <span>{selectedCount} selected for batch refresh</span>
-                    </div>
-                </section>
-
-                <section
-                    className="getting-started-panel"
-                    aria-label="Getting started"
-                >
-                    <div>
-                        <p className="group-title">Getting started</p>
-                        <h2>Use the board with live providers</h2>
-                        <p className="page-copy getting-started-copy">
-                            Add an address first, then refresh only the domains
-                            you care about. The app stays usable without API
-                            keys, but commute, walking routes, and listing
-                            enrichment improve once provider keys are
-                            configured.
-                        </p>
-                    </div>
-
-                    <ol className="getting-started-list">
-                        <li>
-                            Add `GEOAPIFY_API_KEY`, `GOOGLE_MAPS_API_KEY`,
-                            `OPENROUTESERVICE_API_KEY`, and `RENTCAST_API_KEY`
-                            in `.env` when available.
-                        </li>
-                        <li>
-                            Start the stack with `docker-compose up --build` or
-                            run the backend and frontend locally.
-                        </li>
-                        <li>
-                            Add apartments by address, then use single or batch
-                            refresh to pull in geocoding, commute, subway, and
-                            POI data.
-                        </li>
-                        <li>
-                            Open the drawer to review imported listing details
-                            before applying them to the working apartment
-                            record.
-                        </li>
-                    </ol>
-
-                    <p className="helper-copy">
-                        Full setup instructions live in the repo `README.md`.
-                    </p>
-                </section>
-
-                <section
-                    className="controls-panel"
-                    aria-label="Workbench controls"
-                >
-                    <div className="control-group">
-                        <span className="group-title">Filters</span>
-                        <label>
-                            <input
-                                aria-label="Filter: Show rejected"
-                                type="checkbox"
-                                checked={filters.showRejected}
-                                onChange={event =>
-                                    updateFilter(
-                                        "showRejected",
-                                        event.target.checked
-                                    )
-                                }
-                            />
-                            Show rejected
-                        </label>
-                        <label>
-                            <input
-                                aria-label="Filter: Hide must-have failures"
-                                type="checkbox"
-                                checked={filters.hideMustHaveFailures}
-                                onChange={event =>
-                                    updateFilter(
-                                        "hideMustHaveFailures",
-                                        event.target.checked
-                                    )
-                                }
-                            />
-                            Hide must-have failures
-                        </label>
-                    </div>
-
-                    <div className="control-group">
-                        <span className="group-title">Workflow filter</span>
-                        {(
-                            Object.entries(workflowFilterLabels) as [
-                                keyof typeof workflowFilterLabels,
-                                string
-                            ][]
-                        ).map(([value, label]) => (
-                            <label key={value}>
-                                <input
-                                    aria-label={`Workflow filter: ${label}`}
-                                    checked={filters.workflowFilter === value}
-                                    name="workflow-filter"
-                                    onChange={() =>
-                                        updateFilter("workflowFilter", value)
-                                    }
-                                    type="radio"
-                                />
-                                {label}
-                            </label>
-                        ))}
-                    </div>
-
-                    <div className="control-group">
-                        <span className="group-title">Sort by</span>
-                        <select
-                            aria-label="Sort dimension"
-                            value={sortDimension}
+            <section className="workspace-toolbar">
+                <div className="control-group">
+                    <span className="group-title">Filters</span>
+                    <label>
+                        <input
+                            aria-label="Filter: Show rejected"
+                            type="checkbox"
+                            checked={filters.showRejected}
                             onChange={event =>
-                                setSortDimension(
-                                    event.target.value as SortDimension
+                                updateFilter(
+                                    "showRejected",
+                                    event.target.checked
                                 )
                             }
-                        >
-                            {Object.entries(sortLabels).map(([key, label]) => (
-                                <option key={key} value={key}>
-                                    {label}
-                                </option>
-                            ))}
-                        </select>
-                    </div>
+                        />
+                        Show rejected
+                    </label>
+                    <label>
+                        <input
+                            aria-label="Filter: Hide must-have failures"
+                            type="checkbox"
+                            checked={filters.hideMustHaveFailures}
+                            onChange={event =>
+                                updateFilter(
+                                    "hideMustHaveFailures",
+                                    event.target.checked
+                                )
+                            }
+                        />
+                        Hide must-have failures
+                    </label>
+                </div>
 
-                    <div className="control-group">
-                        <span className="group-title">Refresh domains</span>
-                        {(
-                            [
-                                "vendor",
-                                "geocode",
-                                "commute",
-                                "subway",
-                                "poi"
-                            ] as RefreshDomain[]
-                        ).map(domain => (
-                            <label key={domain}>
-                                <input
-                                    type="checkbox"
-                                    checked={refreshDomains.includes(domain)}
-                                    onChange={() => toggleRefreshDomain(domain)}
-                                />
-                                {refreshDomainLabels[domain]}
-                            </label>
+                <div className="control-group">
+                    <span className="group-title">Workflow filter</span>
+                    {(
+                        Object.entries(workflowFilterLabels) as [
+                            keyof typeof workflowFilterLabels,
+                            string
+                        ][]
+                    ).map(([value, label]) => (
+                        <label key={value}>
+                            <input
+                                aria-label={`Workflow filter: ${label}`}
+                                checked={filters.workflowFilter === value}
+                                name="workflow-filter"
+                                onChange={() =>
+                                    updateFilter("workflowFilter", value)
+                                }
+                                type="radio"
+                            />
+                            {label}
+                        </label>
+                    ))}
+                </div>
+
+                <div className="control-group">
+                    <span className="group-title">Sort by</span>
+                    <select
+                        aria-label="Sort dimension"
+                        value={sortDimension}
+                        onChange={event =>
+                            setSortDimension(
+                                event.target.value as SortDimension
+                            )
+                        }
+                    >
+                        {Object.entries(sortLabels).map(([key, label]) => (
+                            <option key={key} value={key}>
+                                {label}
+                            </option>
                         ))}
-                    </div>
+                    </select>
+                </div>
 
-                    <div className="control-group compact-group">
-                        <span className="group-title">Selection</span>
-                        <button
-                            className="secondary-button"
-                            type="button"
-                            onClick={toggleSelectVisible}
-                        >
-                            {selectedVisibleIds.length ===
-                                sortedAndFilteredApartments.length &&
-                            sortedAndFilteredApartments.length > 0
-                                ? "Clear visible selection"
-                                : "Select visible"}
-                        </button>
-                        <button
-                            className="secondary-button"
-                            type="button"
-                            onClick={handleRefreshVisible}
-                            disabled={sortedAndFilteredApartments.length === 0}
-                        >
-                            Refresh all visible (
-                            {sortedAndFilteredApartments.length})
-                        </button>
-                        <span className="helper-copy">
-                            Default rows: {defaultVisibleRows.length} visible.
-                        </span>
-                    </div>
+                <div className="control-group">
+                    <span className="group-title">Refresh domains</span>
+                    {(
+                        (vendorEnrichmentEnabled
+                            ? ["vendor", "geocode", "commute", "subway", "poi"]
+                            : [
+                                  "geocode",
+                                  "commute",
+                                  "subway",
+                                  "poi"
+                              ]) as RefreshDomain[]
+                    ).map(domain => (
+                        <label key={domain}>
+                            <input
+                                type="checkbox"
+                                checked={refreshDomains.includes(domain)}
+                                onChange={() => toggleRefreshDomain(domain)}
+                            />
+                            {refreshDomainLabels[domain]}
+                        </label>
+                    ))}
+                </div>
+            </section>
+
+            {flashMessage ? (
+                <button
+                    type="button"
+                    className="flash-banner"
+                    onClick={() => setFlashMessage("")}
+                >
+                    {flashMessage}
+                </button>
+            ) : null}
+            {errorState ? (
+                <div
+                    className="flash-banner flash-banner-error"
+                    role="status"
+                    aria-live="polite"
+                >
+                    <span>{errorState.message}</span>
+                    <button
+                        className="secondary-button"
+                        type="button"
+                        onClick={() => errorState.retry?.()}
+                    >
+                        Retry
+                    </button>
+                </div>
+            ) : null}
+
+            <main className="workspace-shell">
+                <div className="workspace-left-rail">
+                    {quickAddOpen ? (
+                        <QuickAddForm
+                            busy={saving}
+                            onCancel={() => {
+                                setQuickAddOpen(false)
+                                setPendingQuickAddAddress("")
+                            }}
+                            onSubmit={handleQuickAdd}
+                        />
+                    ) : null}
+
+                    <ResultsPane
+                        apartments={sortedAndFilteredApartments}
+                        compareApartmentIds={compareApartmentIds}
+                        focusedApartmentId={focusedApartmentId}
+                        onCompareSelected={handleEnterCompareMode}
+                        onFocusApartment={handleFocusApartment}
+                        onRefreshApartment={apartmentId =>
+                            handleRefresh([apartmentId])
+                        }
+                        onToggleCompare={handleToggleCompare}
+                    />
 
                     <PreferencesPanel
                         preferences={preferences}
                         onSave={handleSavePreferencesWrapper}
                     />
-                </section>
+                </div>
 
-                {flashMessage ? (
-                    <button
-                        type="button"
-                        className="flash-banner"
-                        onClick={() => setFlashMessage("")}
-                    >
-                        {flashMessage}
-                    </button>
-                ) : null}
-                {errorState && (
-                    <div
-                        className="flash-banner flash-banner-error"
-                        role="status"
-                        aria-live="polite"
-                        onKeyDown={e => {
-                            if (e.key === "Escape") {
-                                setErrorState(null)
+                <section className="workspace-map-pane">
+                    {loading ? (
+                        <div className="empty-state">Loading workspace…</div>
+                    ) : null}
+                    {!loading && apartments.length === 0 ? (
+                        <div className="empty-state">
+                            No apartments match the current shell.
+                        </div>
+                    ) : null}
+                    <MapTab
+                        apartments={apartments}
+                        dataSource={dataSource}
+                        loading={loading}
+                        onOpenDrawer={(mode, apartmentId) => {
+                            if (apartmentId != null) {
+                                handleFocusApartment(apartmentId, "map")
+                            }
+                            if (mode !== "edit") {
+                                openDrawerFromOrigin(mode, apartmentId, "map")
                             }
                         }}
-                        tabIndex={-1}
-                    >
-                        <span>{errorState.message}</span>
-                        <button
-                            className="secondary-button"
-                            type="button"
-                            onClick={e => {
-                                e.stopPropagation()
-                                errorState.retry?.()
-                            }}
-                        >
-                            Retry
-                        </button>
-                    </div>
+                        onCloseDrawer={closeDrawer}
+                        visible
+                        activeApartmentId={focusedApartmentId}
+                    />
+                </section>
+
+                {compareMode ? (
+                    <CompareSheet
+                        apartments={comparedApartments}
+                        onClose={handleExitCompareMode}
+                        preferences={preferences}
+                    />
+                ) : (
+                    <PropertySheet
+                        apartment={focusedApartment}
+                        compareApartmentIds={compareApartmentIds}
+                        mapApartment={null}
+                        origin={focusedApartmentOrigin}
+                        preferences={preferences}
+                        onClose={() => setFocusedApartmentId(null)}
+                        onEdit={apartmentId =>
+                            openDrawerFromOrigin(
+                                "edit",
+                                apartmentId,
+                                focusedApartmentOrigin
+                            )
+                        }
+                        onOpenApartmentGoogleMaps={
+                            handleOpenApartmentGoogleMaps
+                        }
+                        onOpenCommuteGoogleMaps={handleOpenCommuteGoogleMaps}
+                        onOpenPoiGoogleMaps={handleOpenPoiGoogleMaps}
+                        onOpenReview={apartmentId =>
+                            openDrawerFromOrigin(
+                                "review",
+                                apartmentId,
+                                focusedApartmentOrigin
+                            )
+                        }
+                        onRefresh={apartmentId =>
+                            handleRefresh(
+                                [apartmentId],
+                                focusedApartmentOrigin === "map"
+                                    ? ["map_data"]
+                                    : refreshDomains
+                            )
+                        }
+                        onShowPoi={handleShowPoi}
+                        onToggleCompare={handleToggleCompare}
+                    />
                 )}
-
-                <main className="board-shell">
-                    {loading ? (
-                        <div className="empty-state">
-                            Loading comparison board…
-                        </div>
-                    ) : null}
-                    {!loading && sortedAndFilteredApartments.length === 0 ? (
-                        <div className="empty-state">
-                            No apartments match the current filters.
-                        </div>
-                    ) : null}
-
-                    {!loading && sortedAndFilteredApartments.length > 0 ? (
-                        <div
-                            className="board-grid"
-                            style={{
-                                gridTemplateColumns: `240px repeat(${sortedAndFilteredApartments.length}, minmax(300px, 1fr))`
-                            }}
-                        >
-                            <div className="row-label header-cell">
-                                <span className="eyebrow">Comparison rows</span>
-                                <strong>Default board</strong>
-                                <span>
-                                    Search fit, review state, must-have
-                                    visibility, and core location facts stay
-                                    pinned.
-                                </span>
-                            </div>
-
-                            {sortedAndFilteredApartments.map(
-                                (apartment, index) => (
-                                    <div
-                                        className="apartment-header"
-                                        key={apartment.id}
-                                        data-testid={`apartment-column-${apartment.id}`}
-                                    >
-                                        <div className="header-topline">
-                                            <label className="select-pill">
-                                                <input
-                                                    aria-label={`Select apartment ${apartment.addressInput}`}
-                                                    type="checkbox"
-                                                    checked={selectedIds.includes(
-                                                        apartment.id
-                                                    )}
-                                                    onChange={() =>
-                                                        toggleSelectedApartment(
-                                                            apartment.id
-                                                        )
-                                                    }
-                                                />
-                                                Select
-                                            </label>
-                                            <span
-                                                className={`status-pill status-${apartment.workflowStatus}`}
-                                            >
-                                                {
-                                                    workflowLabels[
-                                                        apartment.workflowStatus
-                                                    ]
-                                                }
-                                            </span>
-                                        </div>
-
-                                        <div>
-                                            <span className="column-index">
-                                                #{index + 1}
-                                            </span>
-                                            <h2>{apartment.addressInput}</h2>
-                                            <div className="score-stack">
-                                                <span className="best-score-label">
-                                                    {getBestAvailableLabel(
-                                                        apartment
-                                                    )}
-                                                </span>
-                                                <strong>
-                                                    {formatScore(
-                                                        getBestAvailableScore(
-                                                            apartment
-                                                        )
-                                                    )}
-                                                </strong>
-                                                <span
-                                                    className={`confidence-pill confidence-${apartment.confidence}`}
-                                                >
-                                                    {
-                                                        confidenceLabels[
-                                                            apartment.confidence
-                                                        ]
-                                                    }
-                                                </span>
-                                            </div>
-                                        </div>
-
-                                        <div className="column-actions">
-                                            <button
-                                                className="secondary-button"
-                                                type="button"
-                                                onClick={() =>
-                                                    handleRefresh([
-                                                        apartment.id
-                                                    ])
-                                                }
-                                            >
-                                                Refresh
-                                            </button>
-                                            <button
-                                                className="secondary-button"
-                                                type="button"
-                                                onClick={() =>
-                                                    openDrawerFromOrigin(
-                                                        "edit",
-                                                        apartment.id
-                                                    )
-                                                }
-                                            >
-                                                Edit
-                                            </button>
-                                            <button
-                                                className="secondary-button"
-                                                type="button"
-                                                onClick={() =>
-                                                    openDrawerFromOrigin(
-                                                        "review",
-                                                        apartment.id
-                                                    )
-                                                }
-                                            >
-                                                Review
-                                            </button>
-                                        </div>
-
-                                        <div className="refresh-meta">
-                                            Last refresh:{" "}
-                                            {formatTimestamp(
-                                                apartment.commuteRefreshedAt ??
-                                                    apartment.vendorRefreshedAt
-                                            )}
-                                        </div>
-                                    </div>
-                                )
-                            )}
-
-                            {defaultVisibleRows.map(rowId => (
-                                <ComparisonRow
-                                    apartmentColumns={
-                                        sortedAndFilteredApartments
-                                    }
-                                    key={rowId}
-                                    selectedPoiRadiusMiles={
-                                        preferences.poiRadiusMiles
-                                    }
-                                    commuteScenario={{
-                                        destination:
-                                            preferences.commuteDestination,
-                                        hour: preferences.commuteArriveByHour,
-                                        minute: preferences.commuteArriveByMinute
-                                    }}
-                                    rowId={rowId}
-                                />
-                            ))}
-
-                            <div className="row-label footer-label">
-                                <strong>Softer POI context</strong>
-                                <span>
-                                    Collapsed by default to keep ranking signals
-                                    dense.
-                                </span>
-                            </div>
-                            {sortedAndFilteredApartments.map(apartment => (
-                                <div
-                                    className="cell footer-cell"
-                                    key={`poi-${apartment.id}`}
-                                >
-                                    <details>
-                                        <summary>
-                                            Open context{" "}
-                                            {formatContextRadiusSummary(
-                                                apartment.computed.poiContext
-                                                    .radiusMiles,
-                                                preferences.poiRadiusMiles
-                                            )}
-                                        </summary>
-                                        {renderContextFreshness(
-                                            apartment,
-                                            preferences.poiRadiusMiles
-                                        )}
-                                        <div className="poi-grid">
-                                            {Object.entries(
-                                                apartment.computed.poiContext
-                                                    .counts
-                                            ).map(([label, count]) => (
-                                                <div
-                                                    key={label}
-                                                    className={`poi-item${scoringCategories.has(label) ? "" : " context-only"}`}
-                                                >
-                                                    <strong>{label}</strong>
-                                                    <span>{count} nearby</span>
-                                                    <span>
-                                                        Nearest:{" "}
-                                                        {formatMinutes(
-                                                            apartment.computed
-                                                                .poiContext
-                                                                .nearestMinutes[
-                                                                label
-                                                            ] ?? null
-                                                        )}
-                                                    </span>
-                                                </div>
-                                            ))}
-                                        </div>
-                                    </details>
-                                </div>
-                            ))}
-                        </div>
-                    ) : null}
-                </main>
-            </section>
-
-            <section
-                className="tab-panel"
-                data-tab="map"
-                hidden={activeTab !== "map"}
-                aria-hidden={activeTab !== "map"}
-            >
-                <MapTab
-                    apartments={apartments}
-                    dataSource={dataSource}
-                    loading={loading}
-                    onOpenDrawer={(mode, apartmentId) =>
-                        openDrawerFromOrigin(mode, apartmentId, "map")
-                    }
-                    onCloseDrawer={closeDrawer}
-                    visible={activeTab === "map"}
-                    activeApartmentId={activeDrawerApartment?.id ?? null}
-                />
-            </section>
+            </main>
 
             {drawerOpen && activeDrawerApartment ? (
                 <ApartmentDrawer
@@ -695,7 +606,12 @@ function App({ initialApartments, initialSource }: AppProps) {
                     mode={drawerMode}
                     provenance={drawerProvenance}
                     onClose={closeDrawer}
-                    onRefresh={apartmentId => handleRefresh([apartmentId])}
+                    onRefresh={(apartmentId, domains) =>
+                        handleRefresh([apartmentId], domains)
+                    }
+                    onOpenApartmentGoogleMaps={handleOpenApartmentGoogleMaps}
+                    onOpenCommuteGoogleMaps={handleOpenCommuteGoogleMaps}
+                    commuteDestination={preferences.commuteDestination}
                     onSave={handleSaveApartment}
                 />
             ) : null}

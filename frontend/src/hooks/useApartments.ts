@@ -16,6 +16,7 @@ export interface UseApartmentsReturn {
     apartments: Apartment[]
     dataSource: DataSource
     sourceState: ApartmentSourceState
+    vendorEnrichmentEnabled: boolean
     setApartments: React.Dispatch<React.SetStateAction<Apartment[]>>
     setDataSource: React.Dispatch<React.SetStateAction<DataSource>>
     loading: boolean
@@ -59,10 +60,11 @@ export function useApartments({
     const [sourceState, setSourceState] = useState<ApartmentSourceState>(
         initialSource ?? "demo"
     )
+    const [vendorEnrichmentEnabled, setVendorEnrichmentEnabled] =
+        useState(false)
     const [loading, setLoading] = useState<boolean>(initialApartments == null)
     const [saving, setSaving] = useState(false)
     const [refreshDomains, setRefreshDomains] = useState<RefreshDomain[]>([
-        "vendor",
         "geocode",
         "commute",
         "subway",
@@ -85,7 +87,8 @@ export function useApartments({
                     apartments: loadedApartments,
                     source,
                     sourceState: loadedSourceState,
-                    requestId
+                    requestId,
+                    vendorEnrichmentEnabled: nextVendorEnrichmentEnabled
                 }) => {
                     emitOperationalTelemetry({
                         event_name: "apartment_load",
@@ -109,6 +112,7 @@ export function useApartments({
                     setApartments(loadedApartments)
                     setDataSource(source)
                     setSourceState(loadedSourceState)
+                    setVendorEnrichmentEnabled(nextVendorEnrichmentEnabled)
                 }
             )
             .finally(() => {
@@ -187,7 +191,8 @@ export function useApartments({
                 apartment,
                 source,
                 sourceState: savedSourceState,
-                requestId
+                requestId,
+                vendorEnrichmentEnabled: nextVendorEnrichmentEnabled
             } = await saveApartment(normalized, isNew)
             emitOperationalTelemetry({
                 event_name: "apartment_save",
@@ -206,6 +211,7 @@ export function useApartments({
             if (source === "api") {
                 setDataSource(source)
                 setSourceState(savedSourceState)
+                setVendorEnrichmentEnabled(nextVendorEnrichmentEnabled)
                 setApartments(current =>
                     isNew
                         ? [...current, apartment]
@@ -260,6 +266,7 @@ export function useApartments({
         setOperationalFlowContext({ flow_name: "refresh" })
         try {
             const result = await refreshApartments(apartmentIds, domains)
+            setVendorEnrichmentEnabled(result.vendorEnrichmentEnabled)
             emitOperationalTelemetry({
                 event_name: "apartment_refresh",
                 flow_name: "refresh",
@@ -338,6 +345,7 @@ export function useApartments({
         apartments,
         dataSource,
         sourceState,
+        vendorEnrichmentEnabled,
         setApartments,
         setDataSource,
         loading,

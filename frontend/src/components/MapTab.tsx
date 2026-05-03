@@ -1,11 +1,20 @@
 import { decode } from "@googlemaps/polyline-codec"
 import L from "leaflet"
-import { createPortal } from "react-dom"
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { DataSource } from "../api"
 import { useMapData } from "../hooks/useMapData"
 import { createCachedTileLayer } from "../map/createCachedTileLayer"
 import { getFreshnessBandFromApartment } from "../map/freshness"
+import {
+    invalidateDivergentMapDataSnapshot,
+    invalidateMapDataSnapshot
+} from "../map/map-data-cache"
+import {
+    buildShellPreviewMapData,
+    hasRenderableApartmentCoordinates,
+    normalizeApartmentIds,
+    reconcileMapDataApartments
+} from "../map/map-shell-contract"
 import type {
     Apartment,
     DrawerMode,
@@ -53,12 +62,7 @@ type MapTabProps = {
     activeApartmentId?: number | null
 }
 
-type MapPoint = { x: number; y: number }
-
-type PoiSelection = {
-    apartmentId: number
-    pointId: number
-}
+type EffectiveMapState = "preview" | "cache" | "api" | "empty"
 
 function formatScore(score: number | null | undefined): string {
     if (score == null || Number.isNaN(score)) {
@@ -78,17 +82,28 @@ function formatPoiLabel(category: MapPoiCategory): string {
     )
 }
 
-function formatSourceState(sourceState: string): string {
+function formatSourceState(sourceState: EffectiveMapState): string {
     switch (sourceState) {
         case "api":
             return "Backend-connected"
         case "cache":
             return "Cached browser snapshot"
-        case "demo":
-            return "Demo fallback"
+        case "preview":
+            return "Local preview"
+        case "empty":
+            return "Backend-connected"
         default:
             return "Unknown"
     }
+}
+
+function escapeHtml(value: string): string {
+    return value
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;")
 }
 
 function computeBounds(
@@ -140,61 +155,11 @@ function computeViewportTarget(
     return computeBounds(apartments)
 }
 
-function buildPath(points: MapPoint[]): string {
-    return points
-        .map(
-            (point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`
-        )
-        .join(" ")
-}
-
-function projectPoint(
-    map: L.Map,
-    latitude: number,
-    longitude: number
-): MapPoint {
-    const projected = map.latLngToContainerPoint([latitude, longitude])
-    return { x: projected.x, y: projected.y }
-}
-
-function getRadiusPixels(
-    map: L.Map,
-    latitude: number,
-    longitude: number,
-    radiusMeters: number
-): number {
-    const center = projectPoint(map, latitude, longitude)
-    const sampleLongitude = longitude + 0.01
-    const sample = projectPoint(map, latitude, sampleLongitude)
-    const sampleDistance = map.distance(
-        [latitude, longitude],
-        [latitude, sampleLongitude]
-    )
-
-    if (sampleDistance <= 0) {
-        return 0
-    }
-
-    const pixelDistance = Math.hypot(sample.x - center.x, sample.y - center.y)
-    return radiusMeters * (pixelDistance / sampleDistance)
-}
-
 function getPoiColor(category: MapPoiCategory): string {
     return (
         POI_CATEGORIES.find(entry => entry.category === category)?.color ??
         "#6b7280"
     )
-}
-
-function getPinScale(mode: MapDetailMode): number {
-    switch (mode) {
-        case "territory":
-            return 1
-        case "neighborhood":
-            return 0.84
-        case "street":
-            return 0.7
-    }
 }
 
 function getPinTone(band: string): string {
@@ -212,14 +177,136 @@ function getPinTone(band: string): string {
     }
 }
 
+function getPinIconSize(mode: MapDetailMode): L.PointExpression {
+    switch (mode) {
+        case "territory":
+            return [208, 84]
+        case "neighborhood":
+            return [184, 76]
+        case "street":
+            return [156, 68]
+    }
+}
+
+function getPinIconAnchor(mode: MapDetailMode): L.PointExpression {
+    switch (mode) {
+        case "territory":
+            return [104, 84]
+        case "neighborhood":
+            return [92, 76]
+        case "street":
+            return [78, 68]
+    }
+}
+
+function createMarkerKeyboardHandler(onActivate: () => void) {
+    return (event: KeyboardEvent) => {
+        if (event.key !== "Enter" && event.key !== " ") {
+            return
+        }
+        event.preventDefault()
+        onActivate()
+    }
+}
+
+function decorateMarkerElement(
+    element: HTMLElement | null,
+    label: string,
+    onActivate: () => void
+): () => void {
+    if (element == null) {
+        return () => {}
+    }
+
+    const handleKeyDown = createMarkerKeyboardHandler(onActivate)
+    element.setAttribute("role", "button")
+    element.setAttribute("aria-label", label)
+    element.tabIndex = 0
+    element.addEventListener("keydown", handleKeyDown)
+
+    return () => {
+        element.removeEventListener("keydown", handleKeyDown)
+    }
+}
+
+function createPoiPopupContent(
+    apartment: MapDataApartment,
+    point: MapDataApartment["poiPoints"][number],
+    onOpenDrawer: (mode: DrawerMode, apartmentId?: number) => void,
+    onClose: () => void
+): HTMLElement {
+    const root = document.createElement("div")
+    root.className = "map-poi-popover"
+
+    const header = document.createElement("div")
+    header.className = "map-poi-popover-header"
+
+    const swatch = document.createElement("span")
+    swatch.className = "map-poi-popover-swatch"
+    swatch.style.background = getPoiColor(point.type)
+    header.appendChild(swatch)
+
+    const headerText = document.createElement("div")
+    const label = document.createElement("span")
+    label.className = "card-label"
+    label.textContent = formatPoiLabel(point.type)
+    const title = document.createElement("strong")
+    title.textContent = point.name
+    headerText.append(label, title)
+    header.appendChild(headerText)
+
+    const closeButton = document.createElement("button")
+    closeButton.className = "map-poi-popover-close"
+    closeButton.type = "button"
+    closeButton.setAttribute("aria-label", "Close POI popover")
+    closeButton.textContent = "×"
+    closeButton.addEventListener("click", () => onClose())
+    header.appendChild(closeButton)
+
+    const meta = document.createElement("div")
+    meta.className = "map-poi-popover-meta"
+    const distance = document.createElement("span")
+    distance.className = "map-poi-popover-distance"
+    distance.textContent = `${formatPoiWalkMinutes(point.distanceM)} min walk`
+    const apartmentLabel = document.createElement("span")
+    apartmentLabel.textContent = apartment.addressInput
+    meta.append(distance, apartmentLabel)
+
+    const actions = document.createElement("div")
+    actions.className = "map-poi-popover-actions"
+
+    const openButton = document.createElement("button")
+    openButton.className = "secondary-button"
+    openButton.type = "button"
+    openButton.textContent = "Open apartment"
+    openButton.addEventListener("click", () => {
+        onOpenDrawer("edit", apartment.id)
+        onClose()
+    })
+
+    const dismissButton = document.createElement("button")
+    dismissButton.className = "secondary-button"
+    dismissButton.type = "button"
+    dismissButton.textContent = "Close"
+    dismissButton.addEventListener("click", () => onClose())
+
+    actions.append(openButton, dismissButton)
+    root.append(header, meta, actions)
+
+    return root
+}
+
 function MapTab({
     apartments,
+    dataSource,
+    loading,
     onOpenDrawer,
+    onCloseDrawer: _onCloseDrawer,
     visible = true,
     activeApartmentId = null
 }: MapTabProps) {
     const {
-        apartments: mapApartments,
+        apartments: rawMapApartments,
         sourceState,
         loading: mapLoading,
         refreshing,
@@ -228,149 +315,116 @@ function MapTab({
     } = useMapData(visible)
     const mapHostRef = useRef<HTMLDivElement | null>(null)
     const mapRef = useRef<L.Map | null>(null)
-    const moveTimerRef = useRef<number | null>(null)
-    const poiPopoverRef = useRef<HTMLDivElement | null>(null)
-    const overlayRootRef = useRef<HTMLDivElement | null>(null)
+    const layerCleanupRef = useRef<(() => void) | null>(null)
     const [mapReady, setMapReady] = useState(false)
-    const [mapSize, setMapSize] = useState({ width: 0, height: 0 })
-    const [viewportBounds, setViewportBounds] = useState<L.LatLngBounds | null>(
-        null
-    )
     const [detailMode, setDetailMode] = useState<MapDetailMode>("territory")
     const [poiToggles, setPoiToggles] = useState(DEFAULT_POI_TOGGLES)
-    const [selectedPoi, setSelectedPoi] = useState<PoiSelection | null>(null)
-    const map = mapRef.current
 
-    const apartmentsWithCoords = useMemo(
-        () =>
-            mapApartments.filter(
-                apartment =>
-                    Number.isFinite(apartment.latitude) &&
-                    Number.isFinite(apartment.longitude)
-            ),
-        [mapApartments]
+    const shellApartmentIds = useMemo(
+        () => normalizeApartmentIds(apartments.map(apartment => apartment.id)),
+        [apartments]
     )
+    const shellPreviewApartments = useMemo(
+        () => buildShellPreviewMapData(apartments),
+        [apartments]
+    )
+    const reconciledMapData = useMemo(
+        () => reconcileMapDataApartments(rawMapApartments, shellApartmentIds),
+        [rawMapApartments, shellApartmentIds]
+    )
+    const hasContractFailure =
+        reconciledMapData.unexpectedApartmentIds.length > 0 ||
+        reconciledMapData.mismatchedPoiApartmentIds.length > 0
+
+    const effectiveState: EffectiveMapState =
+        dataSource !== "api"
+            ? "preview"
+            : sourceState === "demo" || hasContractFailure
+              ? "empty"
+              : reconciledMapData.apartments.length > 0
+                ? sourceState === "cache"
+                    ? "cache"
+                    : "api"
+                : "empty"
+
+    const effectiveApartments = useMemo(() => {
+        if (effectiveState === "preview") {
+            return shellPreviewApartments
+        }
+        if (effectiveState === "cache" || effectiveState === "api") {
+            return reconciledMapData.apartments.filter(
+                hasRenderableApartmentCoordinates
+            )
+        }
+        return []
+    }, [effectiveState, reconciledMapData.apartments, shellPreviewApartments])
+
     const missingCoordinateCount = apartments.filter(
-        apartment =>
-            !Number.isFinite(apartment.latitude) ||
-            !Number.isFinite(apartment.longitude)
+        apartment => !hasRenderableApartmentCoordinates(apartment)
     ).length
     const freshBandLabels = useMemo(
         () =>
             new Map<number, ReturnType<typeof getFreshnessBandFromApartment>>(
-                apartmentsWithCoords.map(apartment => [
+                effectiveApartments.map(apartment => [
                     apartment.id,
                     getFreshnessBandFromApartment(apartment)
                 ])
             ),
-        [apartmentsWithCoords]
+        [effectiveApartments]
     )
     const viewportTargetBounds = useMemo(
-        () =>
-            computeViewportTarget(apartmentsWithCoords, activeApartmentId),
-        [activeApartmentId, apartmentsWithCoords]
+        () => computeViewportTarget(effectiveApartments, activeApartmentId),
+        [activeApartmentId, effectiveApartments]
     )
-    const sourceLabel = formatSourceState(sourceState)
+
+    const sourceLabel = formatSourceState(effectiveState)
     const sourceDetail =
-        sourceState === "cache"
-            ? "Map tiles and pins are reusing the cached browser snapshot."
-            : sourceState === "api"
-              ? "Map data is coming from the live backend snapshot."
-              : "Map data is falling back to demo coordinates."
-    const visiblePoiPoints = useMemo(() => {
-        const points: Array<{
-            apartment: MapDataApartment
-            point: MapDataApartment["poiPoints"][number]
-        }> = []
+        effectiveState === "preview"
+            ? "Showing a local shell preview without backend routes or POIs."
+            : effectiveState === "cache"
+              ? "Rendering the last reconciled backend map snapshot cached in this browser."
+              : effectiveState === "api"
+                ? "Rendering the live backend map snapshot for the current apartments."
+                : "No reconciled backend map snapshot is available for this apartment set yet."
 
-        for (const apartment of apartmentsWithCoords) {
-            for (const point of apartment.poiPoints) {
-                if (!poiToggles[point.type]) {
-                    continue
-                }
-                if (viewportBounds != null) {
-                    const candidate = L.latLng(point.latitude, point.longitude)
-                    if (!viewportBounds.contains(candidate)) {
-                        continue
-                    }
-                }
-                points.push({ apartment, point })
-            }
-        }
+    const refreshDescription =
+        dataSource !== "api"
+            ? "Unavailable while the workspace is using a local shell preview."
+            : hasContractFailure
+              ? "Refresh is paused until the divergent map cache is cleared."
+              : sourceState === "demo" || rawMapApartments.length === 0
+                ? "Waiting for a shell-scoped backend map snapshot."
+                : "Requests map data and replaces the cached snapshot."
 
-        return points
-    }, [apartmentsWithCoords, poiToggles, viewportBounds])
-
-    const selectedPoiPoint = useMemo(() => {
-        if (selectedPoi == null) {
-            return null
-        }
-
-        return (
-            visiblePoiPoints.find(
-                ({ apartment, point }) =>
-                    apartment.id === selectedPoi.apartmentId &&
-                    point.id === selectedPoi.pointId
-            ) ?? null
-        )
-    }, [selectedPoi, visiblePoiPoints])
-
-    const selectedPoiPosition = useMemo(() => {
-        if (map == null || !mapReady || selectedPoiPoint == null) {
-            return null
-        }
-
-        return projectPoint(
-            map,
-            selectedPoiPoint.point.latitude,
-            selectedPoiPoint.point.longitude
-        )
-    }, [map, mapReady, selectedPoiPoint])
+    const effectiveErrorMessage =
+        hasContractFailure && dataSource === "api"
+            ? "Cached map data no longer matches the current apartment set. The stale snapshot was dropped."
+            : dataSource === "api" && sourceState !== "demo"
+              ? errorMessage
+              : null
 
     useEffect(() => {
-        if (selectedPoi != null && selectedPoiPoint == null) {
-            setSelectedPoi(null)
-        }
-    }, [selectedPoi, selectedPoiPoint])
-
-    useEffect(() => {
-        if (selectedPoi == null) {
+        if (!visible || dataSource !== "api") {
             return
         }
 
-        const handlePointerDown = (event: PointerEvent) => {
-            const target = event.target
-            if (!(target instanceof Node)) {
-                return
-            }
-            if (poiPopoverRef.current?.contains(target)) {
-                return
-            }
-            setSelectedPoi(null)
+        if (sourceState === "demo" || hasContractFailure) {
+            void invalidateMapDataSnapshot()
+            return
         }
 
-        const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key === "Escape") {
-                setSelectedPoi(null)
-            }
-        }
-
-        document.addEventListener("pointerdown", handlePointerDown, true)
-        document.addEventListener("keydown", handleKeyDown)
-
-        return () => {
-            document.removeEventListener("pointerdown", handlePointerDown, true)
-            document.removeEventListener("keydown", handleKeyDown)
-        }
-    }, [selectedPoi])
+        void invalidateDivergentMapDataSnapshot(shellApartmentIds)
+    }, [
+        dataSource,
+        hasContractFailure,
+        shellApartmentIds,
+        sourceState,
+        visible
+    ])
 
     useEffect(() => {
-        let cancelled = false
-
         if (!visible || mapRef.current != null || mapHostRef.current == null) {
-            return () => {
-                cancelled = true
-            }
+            return
         }
 
         const map = L.map(mapHostRef.current, {
@@ -387,53 +441,12 @@ function MapTab({
                 maxZoom: 19
             }
         ).addTo(map)
-        const overlayRoot = document.createElement("div")
-        overlayRoot.className = "map-overlay"
-        map.getPanes().overlayPane.appendChild(overlayRoot)
-        // Keep the custom overlay clickable without letting Leaflet treat it
-        // like a map interaction surface.
-        L.DomEvent.disableClickPropagation(overlayRoot)
-        L.DomEvent.disableScrollPropagation(overlayRoot)
-        overlayRootRef.current = overlayRoot
-
-        const syncViewport = () => {
-            if (moveTimerRef.current != null) {
-                window.cancelAnimationFrame(moveTimerRef.current)
-            }
-            moveTimerRef.current = window.requestAnimationFrame(() => {
-                if (cancelled || mapRef.current == null) {
-                    return
-                }
-                setViewportBounds(map.getBounds())
-                const size = map.getSize()
-                setMapSize({ width: size.x, height: size.y })
-            })
-        }
-
-        map.on("moveend", syncViewport)
-        map.on("zoomend", syncViewport)
-        map.on("resize", syncViewport)
-
-        const size = map.getSize()
-        setMapSize({ width: size.x, height: size.y })
-        setViewportBounds(map.getBounds())
+        map.invalidateSize()
         setMapReady(true)
 
         return () => {
-            cancelled = true
-            if (moveTimerRef.current != null) {
-                window.cancelAnimationFrame(moveTimerRef.current)
-                moveTimerRef.current = null
-            }
-            map.off("moveend", syncViewport)
-            map.off("zoomend", syncViewport)
-            map.off("resize", syncViewport)
-            if (overlayRootRef.current?.parentNode != null) {
-                overlayRootRef.current.parentNode.removeChild(
-                    overlayRootRef.current
-                )
-            }
-            overlayRootRef.current = null
+            layerCleanupRef.current?.()
+            layerCleanupRef.current = null
             map.remove()
             mapRef.current = null
             setMapReady(false)
@@ -455,12 +468,8 @@ function MapTab({
                 return
             }
 
-            // Wait for the hidden tab to fully reflow before asking Leaflet to fit.
             map.invalidateSize()
             map.fitBounds(viewportTargetBounds, { padding: [48, 48] })
-            setViewportBounds(map.getBounds())
-            const size = map.getSize()
-            setMapSize({ width: size.x, height: size.y })
         }
 
         firstFrame = window.requestAnimationFrame(() => {
@@ -475,94 +484,181 @@ function MapTab({
     }, [visible, viewportTargetBounds])
 
     useEffect(() => {
-        if (!visible || mapRef.current == null) {
+        const map = mapRef.current
+        if (!visible || map == null || !mapReady) {
+            layerCleanupRef.current?.()
+            layerCleanupRef.current = null
             return
         }
 
-        const map = mapRef.current
-        const size = map.getSize()
-        setMapSize({ width: size.x, height: size.y })
-    }, [visible])
+        layerCleanupRef.current?.()
 
-    const routeOverlay = useMemo(() => {
-        if (!map || !mapReady || detailMode === "territory") {
-            return null
+        const layerRemovers: Array<() => void> = []
+        const cleanupCallbacks: Array<() => void> = []
+
+        const addLayer = <T extends { addTo(map: L.Map): T; remove(): T }>(
+            layer: T
+        ): T => {
+            layer.addTo(map)
+            layerRemovers.push(() => {
+                layer.remove()
+            })
+            return layer
         }
 
-        const paths = apartmentsWithCoords.flatMap(apartment => {
-            const polyline = apartment.routePolyline
-            if (!polyline || polyline.encoded.trim() === "") {
-                return []
+        if (detailMode === "territory") {
+            for (const apartment of effectiveApartments) {
+                addLayer(
+                    L.circle([apartment.latitude, apartment.longitude], {
+                        radius: apartment.commuteMinutes * 0.15 * 1609.34,
+                        className: `map-territory-ring ${freshBandLabels.get(apartment.id) ?? "gray"}`,
+                        interactive: false
+                    })
+                )
             }
+        }
 
-            const decoded = decode(polyline.encoded, polyline.precision)
-            if (decoded.length < 2) {
-                return []
-            }
-
-            const projected = decoded.map(([lat, lng]) =>
-                projectPoint(map, lat, lng)
-            )
-            return [
-                {
-                    id: apartment.id,
-                    path: buildPath(projected),
-                    freshnessBand: freshBandLabels.get(apartment.id) ?? "gray",
-                    title: `${apartment.addressInput} route, ${apartment.commuteMinutes} min`
+        if (detailMode !== "territory") {
+            for (const apartment of effectiveApartments) {
+                const polyline = apartment.routePolyline
+                if (polyline == null || polyline.encoded.trim() === "") {
+                    continue
                 }
-            ]
-        })
 
-        return paths
-    }, [apartmentsWithCoords, detailMode, freshBandLabels, mapReady, map])
+                const decoded = decode(polyline.encoded, polyline.precision)
+                if (decoded.length < 2) {
+                    continue
+                }
 
-    const territoryCircles = useMemo(() => {
-        if (!map || !mapReady || detailMode !== "territory") {
-            return []
+                addLayer(
+                    L.polyline(decoded as L.LatLngExpression[], {
+                        className: `map-route-path ${detailMode === "neighborhood" ? "map-route-dashed" : "map-route-solid"} ${freshBandLabels.get(apartment.id) ?? "gray"}`,
+                        interactive: false
+                    })
+                )
+            }
         }
 
-        return apartmentsWithCoords.map(apartment => {
-            const radiusMeters = apartment.commuteMinutes * 0.15 * 1609.34
-            const center = projectPoint(
-                map,
-                apartment.latitude,
-                apartment.longitude
-            )
-            const radiusPixels = getRadiusPixels(
-                map,
-                apartment.latitude,
-                apartment.longitude,
-                radiusMeters
-            )
+        for (const apartment of effectiveApartments) {
+            const isActive = activeApartmentId === apartment.id
+            const score = formatScore(apartment.finalDecisionScore)
+            const pinClassName = `map-pin ${getPinTone(freshBandLabels.get(apartment.id) ?? "gray")} map-pin-${detailMode}${isActive ? " active" : ""}`
+            const icon = L.divIcon({
+                className: pinClassName,
+                html:
+                    `<span class="map-pin-address">${escapeHtml(
+                        detailMode === "street"
+                            ? (apartment.addressInput.split(",")[0] ??
+                                  apartment.addressInput)
+                            : apartment.addressInput
+                    )}</span>` +
+                    (detailMode !== "street"
+                        ? `<span class="map-pin-score">${escapeHtml(score)}</span>`
+                        : ""),
+                iconSize: getPinIconSize(detailMode),
+                iconAnchor: getPinIconAnchor(detailMode)
+            })
 
-            return {
-                id: apartment.id,
-                center,
-                radiusPixels,
-                freshnessBand: freshBandLabels.get(apartment.id) ?? "gray",
-                title: `${apartment.addressInput} territory, ${apartment.commuteMinutes} min commute`
-            }
-        })
-    }, [apartmentsWithCoords, detailMode, freshBandLabels, mapReady, map])
-
-    const pinPositions = useMemo(() => {
-        if (!map || !mapReady) {
-            return []
+            const marker = addLayer(
+                L.marker([apartment.latitude, apartment.longitude], {
+                    icon,
+                    title:
+                        detailMode === "street"
+                            ? apartment.addressInput
+                            : `${apartment.addressInput} · score ${score}`
+                })
+            )
+            const openDrawer = () => onOpenDrawer("edit", apartment.id)
+            marker.on("click", openDrawer)
+            cleanupCallbacks.push(
+                decorateMarkerElement(
+                    marker.getElement?.() ?? null,
+                    `${apartment.addressInput} pin`,
+                    openDrawer
+                )
+            )
         }
 
-        return apartmentsWithCoords.map(apartment => {
-            const point = projectPoint(
-                map,
-                apartment.latitude,
-                apartment.longitude
-            )
-            return {
-                apartment,
-                point,
-                freshnessBand: freshBandLabels.get(apartment.id) ?? "gray"
+        for (const apartment of effectiveApartments) {
+            for (const point of apartment.poiPoints) {
+                if (!poiToggles[point.type]) {
+                    continue
+                }
+
+                const marker = addLayer(
+                    L.marker([point.latitude, point.longitude], {
+                        icon: L.divIcon({
+                            className: `map-poi-dot poi-${point.type}`,
+                            html: "",
+                            iconSize: [16, 16],
+                            iconAnchor: [8, 8]
+                        }),
+                        title: `${point.name} · ${formatPoiWalkMinutes(point.distanceM)} min`
+                    })
+                )
+                const closePopup = () => {
+                    marker.closePopup()
+                }
+                marker.bindPopup(
+                    createPoiPopupContent(
+                        apartment,
+                        point,
+                        onOpenDrawer,
+                        closePopup
+                    ),
+                    {
+                        closeButton: false,
+                        offset: [0, -12]
+                    }
+                )
+                marker.on("click", () => {
+                    marker.openPopup()
+                })
+                marker.on("popupopen", () => {
+                    const element = marker.getElement?.() ?? null
+                    element?.classList.add("active")
+                })
+                marker.on("popupclose", () => {
+                    const element = marker.getElement?.() ?? null
+                    element?.classList.remove("active")
+                })
+                cleanupCallbacks.push(
+                    decorateMarkerElement(
+                        marker.getElement?.() ?? null,
+                        `${point.name} POI, about ${formatPoiWalkMinutes(
+                            point.distanceM
+                        )} minute walk`,
+                        () => {
+                            marker.openPopup()
+                        }
+                    )
+                )
             }
-        })
-    }, [apartmentsWithCoords, freshBandLabels, mapReady, map])
+        }
+
+        layerCleanupRef.current = () => {
+            for (const cleanup of cleanupCallbacks) {
+                cleanup()
+            }
+            for (const remove of layerRemovers.reverse()) {
+                remove()
+            }
+        }
+
+        return () => {
+            layerCleanupRef.current?.()
+            layerCleanupRef.current = null
+        }
+    }, [
+        activeApartmentId,
+        detailMode,
+        effectiveApartments,
+        freshBandLabels,
+        mapReady,
+        onOpenDrawer,
+        poiToggles,
+        visible
+    ])
 
     const missingCountLabel = `${missingCoordinateCount} apartment${missingCoordinateCount === 1 ? "" : "s"} not shown`
 
@@ -577,19 +673,6 @@ function MapTab({
         void refreshMapData()
     }
 
-    function toggleSelectedPoi(apartmentId: number, pointId: number) {
-        setSelectedPoi(current => {
-            if (
-                current != null &&
-                current.apartmentId === apartmentId &&
-                current.pointId === pointId
-            ) {
-                return null
-            }
-            return { apartmentId, pointId }
-        })
-    }
-
     return (
         <section className="map-panel" aria-label="Interactive map view">
             <section className="top-strip map-summary-strip">
@@ -598,9 +681,9 @@ function MapTab({
                     <strong>{sourceLabel}</strong>
                     <span>{sourceDetail}</span>
                     <span>
-                        {mapLoading
+                        {loading || mapLoading
                             ? "Loading map snapshot…"
-                            : `${apartmentsWithCoords.length} apartments with coordinates`}
+                            : `${effectiveApartments.length} apartments with coordinates`}
                     </span>
                 </div>
 
@@ -620,13 +703,18 @@ function MapTab({
                 <div className="top-strip-card">
                     <span className="card-label">Refresh</span>
                     <strong>Explicit map reload</strong>
-                    <span>
-                        Requests `map_data` and replaces the cached snapshot.
-                    </span>
+                    <span>{refreshDescription}</span>
                     <button
                         className="secondary-button"
                         type="button"
-                        disabled={refreshing || mapLoading}
+                        disabled={
+                            refreshing ||
+                            mapLoading ||
+                            dataSource !== "api" ||
+                            sourceState === "demo" ||
+                            hasContractFailure ||
+                            rawMapApartments.length === 0
+                        }
                         onClick={handleRefresh}
                     >
                         {refreshing ? "Refreshing…" : "Refresh map data"}
@@ -634,9 +722,9 @@ function MapTab({
                 </div>
             </section>
 
-            {errorMessage ? (
+            {effectiveErrorMessage ? (
                 <div className="flash-banner flash-banner-error" role="status">
-                    <span>{errorMessage}</span>
+                    <span>{effectiveErrorMessage}</span>
                 </div>
             ) : null}
 
@@ -699,233 +787,6 @@ function MapTab({
                     aria-label="Leaflet map canvas"
                 />
 
-                {mapReady && mapRef.current != null && overlayRootRef.current != null
-                    ? createPortal(
-                          <>
-                              {territoryCircles.map(circle => (
-                                <svg
-                                    key={circle.id}
-                                    className={`map-territory-circle ${circle.freshnessBand}`}
-                                    width={mapSize.width}
-                                    height={mapSize.height}
-                                viewBox={`0 0 ${mapSize.width} ${mapSize.height}`}
-                            >
-                                <title>{circle.title}</title>
-                                <circle
-                                    cx={circle.center.x}
-                                    cy={circle.center.y}
-                                    r={circle.radiusPixels}
-                                    className={`map-territory-ring ${circle.freshnessBand}`}
-                                />
-                                    </svg>
-                              ))}
-
-                              {routeOverlay != null ? (
-                                  <svg
-                                      className="map-route-overlay"
-                                      width={mapSize.width}
-                                      height={mapSize.height}
-                                      viewBox={`0 0 ${mapSize.width} ${mapSize.height}`}
-                                  >
-                                      <title>Commute route overlay</title>
-                                      {routeOverlay.map(route => (
-                                          <path
-                                              key={route.id}
-                                              d={route.path}
-                                              className={`map-route-path ${detailMode === "neighborhood" ? "map-route-dashed" : "map-route-solid"} ${route.freshnessBand}`}
-                                          >
-                                              <title>{route.title}</title>
-                                          </path>
-                                      ))}
-                                  </svg>
-                              ) : null}
-
-                              {map == null
-                                  ? null
-                                  : visiblePoiPoints.map(({ apartment, point }) => {
-                                        const projected = projectPoint(
-                                            map,
-                                            point.latitude,
-                                            point.longitude
-                                        )
-                                        const categoryColor = getPoiColor(
-                                            point.type
-                                        )
-                                        const walkMinutes =
-                                            formatPoiWalkMinutes(
-                                                point.distanceM
-                                            )
-                                        const isSelected =
-                                            selectedPoi?.apartmentId ===
-                                                apartment.id &&
-                                            selectedPoi?.pointId === point.id
-
-                                        return (
-                                            <button
-                                                key={`${apartment.id}:${point.id}`}
-                                                type="button"
-                                                className={`map-poi-dot poi-${point.type}${isSelected ? " active" : ""}`}
-                                                style={{
-                                                    left: `${projected.x}px`,
-                                                    top: `${projected.y}px`,
-                                                    background: categoryColor
-                                                }}
-                                                aria-label={`${point.name} POI, about ${walkMinutes} minute walk`}
-                                                aria-pressed={isSelected}
-                                                title={`${point.name} · ${walkMinutes} min`}
-                                                onClick={() =>
-                                                    toggleSelectedPoi(
-                                                        apartment.id,
-                                                        point.id
-                                                    )
-                                                }
-                                                onPointerDown={event =>
-                                                    event.stopPropagation()
-                                                }
-                                            >
-                                                <span className="sr-only">
-                                                    {point.name}
-                                                </span>
-                                            </button>
-                                        )
-                                    })}
-
-                              {selectedPoiPoint != null &&
-                              selectedPoiPosition != null ? (
-                                  <div
-                                      ref={poiPopoverRef}
-                                      className="map-poi-popover"
-                                      style={{
-                                          left: `${selectedPoiPosition.x}px`,
-                                          top: `${selectedPoiPosition.y}px`
-                                      }}
-                                  >
-                                      <div className="map-poi-popover-header">
-                                          <span
-                                              className="map-poi-popover-swatch"
-                                              style={{
-                                                  background: getPoiColor(
-                                                      selectedPoiPoint.point
-                                                          .type
-                                                  )
-                                              }}
-                                          />
-                                          <div>
-                                              <span className="card-label">
-                                                  {formatPoiLabel(
-                                                      selectedPoiPoint.point
-                                                          .type
-                                                  )}
-                                              </span>
-                                              <strong>
-                                                  {selectedPoiPoint.point.name}
-                                              </strong>
-                                          </div>
-                                          <button
-                                              className="map-poi-popover-close"
-                                              type="button"
-                                              aria-label="Close POI popover"
-                                              onClick={() =>
-                                                  setSelectedPoi(null)
-                                              }
-                                          >
-                                              ×
-                                          </button>
-                                      </div>
-
-                                      <div className="map-poi-popover-meta">
-                                          <span className="map-poi-popover-distance">
-                                              {formatPoiWalkMinutes(
-                                                  selectedPoiPoint.point
-                                                      .distanceM
-                                              )}{" "}
-                                              min walk
-                                          </span>
-                                          <span>
-                                              {selectedPoiPoint.apartment.addressInput}
-                                          </span>
-                                      </div>
-
-                                      <div className="map-poi-popover-actions">
-                                          <button
-                                              className="secondary-button"
-                                              type="button"
-                                              onClick={() => {
-                                                  onOpenDrawer(
-                                                      "edit",
-                                                      selectedPoiPoint.apartment.id
-                                                  )
-                                                  setSelectedPoi(null)
-                                              }}
-                                          >
-                                              Open apartment
-                                          </button>
-                                          <button
-                                              className="secondary-button"
-                                              type="button"
-                                              onClick={() => setSelectedPoi(null)}
-                                          >
-                                              Close
-                                          </button>
-                                      </div>
-                                  </div>
-                              ) : null}
-
-                              {pinPositions.map(
-                                  ({ apartment, point, freshnessBand }) => {
-                                      const isActive =
-                                          activeApartmentId === apartment.id
-                                      const pinScale = getPinScale(detailMode)
-                                      const score = formatScore(
-                                          apartment.finalDecisionScore
-                                      )
-                                      const title =
-                                          detailMode === "street"
-                                              ? apartment.addressInput
-                                              : `${apartment.addressInput} · score ${score}`
-                                      return (
-                                          <button
-                                              key={apartment.id}
-                                              type="button"
-                                              className={`map-pin ${getPinTone(freshnessBand)} map-pin-${detailMode}${isActive ? " active" : ""}`}
-                                              data-selected={
-                                                  isActive ? "true" : "false"
-                                              }
-                                              style={{
-                                                  left: `${point.x}px`,
-                                                  top: `${point.y}px`,
-                                                  transform: `translate(-50%, -100%) scale(${pinScale})`
-                                              }}
-                                              aria-label={`${apartment.addressInput} pin`}
-                                              title={title}
-                                              onClick={() =>
-                                                  onOpenDrawer(
-                                                      "edit",
-                                                      apartment.id
-                                                  )
-                                              }
-                                          >
-                                              <span className="map-pin-address">
-                                                  {detailMode === "street"
-                                                      ? apartment.addressInput.split(
-                                                            ","
-                                                        )[0]
-                                                      : apartment.addressInput}
-                                              </span>
-                                              {detailMode !== "street" ? (
-                                                  <span className="map-pin-score">
-                                                      {score}
-                                                  </span>
-                                              ) : null}
-                                          </button>
-                                      )
-                                  }
-                              )}
-                          </>,
-                          overlayRootRef.current
-                      )
-                    : null}
-
                 {missingCoordinateCount > 0 ? (
                     <div className="map-missing-badge" role="status">
                         {missingCountLabel}
@@ -935,7 +796,21 @@ function MapTab({
                 {!mapReady && !mapLoading ? (
                     <div className="map-empty-state">
                         <strong>Preparing map canvas</strong>
-                        <span>Loading tile cache and pin overlays.</span>
+                        <span>Loading Leaflet layers and cached tiles.</span>
+                    </div>
+                ) : null}
+
+                {mapReady &&
+                effectiveState === "empty" &&
+                !loading &&
+                !mapLoading ? (
+                    <div className="map-empty-state">
+                        <strong>Map context not ready</strong>
+                        <span>
+                            The current apartments need coordinates or a
+                            reconciled backend map snapshot before this pane can
+                            show routes and nearby places.
+                        </span>
                     </div>
                 ) : null}
             </div>
