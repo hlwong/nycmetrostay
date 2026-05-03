@@ -664,6 +664,104 @@ describe("comparison workbench", () => {
         )
     })
 
+    it("submits the listing url when editing an apartment", async () => {
+        const { user } = await import("@testing-library/user-event").then(
+            ({ default: userEvent }) => ({ user: userEvent.setup() })
+        )
+
+        const listingUrl =
+            "https://streeteasy.com/building/mima-450-west-42nd-street-new_york/39k?featured=1&utm_campaign=rental_listing&utm_medium=share&utm_source=web&lstt=5cz0bfzB37WoCGfeyeHFgIbAmROSLQ29R3pSEmfDoWtmGH_7ce_tUE0wiUE13_PI_DoiHPEgJjA713N2"
+        const apartment: Apartment = {
+            ...demoApartments[0],
+            id: 905,
+            addressInput: "905 Existing Ave, Brooklyn, NY",
+            addressNormalized: "905 Existing Ave, Brooklyn, NY",
+            listingUrl: "",
+            sourceName: "",
+            sourceListingId: ""
+        }
+
+        let submittedApartment: Apartment | null = null
+
+        const fetchSpy = vi
+            .spyOn(global, "fetch")
+            .mockImplementation(async (input, init) => {
+                const url =
+                    typeof input === "string"
+                        ? input
+                        : input instanceof URL
+                          ? input.toString()
+                          : input.url
+                const method = init?.method ?? "GET"
+
+                if (url === "/api/preferences" && method === "GET") {
+                    return new Response(
+                        JSON.stringify({ data: defaultPreferences }),
+                        {
+                            status: 200,
+                            headers: {
+                                "Content-Type": "application/json"
+                            }
+                        }
+                    )
+                }
+
+                if (url === "/api/apartments/905" && method === "PATCH") {
+                    submittedApartment = JSON.parse(
+                        String(init?.body)
+                    ) as Apartment
+                    return new Response(
+                        JSON.stringify({
+                            data: {
+                                ...submittedApartment,
+                                sourceName: "StreetEasy",
+                                sourceListingId: "SE-39K"
+                            }
+                        }),
+                        {
+                            status: 200,
+                            headers: {
+                                "Content-Type": "application/json"
+                            }
+                        }
+                    )
+                }
+
+                throw new Error(`Unexpected fetch: ${method} ${url}`)
+            })
+
+        render(<App initialApartments={[apartment]} initialSource="api" />)
+
+        await user.click(
+            within(screen.getByTestId("apartment-column-905")).getByRole(
+                "button",
+                { name: /^edit$/i }
+            )
+        )
+        await waitFor(() =>
+            expect(screen.getByLabelText("Address")).toHaveFocus()
+        )
+
+        await user.type(screen.getByLabelText("Listing URL"), listingUrl)
+
+        await user.click(
+            within(screen.getByRole("dialog")).getByRole("button", {
+                name: /^save changes$/i
+            })
+        )
+
+        await waitFor(() => expect(submittedApartment).not.toBeNull())
+        expect(submittedApartment?.listingUrl).toBe(listingUrl)
+        expect(fetchSpy).toHaveBeenCalledWith(
+            "/api/apartments/905",
+            expect.objectContaining({
+                method: "PATCH",
+                body: expect.stringContaining(`"listingUrl":"${listingUrl}"`)
+            })
+        )
+        expect(screen.getByText("StreetEasy · SE-39K")).toBeInTheDocument()
+    })
+
     it("shows an error banner and clears it after a failed refresh retry", async () => {
         const { user } = await import("@testing-library/user-event").then(
             ({ default: userEvent }) => ({ user: userEvent.setup() })

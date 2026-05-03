@@ -337,6 +337,119 @@ describe("MapTab", () => {
         expect(document.querySelector(".poi-grocery")).toBeInTheDocument()
     })
 
+    it("toggles POI layers without removing other categories", async () => {
+        idbKeyvalMock.store.set(
+            "nycmetrostay.frontend.map-data.snapshot",
+            cachedMapData
+        )
+
+        render(
+            <MapTab
+                apartments={boardApartments}
+                dataSource="demo"
+                loading={false}
+                onOpenDrawer={vi.fn()}
+                onCloseDrawer={vi.fn()}
+                visible
+                activeApartmentId={101}
+            />
+        )
+
+        await waitFor(() =>
+            expect(
+                screen.getByText("Cached browser snapshot", {
+                    selector: "strong"
+                })
+            ).toBeInTheDocument()
+        )
+
+        expect(
+            document.querySelectorAll(".map-poi-dot.poi-grocery").length
+        ).toBeGreaterThan(0)
+        expect(
+            document.querySelectorAll(".map-poi-dot.poi-subway").length
+        ).toBeGreaterThan(0)
+
+        await screen.getByRole("checkbox", { name: /grocery/i }).click()
+
+        await waitFor(() =>
+            expect(
+                document.querySelectorAll(".map-poi-dot.poi-grocery").length
+            ).toBe(0)
+        )
+        expect(
+            document.querySelectorAll(".map-poi-dot.poi-subway").length
+        ).toBeGreaterThan(0)
+    })
+
+    it("shows a refresh failure banner and keeps the cached map layers visible", async () => {
+        idbKeyvalMock.store.set(
+            "nycmetrostay.frontend.map-data.snapshot",
+            cachedMapData
+        )
+
+        const fetchSpy = vi
+            .spyOn(global, "fetch")
+            .mockImplementation(async (input, init) => {
+                const url =
+                    typeof input === "string"
+                        ? input
+                        : input instanceof URL
+                          ? input.toString()
+                          : input.url
+                const method = init?.method ?? "GET"
+
+                if (
+                    url === "/api/apartments/101/refresh" &&
+                    method === "POST"
+                ) {
+                    return new Response("{}", {
+                        status: 500,
+                        headers: {
+                            "Content-Type": "application/json"
+                        }
+                    })
+                }
+
+                throw new Error(`Unexpected fetch: ${method} ${url}`)
+            })
+
+        render(
+            <MapTab
+                apartments={boardApartments}
+                dataSource="demo"
+                loading={false}
+                onOpenDrawer={vi.fn()}
+                onCloseDrawer={vi.fn()}
+                visible
+                activeApartmentId={101}
+            />
+        )
+
+        await waitFor(() =>
+            expect(
+                screen.getByText("Cached browser snapshot", {
+                    selector: "strong"
+                })
+            ).toBeInTheDocument()
+        )
+
+        await screen.getByRole("button", { name: /refresh map data/i }).click()
+
+        await waitFor(() =>
+            expect(
+                screen.getByText(/failed to refresh map data/i)
+            ).toBeInTheDocument()
+        )
+        expect(fetchSpy).toHaveBeenCalledWith(
+            "/api/apartments/101/refresh",
+            expect.objectContaining({
+                method: "POST"
+            })
+        )
+        expect(document.querySelector(".map-poi-dot")).toBeInTheDocument()
+    })
+
     it("rehydrates from the backend after the cached snapshot is invalidated", async () => {
         idbKeyvalMock.store.set(
             "nycmetrostay.frontend.map-data.snapshot",
