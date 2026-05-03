@@ -8,7 +8,9 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	_ "modernc.org/sqlite"
@@ -20,19 +22,54 @@ type Store struct {
 	db *sql.DB
 }
 
+type dbMetricRegistry struct {
+	mu           sync.Mutex
+	counts       map[string]int64
+	durationCnts map[string]int64
+	durationSums map[string]float64
+}
+
+func newDBMetricRegistry() *dbMetricRegistry {
+	return &dbMetricRegistry{
+		counts:       map[string]int64{},
+		durationCnts: map[string]int64{},
+		durationSums: map[string]float64{},
+	}
+}
+
+var dbMetrics = newDBMetricRegistry()
+
+const requestIDContextKey = "nycmetrostay.request_id"
+
+type dbLogEvent struct {
+	Level      string `json:"level"`
+	Component  string `json:"component"`
+	Operation  string `json:"operation"`
+	RequestID  string `json:"request_id,omitempty"`
+	DurationMS int64  `json:"duration_ms,omitempty"`
+	Error      string `json:"error,omitempty"`
+}
+
 func Open(path string) (*Store, error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+	start := time.Now()
+	var err error
+	defer func() {
+		observeDB(context.Background(), "open", start, err)
+	}()
+	if mkErr := os.MkdirAll(filepath.Dir(path), 0o755); mkErr != nil {
+		err = mkErr
 		return nil, err
 	}
-	db, err := sql.Open("sqlite", path)
+	db, openErr := sql.Open("sqlite", path)
+	err = openErr
 	if err != nil {
 		return nil, err
 	}
 	store := &Store{db: db}
-	if err := store.migrate(context.Background()); err != nil {
+	if err = store.migrate(context.Background()); err != nil {
 		return nil, err
 	}
-	if err := store.ensurePreferences(context.Background()); err != nil {
+	if err = store.ensurePreferences(context.Background()); err != nil {
 		return nil, err
 	}
 	return store, nil
@@ -41,6 +78,11 @@ func Open(path string) (*Store, error) {
 func (s *Store) Close() error { return s.db.Close() }
 
 func (s *Store) migrate(ctx context.Context) error {
+	start := time.Now()
+	var err error
+	defer func() {
+		observeDB(ctx, "migrate", start, err)
+	}()
 	stmts := []string{
 		`create table if not exists apartments (
 			id integer primary key autoincrement,
@@ -123,7 +165,8 @@ func (s *Store) migrate(ctx context.Context) error {
 		`create index if not exists idx_poi_points_apartment_id on poi_points(apartment_id)`,
 	}
 	for _, stmt := range stmts {
-		if _, err := s.db.ExecContext(ctx, stmt); err != nil {
+		if _, execErr := s.db.ExecContext(ctx, stmt); execErr != nil {
+			err = execErr
 			return err
 		}
 	}
@@ -135,7 +178,8 @@ func (s *Store) migrate(ctx context.Context) error {
 		`alter table apartments add column poi_scoring_refreshed_at text`,
 		`alter table apartments add column poi_display_refreshed_at text`,
 	} {
-		if err := s.execIfMissingColumn(ctx, "apartments", stmt); err != nil {
+		if execErr := s.execIfMissingColumn(ctx, "apartments", stmt); execErr != nil {
+			err = execErr
 			return err
 		}
 	}
@@ -172,8 +216,13 @@ func (s *Store) execIfMissingColumn(ctx context.Context, tableName, stmt string)
 }
 
 func (s *Store) ensurePreferences(ctx context.Context) error {
+	start := time.Now()
+	var err error
+	defer func() {
+		observeDB(ctx, "ensure_preferences", start, err)
+	}()
 	var count int
-	if err := s.db.QueryRowContext(ctx, `select count(*) from preferences where id = 1`).Scan(&count); err != nil {
+	if err = s.db.QueryRowContext(ctx, `select count(*) from preferences where id = 1`).Scan(&count); err != nil {
 		return err
 	}
 	if count > 0 {
@@ -184,7 +233,12 @@ func (s *Store) ensurePreferences(ctx context.Context) error {
 }
 
 func (s *Store) SavePreferences(ctx context.Context, prefs models.Preferences) error {
-	_, err := s.db.ExecContext(ctx, `insert into preferences (
+	start := time.Now()
+	var err error
+	defer func() {
+		observeDB(ctx, "save_preferences", start, err)
+	}()
+	_, err = s.db.ExecContext(ctx, `insert into preferences (
 		id, budget_min, budget_max, square_feet_min, square_feet_ideal, bedrooms_min, bedrooms_max, bathrooms_min, bathrooms_max,
 		elevator_importance, laundry_importance, laundry_in_unit_preferred, doorman_importance, live_in_super_importance, dishwasher_importance,
 		poi_radius_miles, commute_destination, commute_arrive_by_hour, commute_arrive_by_minute
@@ -216,12 +270,17 @@ func (s *Store) SavePreferences(ctx context.Context, prefs models.Preferences) e
 }
 
 func (s *Store) GetPreferences(ctx context.Context) (models.Preferences, error) {
+	start := time.Now()
+	var err error
+	defer func() {
+		observeDB(ctx, "get_preferences", start, err)
+	}()
 	row := s.db.QueryRowContext(ctx, `select budget_min, budget_max, square_feet_min, square_feet_ideal, bedrooms_min, bedrooms_max, bathrooms_min, bathrooms_max,
 		elevator_importance, laundry_importance, laundry_in_unit_preferred, doorman_importance, live_in_super_importance, dishwasher_importance,
 		poi_radius_miles, commute_destination, commute_arrive_by_hour, commute_arrive_by_minute from preferences where id = 1`)
 	prefs := models.Preferences{}
 	var laundryPref int
-	err := row.Scan(&prefs.BudgetMin, &prefs.BudgetMax, &prefs.SquareFeetMin, &prefs.SquareFeetIdeal, &prefs.BedroomsMin, &prefs.BedroomsMax,
+	err = row.Scan(&prefs.BudgetMin, &prefs.BudgetMax, &prefs.SquareFeetMin, &prefs.SquareFeetIdeal, &prefs.BedroomsMin, &prefs.BedroomsMax,
 		&prefs.BathroomsMin, &prefs.BathroomsMax, &prefs.ElevatorImportance, &prefs.LaundryImportance, &laundryPref,
 		&prefs.DoormanImportance, &prefs.LiveInSuperImportance, &prefs.DishwasherImportance, &prefs.POIRadiusMiles,
 		&prefs.CommuteDestination, &prefs.CommuteArriveByHour, &prefs.CommuteArriveByMinute)
@@ -230,6 +289,11 @@ func (s *Store) GetPreferences(ctx context.Context) (models.Preferences, error) 
 }
 
 func (s *Store) CreateApartment(ctx context.Context, apartment *models.Apartment) (int64, error) {
+	start := time.Now()
+	var err error
+	defer func() {
+		observeDB(ctx, "create_apartment", start, err)
+	}()
 	if apartment.WorkflowStatus == "" {
 		apartment.WorkflowStatus = models.WorkflowNew
 	}
@@ -250,7 +314,8 @@ func (s *Store) CreateApartment(ctx context.Context, apartment *models.Apartment
 	}
 	positive, _ := json.Marshal(apartment.PositiveTags)
 	warnings, _ := json.Marshal(apartment.WarningTags)
-	res, err := s.db.ExecContext(ctx, `insert into apartments (
+	var res sql.Result
+	res, err = s.db.ExecContext(ctx, `insert into apartments (
 		address_input, address_normalized, listing_url, source_name, source_listing_id, rent, bedrooms, bathrooms, square_feet,
 		elevator, laundry, doorman, live_in_super, dishwasher, latitude, longitude,
 		vendor_payload_json, geocode_payload_json, commute_payload_json, subway_payload_json, poi_payload_json, subway_scoring_payload_json, poi_scoring_payload_json, poi_display_payload_json,
@@ -277,9 +342,14 @@ func (s *Store) CreateApartment(ctx context.Context, apartment *models.Apartment
 }
 
 func (s *Store) SaveApartment(ctx context.Context, apartment *models.Apartment) error {
+	start := time.Now()
+	var err error
+	defer func() {
+		observeDB(ctx, "save_apartment", start, err)
+	}()
 	positive, _ := json.Marshal(apartment.PositiveTags)
 	warnings, _ := json.Marshal(apartment.WarningTags)
-	_, err := s.db.ExecContext(ctx, `update apartments set
+	_, err = s.db.ExecContext(ctx, `update apartments set
 		address_input=?, address_normalized=?, listing_url=?, source_name=?, source_listing_id=?, rent=?, bedrooms=?, bathrooms=?, square_feet=?,
 		elevator=?, laundry=?, doorman=?, live_in_super=?, dishwasher=?, latitude=?, longitude=?,
 		vendor_payload_json=?, geocode_payload_json=?, commute_payload_json=?, subway_payload_json=?, poi_payload_json=?, subway_scoring_payload_json=?, poi_scoring_payload_json=?, poi_display_payload_json=?,
@@ -301,6 +371,11 @@ func (s *Store) SaveApartment(ctx context.Context, apartment *models.Apartment) 
 }
 
 func (s *Store) GetApartment(ctx context.Context, id int64) (*models.Apartment, error) {
+	start := time.Now()
+	var err error
+	defer func() {
+		observeDB(ctx, "get_apartment", start, err)
+	}()
 	row := s.db.QueryRowContext(ctx, `select id, address_input, address_normalized, listing_url, source_name, source_listing_id, rent, bedrooms, bathrooms, square_feet,
 		elevator, laundry, doorman, live_in_super, dishwasher, latitude, longitude,
 		vendor_payload_json, geocode_payload_json, commute_payload_json, subway_payload_json, poi_payload_json, subway_scoring_payload_json, poi_scoring_payload_json, poi_display_payload_json,
@@ -321,6 +396,11 @@ func (s *Store) GetApartment(ctx context.Context, id int64) (*models.Apartment, 
 }
 
 func (s *Store) ListApartments(ctx context.Context) ([]models.Apartment, error) {
+	start := time.Now()
+	var err error
+	defer func() {
+		observeDB(ctx, "list_apartments", start, err)
+	}()
 	rows, err := s.db.QueryContext(ctx, `select id, address_input, address_normalized, listing_url, source_name, source_listing_id, rent, bedrooms, bathrooms, square_feet,
 		elevator, laundry, doorman, live_in_super, dishwasher, latitude, longitude,
 		vendor_payload_json, geocode_payload_json, commute_payload_json, subway_payload_json, poi_payload_json, subway_scoring_payload_json, poi_scoring_payload_json, poi_display_payload_json,
@@ -346,6 +426,11 @@ func (s *Store) ListApartments(ctx context.Context) ([]models.Apartment, error) 
 }
 
 func (s *Store) InsertPOIPoints(ctx context.Context, apartmentID int64, points []models.POIPoint) error {
+	start := time.Now()
+	var err error
+	defer func() {
+		observeDB(ctx, "insert_poi_points", start, err)
+	}()
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return err
@@ -377,6 +462,11 @@ func (s *Store) InsertPOIPoints(ctx context.Context, apartmentID int64, points [
 }
 
 func (s *Store) GetPOIPoints(ctx context.Context, apartmentID int64) ([]models.POIPoint, error) {
+	start := time.Now()
+	var err error
+	defer func() {
+		observeDB(ctx, "get_poi_points", start, err)
+	}()
 	rows, err := s.db.QueryContext(ctx, `select id, apartment_id, name, type, latitude, longitude, distance_m, osm_id
 		from poi_points where apartment_id = ? order by distance_m asc, id asc`, apartmentID)
 	if err != nil {
@@ -398,18 +488,28 @@ func (s *Store) GetPOIPoints(ctx context.Context, apartmentID int64) ([]models.P
 }
 
 func (s *Store) UpdateRoutePolyline(ctx context.Context, apartmentID int64, polylineJSON json.RawMessage) error {
+	start := time.Now()
+	var err error
+	defer func() {
+		observeDB(ctx, "update_route_polyline", start, err)
+	}()
 	value := nullableStringValue(string(polylineJSON))
 	if len(polylineJSON) == 0 {
 		value = nil
 	}
-	_, err := s.db.ExecContext(ctx, `update apartments set route_polyline = ? where id = ?`, value, apartmentID)
+	_, err = s.db.ExecContext(ctx, `update apartments set route_polyline = ? where id = ?`, value, apartmentID)
 	return err
 }
 
 func (s *Store) GetRoutePolyline(ctx context.Context, apartmentID int64) (json.RawMessage, error) {
+	start := time.Now()
+	var err error
+	defer func() {
+		observeDB(ctx, "get_route_polyline", start, err)
+	}()
 	row := s.db.QueryRowContext(ctx, `select route_polyline from apartments where id = ?`, apartmentID)
 	var value sql.NullString
-	if err := row.Scan(&value); err != nil {
+	if err = row.Scan(&value); err != nil {
 		return nil, err
 	}
 	if !value.Valid || strings.TrimSpace(value.String) == "" {
@@ -419,6 +519,11 @@ func (s *Store) GetRoutePolyline(ctx context.Context, apartmentID int64) (json.R
 }
 
 func (s *Store) GetMapData(ctx context.Context) ([]models.MapDataApartment, error) {
+	start := time.Now()
+	var err error
+	defer func() {
+		observeDB(ctx, "get_map_data", start, err)
+	}()
 	apartments, err := s.ListApartments(ctx)
 	if err != nil {
 		return nil, err
@@ -587,4 +692,114 @@ func ParseID(value string) (int64, error) {
 	var id int64
 	_, err := fmt.Sscan(value, &id)
 	return id, err
+}
+
+func observeDB(ctx context.Context, operation string, start time.Time, err error) {
+	status := "ok"
+	if err != nil {
+		status = "error"
+		writeDBLog(dbLogEvent{
+			Level:      "error",
+			Component:  "data",
+			Operation:  operation,
+			RequestID:  requestIDFromContext(ctx),
+			DurationMS: time.Since(start).Milliseconds(),
+			Error:      err.Error(),
+		})
+	}
+	labels := map[string]string{"operation": operation, "status": status}
+	dbMetrics.observeCounter("nycmetrostay_db_operations_total", labels)
+	dbMetrics.observeDuration("nycmetrostay_db_operation_duration_seconds", labels, time.Since(start))
+}
+
+func requestIDFromContext(ctx context.Context) string {
+	value := ctx.Value(requestIDContextKey)
+	if text, ok := value.(string); ok {
+		return text
+	}
+	return ""
+}
+
+func writeDBLog(entry dbLogEvent) {
+	encoded, err := json.Marshal(entry)
+	if err != nil {
+		return
+	}
+	_, _ = os.Stdout.Write(append(encoded, '\n'))
+}
+
+func MetricsText() string {
+	return dbMetrics.render("nycmetrostay_db_operations_total", "SQLite operation counts by operation and status") +
+		dbMetrics.renderDuration("nycmetrostay_db_operation_duration_seconds", "SQLite operation latency in seconds")
+}
+
+func (r *dbMetricRegistry) observeCounter(name string, labels map[string]string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.counts[metricKey(name, labels)]++
+}
+
+func (r *dbMetricRegistry) observeDuration(name string, labels map[string]string, duration time.Duration) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	key := metricKey(name, labels)
+	r.durationCnts[key]++
+	r.durationSums[key] += duration.Seconds()
+}
+
+func (r *dbMetricRegistry) render(baseName string, help string) string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var keys []string
+	for key := range r.counts {
+		if strings.HasPrefix(key, baseName+"|") {
+			keys = append(keys, key)
+		}
+	}
+	sort.Strings(keys)
+	var b strings.Builder
+	fmt.Fprintf(&b, "# HELP %s %s\n", baseName, help)
+	fmt.Fprintf(&b, "# TYPE %s counter\n", baseName)
+	for _, key := range keys {
+		labels := strings.TrimPrefix(key, baseName+"|")
+		fmt.Fprintf(&b, "%s{%s} %d\n", baseName, labels, r.counts[key])
+	}
+	return b.String()
+}
+
+func (r *dbMetricRegistry) renderDuration(baseName string, help string) string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var keys []string
+	for key := range r.durationCnts {
+		if strings.HasPrefix(key, baseName+"|") {
+			keys = append(keys, key)
+		}
+	}
+	sort.Strings(keys)
+	var b strings.Builder
+	fmt.Fprintf(&b, "# HELP %s %s\n", baseName, help)
+	fmt.Fprintf(&b, "# TYPE %s summary\n", baseName)
+	for _, key := range keys {
+		labels := strings.TrimPrefix(key, baseName+"|")
+		fmt.Fprintf(&b, "%s_count{%s} %d\n", baseName, labels, r.durationCnts[key])
+		fmt.Fprintf(&b, "%s_sum{%s} %.6f\n", baseName, labels, r.durationSums[key])
+	}
+	return b.String()
+}
+
+func metricKey(name string, labels map[string]string) string {
+	if len(labels) == 0 {
+		return name + "|"
+	}
+	keys := make([]string, 0, len(labels))
+	for key := range labels {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	parts := make([]string, 0, len(keys))
+	for _, key := range keys {
+		parts = append(parts, fmt.Sprintf("%s=%q", key, labels[key]))
+	}
+	return name + "|" + strings.Join(parts, ",")
 }

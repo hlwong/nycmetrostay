@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -35,6 +36,66 @@ func TestCreateApartmentDoesNotAutoRefresh(t *testing.T) {
 	}
 	if payload.Data.VendorRefreshedAt != nil || payload.Data.GeocodedAt != nil || payload.Data.CommuteRefreshedAt != nil {
 		t.Fatalf("expected no automatic refresh timestamps on create")
+	}
+}
+
+func TestAPIRoutesExposeRequestIDHeader(t *testing.T) {
+	server := newTestServer(t)
+	req := httptest.NewRequest(http.MethodGet, "/api/preferences", nil)
+	rec := httptest.NewRecorder()
+
+	server.Handler().ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+	if got := strings.TrimSpace(rec.Header().Get("X-Request-Id")); got == "" {
+		t.Fatalf("expected X-Request-Id response header")
+	}
+	var payload struct {
+		Data models.Preferences `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+}
+
+func TestTelemetryIngestAndMetricsExposeOperationalFamilies(t *testing.T) {
+	server := newTestServer(t)
+	telemetryBody := bytes.NewBufferString(`{"event_name":"apartment_save","flow_name":"apartment_save","outcome":"success","context":"saved apartment","request_id":"req-123"}`)
+	telemetryReq := httptest.NewRequest(http.MethodPost, "/api/telemetry", telemetryBody)
+	telemetryReq.Header.Set("X-Request-Id", "req-123")
+	telemetryRec := httptest.NewRecorder()
+
+	server.Handler().ServeHTTP(telemetryRec, telemetryReq)
+
+	if telemetryRec.Code != http.StatusNoContent {
+		t.Fatalf("expected 204, got %d", telemetryRec.Code)
+	}
+	if got := strings.TrimSpace(telemetryRec.Header().Get("X-Request-Id")); got != "req-123" {
+		t.Fatalf("expected telemetry request to preserve request id, got %q", got)
+	}
+
+	metricsReq := httptest.NewRequest(http.MethodGet, "/metrics", nil)
+	metricsRec := httptest.NewRecorder()
+	server.Handler().ServeHTTP(metricsRec, metricsReq)
+
+	if metricsRec.Code != http.StatusOK {
+		t.Fatalf("expected 200 from /metrics, got %d", metricsRec.Code)
+	}
+	body := metricsRec.Body.String()
+	for _, expected := range []string{
+		"nycmetrostay_http_requests_total",
+		"nycmetrostay_http_request_duration_seconds",
+		"nycmetrostay_db_operations_total",
+		"nycmetrostay_db_operation_duration_seconds",
+		"nycmetrostay_provider_calls_total",
+		"nycmetrostay_provider_call_duration_seconds",
+		"nycmetrostay_frontend_telemetry_total{flow=\"apartment_save\",outcome=\"success\"} 1",
+	} {
+		if !strings.Contains(body, expected) {
+			t.Fatalf("expected metrics output to contain %q\n%s", expected, body)
+		}
 	}
 }
 

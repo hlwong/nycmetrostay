@@ -1,6 +1,6 @@
-# Map architecture docs
+# Architecture docs
 
-Architecture notes for the map stack.
+Architecture notes for the map stack and observability stack.
 
 ## Start here
 
@@ -10,6 +10,7 @@ Architecture notes for the map stack.
 - [`map-data-storage.md`](./map-data-storage.md) — backend spatial retention and DTO contract
 - [`interactive-map-view.md`](./interactive-map-view.md) — Leaflet rendering, pins, POIs, and routes
 - [`map-stack-review-checklist.md`](./map-stack-review-checklist.md) — pre-merge pressure checklist
+- [`observability-stack.md`](./observability-stack.md) — operational metrics, logs, and optional Grafana
 
 ## Mental model
 

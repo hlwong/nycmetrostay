@@ -1,7 +1,14 @@
+import type React from "react"
 import { useEffect, useState } from "react"
 import { normalizeApartment } from "../apartment-utils"
 import type { ApartmentSourceState, DataSource } from "../api"
-import { loadApartments, refreshApartments, saveApartment } from "../api"
+import {
+    emitOperationalTelemetry,
+    loadApartments,
+    refreshApartments,
+    saveApartment,
+    setOperationalFlowContext
+} from "../api"
 import { invalidateMapDataSnapshot } from "../map/map-data-cache"
 import type { Apartment, ApartmentDraft, RefreshDomain } from "../types"
 
@@ -9,11 +16,13 @@ export interface UseApartmentsReturn {
     apartments: Apartment[]
     dataSource: DataSource
     sourceState: ApartmentSourceState
+    setApartments: React.Dispatch<React.SetStateAction<Apartment[]>>
+    setDataSource: React.Dispatch<React.SetStateAction<DataSource>>
     loading: boolean
     saving: boolean
-    setSaving: (saving: boolean) => void
+    setSaving: React.Dispatch<React.SetStateAction<boolean>>
     refreshDomains: RefreshDomain[]
-    setRefreshDomains: (domains: RefreshDomain[]) => void
+    setRefreshDomains: React.Dispatch<React.SetStateAction<RefreshDomain[]>>
     handleSaveApartment: (
         draft: ApartmentDraft,
         isNew: boolean,
@@ -68,14 +77,31 @@ export function useApartments({
 
         let cancelled = false
         setLoading(true)
+        setOperationalFlowContext({ flow_name: "apartment_load" })
 
         loadApartments()
             .then(
                 ({
                     apartments: loadedApartments,
                     source,
-                    sourceState: loadedSourceState
+                    sourceState: loadedSourceState,
+                    requestId
                 }) => {
+                    emitOperationalTelemetry({
+                        event_name: "apartment_load",
+                        flow_name: "apartment_load",
+                        outcome: source === "api" ? "success" : "fallback",
+                        request_id: requestId,
+                        context: {
+                            source_state: loadedSourceState,
+                            source
+                        }
+                    })
+                    setOperationalFlowContext({
+                        flow_name: "apartment_load",
+                        request_id: requestId
+                    })
+
                     if (cancelled) {
                         return
                     }
@@ -89,10 +115,12 @@ export function useApartments({
                 if (!cancelled) {
                     setLoading(false)
                 }
+                setOperationalFlowContext(null)
             })
 
         return () => {
             cancelled = true
+            setOperationalFlowContext(null)
         }
     }, [initialApartments])
 
@@ -125,6 +153,16 @@ export function useApartments({
                 [apartmentId],
                 ["geocode", "poi"]
             )
+            emitOperationalTelemetry({
+                event_name: "apartment_refresh",
+                flow_name: "refresh",
+                outcome: result.source === "api" ? "success" : "fallback",
+                request_id: result.requestId,
+                context: {
+                    apartment_count: 1,
+                    source_state: result.sourceState
+                }
+            })
             if (result.source === "api") {
                 applyRefreshedApartments(result.apartments, result.sourceState)
             }
@@ -141,14 +179,30 @@ export function useApartments({
         closeDrawer: () => void
     ) {
         setSaving(true)
+        setOperationalFlowContext({ flow_name: "apartment_save" })
 
         try {
             const normalized = normalizeApartment(draft)
             const {
                 apartment,
                 source,
-                sourceState: savedSourceState
+                sourceState: savedSourceState,
+                requestId
             } = await saveApartment(normalized, isNew)
+            emitOperationalTelemetry({
+                event_name: "apartment_save",
+                flow_name: "apartment_save",
+                outcome: source === "api" ? "success" : "fallback",
+                request_id: requestId,
+                context: {
+                    source_state: savedSourceState,
+                    is_new: isNew
+                }
+            })
+            setOperationalFlowContext({
+                flow_name: "apartment_save",
+                request_id: requestId
+            })
             if (source === "api") {
                 setDataSource(source)
                 setSourceState(savedSourceState)
@@ -177,12 +231,21 @@ export function useApartments({
                 retry: () => handleSaveApartment(draft, isNew, closeDrawer)
             })
         } catch {
+            emitOperationalTelemetry({
+                event_name: "apartment_save",
+                flow_name: "apartment_save",
+                outcome: "failure",
+                context: {
+                    is_new: isNew
+                }
+            })
             setErrorState({
                 message: `Failed to ${isNew ? "add" : "update"} apartment. Please try again.`,
                 retry: () => handleSaveApartment(draft, isNew, closeDrawer)
             })
         } finally {
             setSaving(false)
+            setOperationalFlowContext(null)
         }
     }
 
@@ -194,8 +257,31 @@ export function useApartments({
             return
         }
 
+        setOperationalFlowContext({ flow_name: "refresh" })
         try {
             const result = await refreshApartments(apartmentIds, domains)
+            emitOperationalTelemetry({
+                event_name: "apartment_refresh",
+                flow_name: "refresh",
+                outcome:
+                    result.source === "api"
+                        ? result.results?.some(item => !item.success)
+                            ? "failure"
+                            : "success"
+                        : "fallback",
+                request_id: result.requestId,
+                context: {
+                    apartment_count: apartmentIds.length,
+                    failed_count:
+                        result.results?.filter(item => !item.success).length ??
+                        0,
+                    source_state: result.sourceState
+                }
+            })
+            setOperationalFlowContext({
+                flow_name: "refresh",
+                request_id: result.requestId
+            })
             if (result.source === "api") {
                 applyRefreshedApartments(result.apartments, result.sourceState)
                 setErrorState(null)
@@ -221,10 +307,20 @@ export function useApartments({
                 retry: () => handleRefresh(apartmentIds, domains)
             })
         } catch {
+            emitOperationalTelemetry({
+                event_name: "apartment_refresh",
+                flow_name: "refresh",
+                outcome: "failure",
+                context: {
+                    apartment_count: apartmentIds.length
+                }
+            })
             setErrorState({
                 message: `Failed to refresh ${apartmentIds.length} apartment${apartmentIds.length > 1 ? "s" : ""}. Tap to retry.`,
                 retry: () => handleRefresh(apartmentIds, domains)
             })
+        } finally {
+            setOperationalFlowContext(null)
         }
     }
 
@@ -242,6 +338,8 @@ export function useApartments({
         apartments,
         dataSource,
         sourceState,
+        setApartments,
+        setDataSource,
         loading,
         saving,
         setSaving,

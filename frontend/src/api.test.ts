@@ -66,12 +66,20 @@ function setupMockStorage() {
     } as unknown as Storage)
 }
 
-function mockFetch(response: unknown, status = 200) {
-    return vi.spyOn(global, "fetch").mockResolvedValue({
-        ok: status < 400,
-        status,
-        json: () => Promise.resolve(response)
-    } as Response)
+function mockFetch(
+    response: unknown,
+    status = 200,
+    headers: Record<string, string> = {}
+) {
+    return vi.spyOn(global, "fetch").mockResolvedValue(
+        new Response(JSON.stringify(response), {
+            status,
+            headers: {
+                "Content-Type": "application/json",
+                ...headers
+            }
+        })
+    )
 }
 
 function mockFetchError() {
@@ -161,6 +169,17 @@ describe("persistFallbackApartments", () => {
 // ── loadApartments ──
 
 describe("loadApartments", () => {
+    it("captures the request id from a successful API response", async () => {
+        setupMockStorage()
+        const apiData: Apartment[] = [{ ...demoApartments[0], id: 275 }]
+        mockFetch({ data: apiData }, 200, { "X-Request-Id": "req-load-1" })
+
+        const result = await api.loadApartments()
+
+        expect(result.requestId).toBe("req-load-1")
+        expect(result.source).toBe("api")
+    })
+
     it("returns source demo from indexeddb snapshot on startup without calling fetch", async () => {
         setupMockStorage()
         const snapshot: Apartment[] = [
@@ -206,6 +225,16 @@ describe("loadApartments", () => {
         expect(result.source).toBe("demo")
         expect(result.sourceState).toBe("demo")
         expect(result.apartments).toEqual(demoApartments)
+    })
+
+    it("captures the request id from a failed API response", async () => {
+        setupMockStorage()
+        mockFetch({}, 500, { "X-Request-Id": "req-load-fail" })
+
+        const result = await api.loadApartments()
+
+        expect(result.source).toBe("demo")
+        expect(result.requestId).toBe("req-load-fail")
     })
 
     it("returns source demo on network error", async () => {
@@ -491,9 +520,10 @@ describe("savePreferences", () => {
             ...api.defaultPreferences,
             budgetMin: 3000
         }
-        mockFetch({ data: prefs })
+        mockFetch({ data: prefs }, 200, { "X-Request-Id": "req-pref-save" })
         const result = await api.savePreferences(prefs)
         expect(result.source).toBe("api")
+        expect(result.requestId).toBe("req-pref-save")
     })
 
     it("persists to localStorage and returns demo on failure", async () => {
@@ -502,10 +532,72 @@ describe("savePreferences", () => {
             ...api.defaultPreferences,
             budgetMin: 3000
         }
-        mockFetchError()
+        mockFetch({}, 500, { "X-Request-Id": "req-pref-fail" })
         const result = await api.savePreferences(prefs)
         expect(result.source).toBe("demo")
+        expect(result.requestId).toBe("req-pref-fail")
         const stored = JSON.parse(getStored(preferencesStorageKey))
         expect(stored.budgetMin).toBe(3000)
+    })
+})
+
+describe("emitOperationalTelemetry", () => {
+    it("serializes structured context before posting telemetry", async () => {
+        setupMockStorage()
+        const fetchSpy = vi
+            .spyOn(global, "fetch")
+            .mockResolvedValue(new Response(null, { status: 204 }))
+
+        api.emitOperationalTelemetry({
+            event_name: "apartment_refresh",
+            flow_name: "refresh",
+            outcome: "success",
+            request_id: "req-telemetry",
+            context: {
+                apartment_count: 2,
+                source_state: "api"
+            }
+        })
+
+        await Promise.resolve()
+
+        expect(fetchSpy).toHaveBeenCalledTimes(1)
+        const [, init] = fetchSpy.mock.calls[0]
+        expect(init?.body).toBe(
+            JSON.stringify({
+                event_name: "apartment_refresh",
+                flow_name: "refresh",
+                outcome: "success",
+                request_id: "req-telemetry",
+                context: JSON.stringify({
+                    apartment_count: 2,
+                    source_state: "api"
+                })
+            })
+        )
+    })
+
+    it("posts a compact telemetry payload without recursion when transport fails", async () => {
+        setupMockStorage()
+        const fetchSpy = vi
+            .spyOn(global, "fetch")
+            .mockRejectedValue(new Error("telemetry transport unavailable"))
+
+        api.emitOperationalTelemetry({
+            event_name: "apartment_save",
+            flow_name: "apartment_save",
+            outcome: "failure",
+            request_id: "req-telemetry"
+        })
+
+        await Promise.resolve()
+
+        expect(fetchSpy).toHaveBeenCalledTimes(1)
+        expect(fetchSpy).toHaveBeenCalledWith(
+            "/api/telemetry",
+            expect.objectContaining({
+                method: "POST"
+            })
+        )
     })
 })

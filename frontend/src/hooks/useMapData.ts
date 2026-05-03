@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useState } from "react"
 import type { ApartmentSourceState, DataSource } from "../api"
-import { refreshApartments } from "../api"
+import {
+    emitOperationalTelemetry,
+    refreshApartments,
+    setOperationalFlowContext
+} from "../api"
 import { demoApartments } from "../data"
 import {
     loadMapDataSnapshot,
@@ -44,20 +48,26 @@ function createDemoMapData(): MapDataApartment[] {
         }))
 }
 
-async function loadMapDataFromApi(): Promise<MapDataApartment[]> {
+async function loadMapDataFromApi(): Promise<{
+    apartments: MapDataApartment[]
+    requestId: string | null
+    ok: boolean
+}> {
+    let requestId: string | null = null
     const response = await fetch("/api/map-data")
+    requestId = response.headers.get("X-Request-Id")
     if (!response.ok) {
-        throw new Error("Failed to load map data")
+        return { apartments: [], requestId, ok: false }
     }
 
     const payload = (await response.json()) as {
         data: MapDataApartment[] | null
     }
     if (!Array.isArray(payload.data)) {
-        throw new Error("API returned non-array map data")
+        return { apartments: [], requestId, ok: false }
     }
 
-    return clone(payload.data)
+    return { apartments: clone(payload.data), requestId, ok: true }
 }
 
 export function useMapData(enabled = true): UseMapDataReturn {
@@ -73,6 +83,7 @@ export function useMapData(enabled = true): UseMapDataReturn {
         }
 
         let cancelled = false
+        setOperationalFlowContext({ flow_name: "map_refresh" })
 
         async function load() {
             setLoading(true)
@@ -87,19 +98,59 @@ export function useMapData(enabled = true): UseMapDataReturn {
                 setApartments(snapshot)
                 setDataSource("api")
                 setSourceState("cache")
+                emitOperationalTelemetry({
+                    event_name: "map_refresh",
+                    flow_name: "map_refresh",
+                    outcome: "fallback",
+                    context: {
+                        source_state: "cache"
+                    }
+                })
                 setLoading(false)
                 return
             }
 
             try {
-                const apiData = await loadMapDataFromApi()
+                const {
+                    apartments: apiData,
+                    requestId,
+                    ok
+                } = await loadMapDataFromApi()
                 if (cancelled) {
                     return
                 }
-                await persistMapDataSnapshot(apiData)
-                setApartments(apiData)
-                setDataSource("api")
-                setSourceState("api")
+                if (ok) {
+                    await persistMapDataSnapshot(apiData)
+                    setApartments(apiData)
+                    setDataSource("api")
+                    setSourceState("api")
+                    emitOperationalTelemetry({
+                        event_name: "map_refresh",
+                        flow_name: "map_refresh",
+                        outcome: "success",
+                        request_id: requestId,
+                        context: {
+                            source_state: "api"
+                        }
+                    })
+                } else {
+                    const demoData = createDemoMapData()
+                    setApartments(demoData)
+                    setDataSource("demo")
+                    setSourceState("demo")
+                    setErrorMessage(
+                        "Using demo map data until the backend map snapshot is available."
+                    )
+                    emitOperationalTelemetry({
+                        event_name: "map_refresh",
+                        flow_name: "map_refresh",
+                        outcome: "fallback",
+                        request_id: requestId,
+                        context: {
+                            source_state: "demo"
+                        }
+                    })
+                }
             } catch {
                 if (cancelled) {
                     return
@@ -111,10 +162,19 @@ export function useMapData(enabled = true): UseMapDataReturn {
                 setErrorMessage(
                     "Using demo map data until the backend map snapshot is available."
                 )
+                emitOperationalTelemetry({
+                    event_name: "map_refresh",
+                    flow_name: "map_refresh",
+                    outcome: "fallback",
+                    context: {
+                        source_state: "demo"
+                    }
+                })
             } finally {
                 if (!cancelled) {
                     setLoading(false)
                 }
+                setOperationalFlowContext(null)
             }
         }
 
@@ -122,6 +182,7 @@ export function useMapData(enabled = true): UseMapDataReturn {
 
         return () => {
             cancelled = true
+            setOperationalFlowContext(null)
         }
     }, [enabled])
 
@@ -137,6 +198,7 @@ export function useMapData(enabled = true): UseMapDataReturn {
 
         setRefreshing(true)
         setErrorMessage(null)
+        setOperationalFlowContext({ flow_name: "map_refresh" })
 
         const refreshResult = await refreshApartments(mapApartmentIds, [
             "map_data"
@@ -145,20 +207,69 @@ export function useMapData(enabled = true): UseMapDataReturn {
             setErrorMessage(
                 "Failed to refresh map data. Showing the last snapshot."
             )
+            emitOperationalTelemetry({
+                event_name: "map_refresh",
+                flow_name: "map_refresh",
+                outcome: "fallback",
+                request_id: refreshResult.requestId,
+                context: {
+                    apartment_count: mapApartmentIds.length,
+                    source_state: refreshResult.sourceState
+                }
+            })
             setRefreshing(false)
+            setOperationalFlowContext(null)
             return
         }
 
         try {
-            const apiData = await loadMapDataFromApi()
-            await persistMapDataSnapshot(apiData)
-            setApartments(apiData)
-            setDataSource("api")
-            setSourceState("api")
+            const {
+                apartments: apiData,
+                requestId,
+                ok
+            } = await loadMapDataFromApi()
+            if (ok) {
+                await persistMapDataSnapshot(apiData)
+                setApartments(apiData)
+                setDataSource("api")
+                setSourceState("api")
+                emitOperationalTelemetry({
+                    event_name: "map_refresh",
+                    flow_name: "map_refresh",
+                    outcome: "success",
+                    request_id: requestId ?? refreshResult.requestId,
+                    context: {
+                        apartment_count: mapApartmentIds.length,
+                        source_state: "api"
+                    }
+                })
+            } else {
+                setErrorMessage("Failed to reload map data after refresh.")
+                emitOperationalTelemetry({
+                    event_name: "map_refresh",
+                    flow_name: "map_refresh",
+                    outcome: "failure",
+                    request_id: requestId ?? refreshResult.requestId,
+                    context: {
+                        apartment_count: mapApartmentIds.length,
+                        source_state: "demo"
+                    }
+                })
+            }
         } catch {
             setErrorMessage("Failed to reload map data after refresh.")
+            emitOperationalTelemetry({
+                event_name: "map_refresh",
+                flow_name: "map_refresh",
+                outcome: "failure",
+                request_id: refreshResult.requestId,
+                context: {
+                    apartment_count: mapApartmentIds.length
+                }
+            })
         } finally {
             setRefreshing(false)
+            setOperationalFlowContext(null)
         }
     }
 

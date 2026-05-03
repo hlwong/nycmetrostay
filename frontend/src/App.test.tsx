@@ -651,7 +651,8 @@ describe("comparison workbench", () => {
         )
 
         await waitFor(() => expect(submittedApartment).not.toBeNull())
-        expect(submittedApartment?.listingUrl).toBe(listingUrl)
+        const savedApartment = submittedApartment as unknown as Apartment
+        expect(savedApartment.listingUrl).toBe(listingUrl)
         expect(fetchSpy).toHaveBeenCalledWith(
             "/api/apartments",
             expect.objectContaining({
@@ -751,7 +752,8 @@ describe("comparison workbench", () => {
         )
 
         await waitFor(() => expect(submittedApartment).not.toBeNull())
-        expect(submittedApartment?.listingUrl).toBe(listingUrl)
+        const savedApartment = submittedApartment as unknown as Apartment
+        expect(savedApartment.listingUrl).toBe(listingUrl)
         expect(fetchSpy).toHaveBeenCalledWith(
             "/api/apartments/905",
             expect.objectContaining({
@@ -928,6 +930,134 @@ describe("comparison workbench", () => {
         await waitFor(() =>
             expect(screen.queryByRole("status")).not.toBeInTheDocument()
         )
+    })
+
+    it("captures uncaught runtime errors and unhandled rejections as telemetry", async () => {
+        const fetchSpy = vi
+            .spyOn(global, "fetch")
+            .mockImplementation(async (input, init) => {
+                const url =
+                    typeof input === "string"
+                        ? input
+                        : input instanceof URL
+                          ? input.toString()
+                          : input.url
+                const method = init?.method ?? "GET"
+
+                if (url === "/api/preferences" && method === "GET") {
+                    return new Response(
+                        JSON.stringify({ data: defaultPreferences }),
+                        {
+                            status: 200,
+                            headers: {
+                                "Content-Type": "application/json"
+                            }
+                        }
+                    )
+                }
+
+                if (url === "/api/telemetry" && method === "POST") {
+                    return new Response(null, {
+                        status: 204
+                    })
+                }
+
+                throw new Error(`Unexpected fetch: ${method} ${url}`)
+            })
+
+        render(<App initialApartments={demoApartments} initialSource="demo" />)
+
+        window.dispatchEvent(
+            new ErrorEvent("error", {
+                error: new Error("boom"),
+                message: "boom"
+            })
+        )
+
+        await waitFor(() =>
+            expect(
+                fetchSpy.mock.calls.some(
+                    ([input]) =>
+                        input === "/api/telemetry" ||
+                        (input instanceof Request &&
+                            input.url.endsWith("/api/telemetry"))
+                )
+            ).toBe(true)
+        )
+
+        const runtimeErrorCall = fetchSpy.mock.calls.find(([input]) => {
+            const url =
+                typeof input === "string"
+                    ? input
+                    : input instanceof URL
+                      ? input.toString()
+                      : input.url
+            return url === "/api/telemetry"
+        })
+
+        expect(runtimeErrorCall).toBeDefined()
+        const runtimeErrorBody = JSON.parse(
+            String(runtimeErrorCall?.[1]?.body)
+        ) as {
+            event_name: string
+            flow_name: string
+            outcome: string
+            context?: string
+        }
+        expect(runtimeErrorBody.event_name).toBe("runtime_error")
+        expect(runtimeErrorBody.flow_name).toBe("runtime_error")
+        expect(runtimeErrorBody.outcome).toBe("failure")
+        expect(
+            runtimeErrorBody.context
+                ? (
+                      JSON.parse(runtimeErrorBody.context) as {
+                          active_flow?: string | null
+                          failure_class?: string
+                      }
+                  ).failure_class
+                : undefined
+        ).toBe("Error")
+
+        window.dispatchEvent(
+            Object.assign(new Event("unhandledrejection"), {
+                reason: new Error("later")
+            })
+        )
+
+        await waitFor(() =>
+            expect(
+                fetchSpy.mock.calls.filter(([input]) => {
+                    const url =
+                        typeof input === "string"
+                            ? input
+                            : input instanceof URL
+                              ? input.toString()
+                              : input.url
+                    return url === "/api/telemetry"
+                }).length
+            ).toBeGreaterThanOrEqual(2)
+        )
+
+        const rejectionBody = JSON.parse(
+            String(
+                fetchSpy.mock.calls.filter(([input]) => {
+                    const url =
+                        typeof input === "string"
+                            ? input
+                            : input instanceof URL
+                              ? input.toString()
+                              : input.url
+                    return url === "/api/telemetry"
+                })[1]?.[1]?.body
+            )
+        ) as {
+            event_name: string
+            flow_name: string
+            outcome: string
+        }
+        expect(rejectionBody.event_name).toBe("runtime_error")
+        expect(rejectionBody.flow_name).toBe("runtime_error")
+        expect(rejectionBody.outcome).toBe("failure")
     })
 
     it("shows confidence and must-have state on the default board", () => {

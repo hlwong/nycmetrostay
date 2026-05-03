@@ -69,6 +69,20 @@ Then fill in any API keys you want to use. (All keys are optional — the app st
 docker compose up --build
 ```
 
+By default this starts:
+
+- `backend`
+- `frontend`
+- `prometheus`
+- `loki`
+- `alloy`
+
+Grafana is optional and can be started with `--profile grafana`:
+
+```bash
+docker compose --profile grafana up --build
+```
+
 **Expected output:**
 
 ```text
@@ -76,8 +90,11 @@ docker compose up --build
  ✓ Volume nycmetrostay_backend-data  Created
  ✓ Container nycmetrostay-backend-1  Started
  ✓ Container nycmetrostay-frontend-1 Started
+ ✓ Container nycmetrostay-prometheus-1 Started
+ ✓ Container nycmetrostay-loki-1 Started
+ ✓ Container nycmetrostay-alloy-1 Started
 
- Attaching to backend-1, frontend-1
+ Attaching to backend-1, frontend-1, prometheus-1, loki-1, alloy-1
 
  backend-1  | 2026/04/25 12:00:00 backend listening on :8000
  frontend-1|   VITE v5.4.10  ready in 342 ms
@@ -87,7 +104,7 @@ docker compose up --build
 
 **How you know it worked:**
 
-- Terminal shows both services attached with live logs
+- Terminal shows the app and observability services attached with live logs
 - Backend says "listening on :8000"
 - Frontend shows the Vite "ready" message
 
@@ -103,6 +120,13 @@ curl http://localhost:8000/api/healthz
 Then open the frontend:
 
 - `http://localhost:5173` — empty workbench (no apartments yet). This is correct!
+
+Operational observability is available alongside the app:
+
+- `http://localhost:9090` — Prometheus metrics
+- `http://localhost:3100` — Loki API
+- `http://localhost:12345` — Alloy status endpoint
+- `http://localhost:3000` — Grafana, only when the `grafana` profile is enabled
 
 ### 4. Stop the stack
 
@@ -194,6 +218,13 @@ The `VITE_BACKEND_TARGET=http://backend:8000` variable uses **Docker's internal 
 ```
 
 Vite's `proxy` config in `vite.config.ts` forwards all `/api/*` requests to `localhost:8000`. No Docker DNS involved.
+
+The observability contract does not change between the two modes:
+
+- the backend still emits `X-Request-Id`
+- the frontend still sends operational telemetry through `POST /api/telemetry`
+- Prometheus still scrapes the backend `/metrics` endpoint
+- Loki still receives container logs through Alloy
 
 ### The `.env` difference
 
@@ -377,8 +408,17 @@ cd frontend && npm run build
 Docker runtime:
 
 ```bash
-docker-compose up --build
+docker compose up --build
 ```
+
+Observability services and scrape target:
+
+```bash
+docker compose up prometheus loki alloy
+docker compose --profile grafana up grafana
+```
+
+Prometheus depends on the backend scrape target, so the first command also starts `backend`.
 
 ## Troubleshooting
 
@@ -394,5 +434,6 @@ docker-compose up --build
 ## Notes
 
 - The frontend container currently runs the Vite dev server, which is fine for local use.
+- Prometheus, Loki, and Alloy are part of the default Docker stack; Grafana is optional.
 - Refresh is manual-only by design. External data does not auto-refresh in the background.
 - Provider-backed data is optional; the app remains usable with partial or no API keys.

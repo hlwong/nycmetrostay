@@ -1,5 +1,6 @@
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import type { DataSource } from "./api"
+import { installOperationalTelemetryCapture } from "./api"
 import ApartmentDrawer from "./components/ApartmentDrawer"
 import {
     formatContextRadiusSummary,
@@ -60,6 +61,8 @@ function App({ initialApartments, initialSource }: AppProps) {
         apartments,
         dataSource,
         sourceState,
+        setApartments,
+        setDataSource,
         loading,
         saving,
         setSaving,
@@ -99,6 +102,10 @@ function App({ initialApartments, initialSource }: AppProps) {
     const { preferences, handleSavePreferences: handleSavePreferencesHook } =
         usePreferences()
 
+    useEffect(() => {
+        return installOperationalTelemetryCapture()
+    }, [])
+
     const [activeTab, setActiveTab] = useState<"board" | "map">("board")
     const [drawerOrigin, setDrawerOrigin] = useState<DrawerOrigin>("board")
 
@@ -134,8 +141,8 @@ function App({ initialApartments, initialSource }: AppProps) {
     async function handleSavePreferencesWrapper(nextPreferences: Preferences) {
         await handleSavePreferencesHook(
             nextPreferences,
-            () => {},
-            () => {},
+            setDataSource,
+            setApartments,
             setFlashMessage
         )
     }

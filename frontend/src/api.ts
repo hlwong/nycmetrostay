@@ -14,6 +14,30 @@ const preferencesStorageKey = "nycmetrostay.frontend.preferences"
 
 export type DataSource = "api" | "demo"
 export type ApartmentSourceState = "api" | "cache" | "demo"
+export type TelemetryOutcome = "success" | "fallback" | "failure" | "dropped"
+export type TelemetryFlowName =
+    | "apartment_load"
+    | "apartment_save"
+    | "refresh"
+    | "preferences_save"
+    | "map_refresh"
+    | "runtime_error"
+
+export interface OperationalTelemetryEvent {
+    event_name: string
+    flow_name: TelemetryFlowName
+    outcome: TelemetryOutcome
+    request_id?: string | null
+    context?: Record<string, string | number | boolean | null>
+    summary?: string
+}
+
+interface OperationalFlowContext {
+    flow_name: TelemetryFlowName
+    request_id?: string | null
+}
+
+let activeFlowContext: OperationalFlowContext | null = null
 
 function clone<T>(value: T): T {
     return JSON.parse(JSON.stringify(value)) as T
@@ -29,6 +53,142 @@ function hasStorage(): boolean {
         typeof window.localStorage?.getItem === "function" &&
         typeof window.localStorage?.setItem === "function"
     )
+}
+
+function readRequestId(response: Response): string | null {
+    return response.headers.get("X-Request-Id")
+}
+
+function summarizeError(error: unknown): string {
+    if (error instanceof Error && error.message) {
+        return error.message
+    }
+    if (typeof error === "string" && error.length > 0) {
+        return error
+    }
+    return "Unknown error"
+}
+
+function buildTelemetryPayload(
+    event: OperationalTelemetryEvent
+): Record<
+    string,
+    | string
+    | number
+    | boolean
+    | Record<string, string | number | boolean | null>
+    | null
+> {
+    const payload: Record<
+        string,
+        | string
+        | number
+        | boolean
+        | Record<string, string | number | boolean | null>
+        | null
+    > = {
+        event_name: event.event_name,
+        flow_name: event.flow_name,
+        outcome: event.outcome
+    }
+
+    if (event.request_id != null) {
+        payload.request_id = event.request_id
+    }
+    if (event.context != null) {
+        payload.context = JSON.stringify(event.context)
+    }
+    if (event.summary != null) {
+        payload.summary = event.summary
+    }
+
+    return payload
+}
+
+export function setOperationalFlowContext(
+    context: OperationalFlowContext | null
+): void {
+    activeFlowContext = context
+}
+
+export function getOperationalFlowContext(): OperationalFlowContext | null {
+    return activeFlowContext == null ? null : { ...activeFlowContext }
+}
+
+export function emitOperationalTelemetry(
+    event: OperationalTelemetryEvent
+): void {
+    if (!hasWindow()) {
+        return
+    }
+
+    void fetch("/api/telemetry", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify(buildTelemetryPayload(event)),
+        keepalive: true
+    }).catch(() => {
+        // Telemetry transport is best-effort and must never recurse.
+    })
+}
+
+export function emitRuntimeErrorTelemetry(error: unknown): void {
+    const flowContext = getOperationalFlowContext()
+    emitOperationalTelemetry({
+        event_name: "runtime_error",
+        flow_name: "runtime_error",
+        outcome: "failure",
+        request_id: flowContext?.request_id ?? null,
+        context: {
+            active_flow: flowContext?.flow_name ?? null,
+            failure_class:
+                error instanceof Error && error.name
+                    ? error.name
+                    : typeof error === "string"
+                      ? "string"
+                      : "unknown"
+        },
+        summary: summarizeError(error)
+    })
+}
+
+export function installOperationalTelemetryCapture(): () => void {
+    if (!hasWindow()) {
+        return () => {}
+    }
+
+    const handleError = (event: Event) => {
+        const errorEvent = event as ErrorEvent
+        emitRuntimeErrorTelemetry(errorEvent.error ?? errorEvent.message)
+    }
+
+    const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
+        const flowContext = getOperationalFlowContext()
+        emitOperationalTelemetry({
+            event_name: "runtime_error",
+            flow_name: "runtime_error",
+            outcome: "failure",
+            request_id: flowContext?.request_id ?? null,
+            context: {
+                active_flow: flowContext?.flow_name ?? null,
+                failure_class: "unhandledrejection"
+            },
+            summary: summarizeError(event.reason)
+        })
+    }
+
+    window.addEventListener("error", handleError)
+    window.addEventListener("unhandledrejection", handleUnhandledRejection)
+
+    return () => {
+        window.removeEventListener("error", handleError)
+        window.removeEventListener(
+            "unhandledrejection",
+            handleUnhandledRejection
+        )
+    }
 }
 
 async function loadApartmentSnapshot(): Promise<Apartment[] | null> {
@@ -92,15 +252,23 @@ export async function loadApartments(): Promise<{
     apartments: Apartment[]
     source: DataSource
     sourceState: ApartmentSourceState
+    requestId: string | null
 }> {
     const snapshot = await loadApartmentSnapshot()
     if (snapshot != null) {
         persistFallbackApartments(snapshot)
-        return { apartments: snapshot, source: "demo", sourceState: "cache" }
+        return {
+            apartments: snapshot,
+            source: "demo",
+            sourceState: "cache",
+            requestId: null
+        }
     }
 
+    let requestId: string | null = null
     try {
         const response = await fetch("/api/apartments")
+        requestId = readRequestId(response)
         if (!response.ok) {
             throw new Error("Failed to load apartments")
         }
@@ -110,11 +278,16 @@ export async function loadApartments(): Promise<{
             throw new Error("API returned non-array apartments")
         }
         await persistApartmentSnapshot(payload.data)
-        return { apartments: payload.data, source: "api", sourceState: "api" }
+        return {
+            apartments: payload.data,
+            source: "api",
+            sourceState: "api",
+            requestId
+        }
     } catch {
         const { apartments, sourceState } = loadFallbackApartmentsWithState()
         await persistApartmentSnapshot(apartments)
-        return { apartments, source: "demo", sourceState }
+        return { apartments, source: "demo", sourceState, requestId }
     }
 }
 
@@ -125,7 +298,9 @@ export async function saveApartment(
     apartment: Apartment
     source: DataSource
     sourceState: ApartmentSourceState
+    requestId: string | null
 }> {
+    let requestId: string | null = null
     try {
         const response = await fetch(
             isNew ? "/api/apartments" : `/api/apartments/${apartment.id}`,
@@ -137,13 +312,19 @@ export async function saveApartment(
                 body: JSON.stringify(apartment)
             }
         )
+        requestId = readRequestId(response)
 
         if (!response.ok) {
             throw new Error("Failed to save apartment")
         }
 
         const payload = (await response.json()) as { data: Apartment }
-        return { apartment: payload.data, source: "api", sourceState: "api" }
+        return {
+            apartment: payload.data,
+            source: "api",
+            sourceState: "api",
+            requestId
+        }
     } catch {
         // Fallback to the cached snapshot with the submitted apartment.
         const { apartments: allApartments, sourceState } =
@@ -159,7 +340,7 @@ export async function saveApartment(
             }
         }
         await persistApartmentSnapshot(allApartments)
-        return { apartment, source: "demo", sourceState }
+        return { apartment, source: "demo", sourceState, requestId }
     }
 }
 
@@ -171,7 +352,9 @@ export async function refreshApartments(
     apartments: Apartment[]
     source: DataSource
     sourceState: ApartmentSourceState
+    requestId: string | null
 }> {
+    let requestId: string | null = null
     try {
         const response = await fetch(
             apartmentIds.length === 1
@@ -192,6 +375,7 @@ export async function refreshApartments(
                 )
             }
         )
+        requestId = readRequestId(response)
 
         if (!response.ok) {
             throw new Error("Failed to refresh apartments")
@@ -216,7 +400,8 @@ export async function refreshApartments(
                     )
                     .map(r => r.apartment),
                 source: "api",
-                sourceState: "api"
+                sourceState: "api",
+                requestId
             }
         }
 
@@ -228,14 +413,16 @@ export async function refreshApartments(
             return {
                 apartments: payload.data,
                 source: "api",
-                sourceState: "api"
+                sourceState: "api",
+                requestId
             }
         }
 
         return {
             apartments: [payload.data],
             source: "api",
-            sourceState: "api"
+            sourceState: "api",
+            requestId
         }
     } catch {
         // Fallback: update timestamps in the cached snapshot and return current data.
@@ -267,7 +454,12 @@ export async function refreshApartments(
             }
         }
         await persistApartmentSnapshot(allApartments)
-        return { apartments: allApartments, source: "demo", sourceState }
+        return {
+            apartments: allApartments,
+            source: "demo",
+            sourceState,
+            requestId
+        }
     }
 }
 
@@ -320,39 +512,46 @@ export function persistFallbackPreferences(preferences: Preferences): void {
 export async function loadPreferences(): Promise<{
     preferences: Preferences
     source: DataSource
+    requestId: string | null
 }> {
+    let requestId: string | null = null
     try {
         const response = await fetch("/api/preferences")
+        requestId = readRequestId(response)
         if (!response.ok) {
             throw new Error("Failed to load preferences")
         }
         const payload = (await response.json()) as { data: Preferences }
         persistFallbackPreferences(payload.data)
-        return { preferences: payload.data, source: "api" }
+        return { preferences: payload.data, source: "api", requestId }
     } catch {
         const preferences = loadFallbackPreferences()
         persistFallbackPreferences(preferences)
-        return { preferences, source: "demo" }
+        return { preferences, source: "demo", requestId }
     }
 }
 
-export async function savePreferences(
+export async function savePreferences(preferences: Preferences): Promise<{
     preferences: Preferences
-): Promise<{ preferences: Preferences; source: DataSource }> {
+    source: DataSource
+    requestId: string | null
+}> {
+    let requestId: string | null = null
     try {
         const response = await fetch("/api/preferences", {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(preferences)
         })
+        requestId = readRequestId(response)
         if (!response.ok) {
             throw new Error("Failed to save preferences")
         }
         const payload = (await response.json()) as { data: Preferences }
         persistFallbackPreferences(payload.data)
-        return { preferences: payload.data, source: "api" }
+        return { preferences: payload.data, source: "api", requestId }
     } catch {
         persistFallbackPreferences(preferences)
-        return { preferences, source: "demo" }
+        return { preferences, source: "demo", requestId }
     }
 }

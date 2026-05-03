@@ -9,8 +9,10 @@ import (
 	"math"
 	"net/http"
 	"net/url"
+	"os"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"nycmetrostay/backend/internal/data"
@@ -24,6 +26,36 @@ type Clients struct {
 	openRouteServiceKey string
 	rentCastKey         string
 }
+
+type providerMetricRegistry struct {
+	mu           sync.Mutex
+	counts       map[string]int64
+	durationCnts map[string]int64
+	durationSums map[string]float64
+}
+
+func newProviderMetricRegistry() *providerMetricRegistry {
+	return &providerMetricRegistry{
+		counts:       map[string]int64{},
+		durationCnts: map[string]int64{},
+		durationSums: map[string]float64{},
+	}
+}
+
+var providerMetrics = newProviderMetricRegistry()
+
+type providerLogEvent struct {
+	Level      string `json:"level"`
+	Component  string `json:"component"`
+	Operation  string `json:"operation"`
+	RequestID  string `json:"request_id,omitempty"`
+	Provider   string `json:"provider,omitempty"`
+	Status     string `json:"status,omitempty"`
+	DurationMS int64  `json:"duration_ms,omitempty"`
+	Error      string `json:"error,omitempty"`
+}
+
+const requestIDContextKey = "nycmetrostay.request_id"
 
 const (
 	scoringCandidateRadiusMiles  = 1.0
@@ -132,8 +164,12 @@ func (c *Clients) Refresh(ctx context.Context, store *data.Store, apartment *mod
 }
 
 func (c *Clients) fetchRentCast(ctx context.Context, address string) (models.VendorResult, error) {
+	start := time.Now()
+	var err error
+	defer func() { observeProvider(ctx, "rentcast", "fetch", start, err) }()
 	if c.rentCastKey == "" || strings.TrimSpace(address) == "" {
-		return models.VendorResult{}, fmt.Errorf("rentcast unavailable")
+		err = fmt.Errorf("rentcast unavailable")
+		return models.VendorResult{}, err
 	}
 	endpoint := "https://api.rentcast.io/v1/properties"
 	query := url.Values{}
@@ -149,14 +185,17 @@ func (c *Clients) fetchRentCast(ctx context.Context, address string) (models.Ven
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
-		return models.VendorResult{}, fmt.Errorf("rentcast status %d", resp.StatusCode)
+		err = fmt.Errorf("rentcast status %d", resp.StatusCode)
+		return models.VendorResult{}, err
 	}
 	var payload []map[string]any
-	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+	if decodeErr := json.NewDecoder(resp.Body).Decode(&payload); decodeErr != nil {
+		err = decodeErr
 		return models.VendorResult{}, err
 	}
 	if len(payload) == 0 {
-		return models.VendorResult{}, fmt.Errorf("rentcast empty")
+		err = fmt.Errorf("rentcast empty")
+		return models.VendorResult{}, err
 	}
 	item := payload[0]
 	result := models.VendorResult{Provider: "rentcast", SourceName: "RentCast", Confidence: models.ConfidenceMedium}
@@ -170,8 +209,12 @@ func (c *Clients) fetchRentCast(ctx context.Context, address string) (models.Ven
 }
 
 func (c *Clients) geocode(ctx context.Context, address string) (models.GeocodeResult, error) {
+	start := time.Now()
+	var err error
+	defer func() { observeProvider(ctx, "geocode", "lookup", start, err) }()
 	if strings.TrimSpace(address) == "" {
-		return models.GeocodeResult{}, fmt.Errorf("missing address")
+		err = fmt.Errorf("missing address")
+		return models.GeocodeResult{}, err
 	}
 	if c.geoapifyKey != "" {
 		query := url.Values{}
@@ -189,7 +232,7 @@ func (c *Clients) geocode(ctx context.Context, address string) (models.GeocodeRe
 					Lon       float64 `json:"lon"`
 				} `json:"results"`
 			}
-			if err := json.NewDecoder(resp.Body).Decode(&payload); err == nil && len(payload.Results) > 0 {
+			if decodeErr := json.NewDecoder(resp.Body).Decode(&payload); decodeErr == nil && len(payload.Results) > 0 {
 				return models.GeocodeResult{Provider: "geoapify", NormalizedAddress: payload.Results[0].Formatted, Latitude: payload.Results[0].Lat, Longitude: payload.Results[0].Lon}, nil
 			}
 		}
@@ -210,16 +253,21 @@ func (c *Clients) geocode(ctx context.Context, address string) (models.GeocodeRe
 		Lat         string `json:"lat"`
 		Lon         string `json:"lon"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+	if decodeErr := json.NewDecoder(resp.Body).Decode(&payload); decodeErr != nil {
+		err = decodeErr
 		return models.GeocodeResult{}, err
 	}
 	if len(payload) == 0 {
-		return models.GeocodeResult{}, fmt.Errorf("no geocode result")
+		err = fmt.Errorf("no geocode result")
+		return models.GeocodeResult{}, err
 	}
 	return models.GeocodeResult{Provider: "nominatim", NormalizedAddress: payload[0].DisplayName, Latitude: asFloat(payload[0].Lat), Longitude: asFloat(payload[0].Lon)}, nil
 }
 
 func (c *Clients) commute(ctx context.Context, store *data.Store, apartment *models.Apartment, prefs models.Preferences) (models.CommuteResult, error) {
+	start := time.Now()
+	var err error
+	defer func() { observeProvider(ctx, "google_directions", "commute", start, err) }()
 	lat := apartment.Latitude
 	lon := apartment.Longitude
 	clearRoute := func() {
@@ -230,11 +278,13 @@ func (c *Clients) commute(ctx context.Context, store *data.Store, apartment *mod
 	}
 	if prefs.CommuteDestination == "" {
 		clearRoute()
-		return models.CommuteResult{}, fmt.Errorf("missing commute destination")
+		err = fmt.Errorf("missing commute destination")
+		return models.CommuteResult{}, err
 	}
 	if c.googleMapsKey == "" {
 		clearRoute()
-		return models.CommuteResult{}, fmt.Errorf("google directions unavailable")
+		err = fmt.Errorf("google directions unavailable")
+		return models.CommuteResult{}, err
 	}
 	geocode, err := c.geocode(ctx, prefs.CommuteDestination)
 	if err != nil {
@@ -272,13 +322,15 @@ func (c *Clients) commute(ctx context.Context, store *data.Store, apartment *mod
 			} `json:"legs"`
 		} `json:"routes"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+	if decodeErr := json.NewDecoder(resp.Body).Decode(&payload); decodeErr != nil {
+		err = decodeErr
 		clearRoute()
 		return models.CommuteResult{}, err
 	}
 	if len(payload.Routes) == 0 || len(payload.Routes[0].Legs) == 0 {
 		clearRoute()
-		return models.CommuteResult{}, fmt.Errorf("no route")
+		err = fmt.Errorf("no route")
+		return models.CommuteResult{}, err
 	}
 	route := payload.Routes[0]
 	leg := route.Legs[0]
@@ -291,7 +343,8 @@ func (c *Clients) commute(ctx context.Context, store *data.Store, apartment *mod
 	}
 	encoded, _ := json.Marshal(polyline)
 	if store != nil && apartment != nil {
-		if err := store.UpdateRoutePolyline(ctx, apartment.ID, encoded); err != nil {
+		if updateErr := store.UpdateRoutePolyline(ctx, apartment.ID, encoded); updateErr != nil {
+			err = updateErr
 			return models.CommuteResult{}, err
 		}
 		apartment.RoutePolylineJSON = string(encoded)
@@ -532,12 +585,17 @@ func collectSubwayPoints(apartmentID int64, lat, lon float64, elements []overpas
 }
 
 func (c *Clients) overpass(ctx context.Context, query string) (overpassResponse, error) {
+	start := time.Now()
+	var err error
+	defer func() { observeProvider(ctx, "overpass", "query", start, err) }()
 	requestBody := "data=" + url.QueryEscape(query)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://overpass-api.de/api/interpreter", bytes.NewBufferString(requestBody))
 	if err != nil {
 		return overpassResponse{}, err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	req.Header.Set("Accept", "application/json")
+	req.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36")
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
 		return overpassResponse{}, err
@@ -548,10 +606,12 @@ func (c *Clients) overpass(ctx context.Context, query string) (overpassResponse,
 		return overpassResponse{}, err
 	}
 	if resp.StatusCode >= 300 {
-		return overpassResponse{}, fmt.Errorf("overpass status %d", resp.StatusCode)
+		err = fmt.Errorf("overpass status %d", resp.StatusCode)
+		return overpassResponse{}, err
 	}
 	var payload overpassResponse
-	if err := json.Unmarshal(body, &payload); err != nil {
+	if unmarshalErr := json.Unmarshal(body, &payload); unmarshalErr != nil {
+		err = unmarshalErr
 		return overpassResponse{}, err
 	}
 	return payload, nil
@@ -699,15 +759,22 @@ func routeTopCandidatesWith(candidates []candidate, limit int, route func(candid
 }
 
 func (c *Clients) routeWalkingMinutes(ctx context.Context, originLat, originLon, destinationLat, destinationLon float64) (int, error) {
+	start := time.Now()
+	var err error
+	defer func() {
+		if err != nil {
+			observeProvider(ctx, "routing", "walk_route", start, err)
+		}
+	}()
 	if c.openRouteServiceKey != "" {
 		body := map[string]any{"coordinates": [][]float64{{originLon, originLat}, {destinationLon, destinationLat}}}
 		encoded, _ := json.Marshal(body)
-		req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.openrouteservice.org/v2/directions/foot-walking/json", bytes.NewReader(encoded))
-		if err == nil {
+		req, reqErr := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.openrouteservice.org/v2/directions/foot-walking/json", bytes.NewReader(encoded))
+		if reqErr == nil {
 			req.Header.Set("Authorization", c.openRouteServiceKey)
 			req.Header.Set("Content-Type", "application/json")
-			resp, err := c.httpClient.Do(req)
-			if err == nil {
+			resp, respErr := c.httpClient.Do(req)
+			if respErr == nil {
 				defer resp.Body.Close()
 				if resp.StatusCode < 300 {
 					var payload struct {
@@ -717,7 +784,8 @@ func (c *Clients) routeWalkingMinutes(ctx context.Context, originLat, originLon,
 							} `json:"summary"`
 						} `json:"routes"`
 					}
-					if err := json.NewDecoder(resp.Body).Decode(&payload); err == nil && len(payload.Routes) > 0 {
+					if decodeErr := json.NewDecoder(resp.Body).Decode(&payload); decodeErr == nil && len(payload.Routes) > 0 {
+						observeProvider(ctx, "openrouteservice", "walk_route", start, nil)
 						return int(math.Round(payload.Routes[0].Summary.Duration / 60)), nil
 					}
 				}
@@ -725,12 +793,14 @@ func (c *Clients) routeWalkingMinutes(ctx context.Context, originLat, originLon,
 		}
 	}
 	query := fmt.Sprintf("https://router.project-osrm.org/route/v1/foot/%f,%f;%f,%f?overview=false", originLon, originLat, destinationLon, destinationLat)
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, query, nil)
-	if err != nil {
+	req, reqErr := http.NewRequestWithContext(ctx, http.MethodGet, query, nil)
+	if reqErr != nil {
+		err = reqErr
 		return 0, err
 	}
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
+	resp, respErr := c.httpClient.Do(req)
+	if respErr != nil {
+		err = respErr
 		return 0, err
 	}
 	defer resp.Body.Close()
@@ -739,12 +809,15 @@ func (c *Clients) routeWalkingMinutes(ctx context.Context, originLat, originLon,
 			Duration float64 `json:"duration"`
 		} `json:"routes"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&payload); err != nil {
+	if decodeErr := json.NewDecoder(resp.Body).Decode(&payload); decodeErr != nil {
+		err = decodeErr
 		return 0, err
 	}
 	if len(payload.Routes) == 0 {
-		return 0, fmt.Errorf("no walking route")
+		err = fmt.Errorf("no walking route")
+		return 0, err
 	}
+	observeProvider(ctx, "osrm", "walk_route", start, nil)
 	return int(math.Round(payload.Routes[0].Duration / 60)), nil
 }
 
@@ -818,4 +891,116 @@ func asFloat(value any) float64 {
 	default:
 		return 0
 	}
+}
+
+func observeProvider(ctx context.Context, provider, operation string, start time.Time, err error) {
+	status := "ok"
+	if err != nil {
+		status = "error"
+		writeProviderLog(providerLogEvent{
+			Level:      "error",
+			Component:  "integrations",
+			Operation:  operation,
+			RequestID:  requestIDFromContext(ctx),
+			Provider:   provider,
+			Status:     status,
+			DurationMS: time.Since(start).Milliseconds(),
+			Error:      err.Error(),
+		})
+	}
+	labels := map[string]string{"operation": operation, "provider": provider, "status": status}
+	providerMetrics.observeCounter("nycmetrostay_provider_calls_total", labels)
+	providerMetrics.observeDuration("nycmetrostay_provider_call_duration_seconds", labels, time.Since(start))
+}
+
+func requestIDFromContext(ctx context.Context) string {
+	value := ctx.Value(requestIDContextKey)
+	if text, ok := value.(string); ok {
+		return text
+	}
+	return ""
+}
+
+func writeProviderLog(entry providerLogEvent) {
+	encoded, err := json.Marshal(entry)
+	if err != nil {
+		return
+	}
+	_, _ = os.Stdout.Write(append(encoded, '\n'))
+}
+
+func MetricsText() string {
+	return providerMetrics.render("nycmetrostay_provider_calls_total", "Outbound provider call counts by provider, operation, and status") +
+		providerMetrics.renderDuration("nycmetrostay_provider_call_duration_seconds", "Outbound provider call latency in seconds")
+}
+
+func (r *providerMetricRegistry) observeCounter(name string, labels map[string]string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.counts[metricKey(name, labels)]++
+}
+
+func (r *providerMetricRegistry) observeDuration(name string, labels map[string]string, duration time.Duration) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	key := metricKey(name, labels)
+	r.durationCnts[key]++
+	r.durationSums[key] += duration.Seconds()
+}
+
+func (r *providerMetricRegistry) render(baseName string, help string) string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var keys []string
+	for key := range r.counts {
+		if strings.HasPrefix(key, baseName+"|") {
+			keys = append(keys, key)
+		}
+	}
+	sort.Strings(keys)
+	var b strings.Builder
+	fmt.Fprintf(&b, "# HELP %s %s\n", baseName, help)
+	fmt.Fprintf(&b, "# TYPE %s counter\n", baseName)
+	for _, key := range keys {
+		labels := strings.TrimPrefix(key, baseName+"|")
+		fmt.Fprintf(&b, "%s{%s} %d\n", baseName, labels, r.counts[key])
+	}
+	return b.String()
+}
+
+func (r *providerMetricRegistry) renderDuration(baseName string, help string) string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var keys []string
+	for key := range r.durationCnts {
+		if strings.HasPrefix(key, baseName+"|") {
+			keys = append(keys, key)
+		}
+	}
+	sort.Strings(keys)
+	var b strings.Builder
+	fmt.Fprintf(&b, "# HELP %s %s\n", baseName, help)
+	fmt.Fprintf(&b, "# TYPE %s summary\n", baseName)
+	for _, key := range keys {
+		labels := strings.TrimPrefix(key, baseName+"|")
+		fmt.Fprintf(&b, "%s_count{%s} %d\n", baseName, labels, r.durationCnts[key])
+		fmt.Fprintf(&b, "%s_sum{%s} %.6f\n", baseName, labels, r.durationSums[key])
+	}
+	return b.String()
+}
+
+func metricKey(name string, labels map[string]string) string {
+	if len(labels) == 0 {
+		return name + "|"
+	}
+	keys := make([]string, 0, len(labels))
+	for key := range labels {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	parts := make([]string, 0, len(keys))
+	for _, key := range keys {
+		parts = append(parts, fmt.Sprintf("%s=%q", key, labels[key]))
+	}
+	return name + "|" + strings.Join(parts, ",")
 }

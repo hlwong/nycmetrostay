@@ -2,13 +2,17 @@ package app
 
 import (
 	"context"
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log"
+	"io"
 	"net/http"
+	"os"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"nycmetrostay/backend/internal/data"
@@ -41,10 +45,12 @@ func NewServer(cfg Config) (*http.Server, error) {
 	mux.HandleFunc("PATCH /api/apartments/{id}/review", srv.handleReviewApartment)
 	mux.HandleFunc("GET /api/preferences", srv.handleGetPreferences)
 	mux.HandleFunc("PUT /api/preferences", srv.handlePutPreferences)
+	mux.HandleFunc("POST /api/telemetry", srv.handleTelemetry)
+	mux.HandleFunc("GET /metrics", srv.handleMetrics)
 	mux.HandleFunc("GET /api/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		jsonResponse(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
-	handler := srv.withCORS(srv.withLogging(mux))
+	handler := srv.withLogging(srv.withCORS(mux))
 	srv.http = &http.Server{Addr: cfg.Address, Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	return srv.http, nil
 }
@@ -52,16 +58,37 @@ func NewServer(cfg Config) (*http.Server, error) {
 func (s *Server) withLogging(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		start := time.Now()
-		next.ServeHTTP(w, r)
-		log.Printf("%s %s %s", r.Method, r.URL.Path, time.Since(start))
+		requestID := strings.TrimSpace(r.Header.Get("X-Request-Id"))
+		if requestID == "" {
+			requestID = generateRequestID()
+		}
+		r = r.WithContext(context.WithValue(r.Context(), requestIDContextKey, requestID))
+		w.Header().Set("X-Request-Id", requestID)
+		recorder := &statusRecorder{ResponseWriter: w, status: http.StatusOK}
+		next.ServeHTTP(recorder, r)
+		duration := time.Since(start)
+		route := requestRoute(r)
+		statusClass := statusClass(recorder.status)
+		observeHTTP(route, r.Method, statusClass, duration)
+		writeJSONLog(logEvent{
+			Level:      "info",
+			Component:  "http",
+			Operation:  "request",
+			RequestID:  requestID,
+			Method:     r.Method,
+			Route:      route,
+			Status:     recorder.status,
+			DurationMS: duration.Milliseconds(),
+		})
 	})
 }
 
 func (s *Server) withCORS(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", s.config.FrontendOrigin)
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-Request-Id")
 		w.Header().Set("Access-Control-Allow-Methods", "GET,POST,PATCH,PUT,OPTIONS")
+		w.Header().Set("Access-Control-Expose-Headers", "X-Request-Id")
 		if r.Method == http.MethodOptions {
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -99,6 +126,46 @@ func (s *Server) handlePutPreferences(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	jsonResponse(w, http.StatusOK, prefs)
+}
+
+func (s *Server) handleTelemetry(w http.ResponseWriter, r *http.Request) {
+	var req frontendTelemetryRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		badRequest(w, err)
+		return
+	}
+	if err := validateTelemetryRequest(req); err != nil {
+		badRequest(w, err)
+		return
+	}
+	requestID := strings.TrimSpace(req.RequestID)
+	if requestID == "" {
+		requestID = strings.TrimSpace(r.Header.Get("X-Request-Id"))
+	}
+	observeFrontendTelemetry(req.FlowName, req.Outcome)
+	writeJSONLog(logEvent{
+		Level:      "info",
+		Component:  "telemetry",
+		Operation:  "ingest",
+		RequestID:  requestID,
+		EventName:  req.EventName,
+		FlowName:   req.FlowName,
+		Outcome:    req.Outcome,
+		Summary:    firstNonEmpty(strings.TrimSpace(req.Summary), strings.TrimSpace(req.Context)),
+		Context:    strings.TrimSpace(req.Context),
+		DurationMS: 0,
+	})
+	w.WriteHeader(http.StatusNoContent)
+}
+
+func (s *Server) handleMetrics(w http.ResponseWriter, _ *http.Request) {
+	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
+	_, _ = io.WriteString(w, renderMetrics(
+		httpMetricsText(),
+		frontendTelemetryMetricsText(),
+		data.MetricsText(),
+		integrations.MetricsText(),
+	))
 }
 
 func (s *Server) handleGetMapData(w http.ResponseWriter, r *http.Request) {
@@ -527,4 +594,275 @@ func jsonResponse(w http.ResponseWriter, status int, value any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
 	_ = json.NewEncoder(w).Encode(models.APIResponse[any]{Data: value})
+}
+
+func (s *Server) Handler() http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /api/apartments", s.handleListApartments)
+	mux.HandleFunc("GET /api/map-data", s.handleGetMapData)
+	mux.HandleFunc("POST /api/apartments", s.handleCreateApartment)
+	mux.HandleFunc("POST /api/apartments/refresh", s.handleRefreshBatch)
+	mux.HandleFunc("GET /api/apartments/{id}", s.handleGetApartment)
+	mux.HandleFunc("PATCH /api/apartments/{id}", s.handleUpdateApartment)
+	mux.HandleFunc("POST /api/apartments/{id}/refresh", s.handleRefreshApartment)
+	mux.HandleFunc("PATCH /api/apartments/{id}/review", s.handleReviewApartment)
+	mux.HandleFunc("GET /api/preferences", s.handleGetPreferences)
+	mux.HandleFunc("PUT /api/preferences", s.handlePutPreferences)
+	mux.HandleFunc("POST /api/telemetry", s.handleTelemetry)
+	mux.HandleFunc("GET /metrics", s.handleMetrics)
+	mux.HandleFunc("GET /api/healthz", func(w http.ResponseWriter, _ *http.Request) {
+		jsonResponse(w, http.StatusOK, map[string]string{"status": "ok"})
+	})
+	return s.withLogging(s.withCORS(mux))
+}
+
+type statusRecorder struct {
+	http.ResponseWriter
+	status int
+}
+
+func (r *statusRecorder) WriteHeader(status int) {
+	r.status = status
+	r.ResponseWriter.WriteHeader(status)
+}
+
+type logEvent struct {
+	Level      string `json:"level"`
+	Component  string `json:"component"`
+	Operation  string `json:"operation"`
+	RequestID  string `json:"request_id,omitempty"`
+	Method     string `json:"method,omitempty"`
+	Route      string `json:"route,omitempty"`
+	Status     int    `json:"status,omitempty"`
+	DurationMS int64  `json:"duration_ms,omitempty"`
+	Error      string `json:"error,omitempty"`
+	EventName  string `json:"event_name,omitempty"`
+	FlowName   string `json:"flow_name,omitempty"`
+	Outcome    string `json:"outcome,omitempty"`
+	Summary    string `json:"summary,omitempty"`
+	Context    string `json:"context,omitempty"`
+}
+
+type frontendTelemetryRequest struct {
+	EventName string `json:"event_name"`
+	FlowName  string `json:"flow_name"`
+	RequestID string `json:"request_id"`
+	Outcome   string `json:"outcome"`
+	Context   string `json:"context"`
+	Summary   string `json:"summary"`
+}
+
+var requestIDContextKey = "nycmetrostay.request_id"
+
+func validateTelemetryRequest(req frontendTelemetryRequest) error {
+	if strings.TrimSpace(req.EventName) == "" {
+		return errors.New("event_name is required")
+	}
+	if strings.TrimSpace(req.FlowName) == "" {
+		return errors.New("flow_name is required")
+	}
+	if !isAllowedTelemetryOutcome(req.Outcome) {
+		return fmt.Errorf("outcome must be success, fallback, failure, or dropped")
+	}
+	if strings.TrimSpace(req.Context) == "" && strings.TrimSpace(req.Summary) == "" {
+		return errors.New("context or summary is required")
+	}
+	if !isAllowedTelemetryFlow(req.FlowName) {
+		return fmt.Errorf("unsupported flow_name %q", req.FlowName)
+	}
+	return nil
+}
+
+func isAllowedTelemetryOutcome(value string) bool {
+	switch strings.TrimSpace(value) {
+	case "success", "fallback", "failure", "dropped":
+		return true
+	default:
+		return false
+	}
+}
+
+func isAllowedTelemetryFlow(value string) bool {
+	switch strings.TrimSpace(value) {
+	case "apartment_load", "apartment_save", "refresh", "preferences_save", "map_refresh", "runtime_error", "fallback_cache", "fallback_demo":
+		return true
+	default:
+		return false
+	}
+}
+
+func requestRoute(r *http.Request) string {
+	if pattern := strings.TrimSpace(r.Pattern); pattern != "" {
+		return pattern
+	}
+	if r.Method == http.MethodOptions {
+		return "preflight"
+	}
+	switch r.URL.Path {
+	case "/metrics", "/api/telemetry", "/api/healthz":
+		return r.URL.Path
+	default:
+		return "unmatched"
+	}
+}
+
+func statusClass(status int) string {
+	switch {
+	case status >= 500:
+		return "5xx"
+	case status >= 400:
+		return "4xx"
+	case status >= 300:
+		return "3xx"
+	default:
+		return "2xx"
+	}
+}
+
+func generateRequestID() string {
+	var raw [16]byte
+	if _, err := rand.Read(raw[:]); err != nil {
+		now := time.Now().UTC().UnixNano()
+		return fmt.Sprintf("%x", now)
+	}
+	return hex.EncodeToString(raw[:])
+}
+
+func firstNonEmpty(values ...string) string {
+	for _, value := range values {
+		if trimmed := strings.TrimSpace(value); trimmed != "" {
+			return trimmed
+		}
+	}
+	return ""
+}
+
+func writeJSONLog(entry logEvent) {
+	encoded, err := json.Marshal(entry)
+	if err != nil {
+		return
+	}
+	_, _ = os.Stdout.Write(append(encoded, '\n'))
+}
+
+type metricRegistry struct {
+	mu           sync.Mutex
+	counts       map[string]int64
+	durationCnts map[string]int64
+	durationSums map[string]float64
+}
+
+func newMetricRegistry() *metricRegistry {
+	return &metricRegistry{
+		counts:       map[string]int64{},
+		durationCnts: map[string]int64{},
+		durationSums: map[string]float64{},
+	}
+}
+
+func (r *metricRegistry) observeCounter(name string, labels map[string]string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.counts[metricKey(name, labels)]++
+}
+
+func (r *metricRegistry) observeDuration(name string, labels map[string]string, duration time.Duration) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	key := metricKey(name, labels)
+	r.durationCnts[key]++
+	r.durationSums[key] += duration.Seconds()
+}
+
+func (r *metricRegistry) render(baseName string, help string) string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var keys []string
+	for key := range r.counts {
+		if strings.HasPrefix(key, baseName+"|") {
+			keys = append(keys, key)
+		}
+	}
+	sort.Strings(keys)
+	var b strings.Builder
+	fmt.Fprintf(&b, "# HELP %s %s\n", baseName, help)
+	fmt.Fprintf(&b, "# TYPE %s counter\n", baseName)
+	for _, key := range keys {
+		labels := strings.TrimPrefix(key, baseName+"|")
+		fmt.Fprintf(&b, "%s{%s} %d\n", baseName, labels, r.counts[key])
+	}
+	return b.String()
+}
+
+func (r *metricRegistry) renderDuration(baseName string, help string) string {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	var keys []string
+	for key := range r.durationCnts {
+		if strings.HasPrefix(key, baseName+"|") {
+			keys = append(keys, key)
+		}
+	}
+	sort.Strings(keys)
+	var b strings.Builder
+	fmt.Fprintf(&b, "# HELP %s %s\n", baseName, help)
+	fmt.Fprintf(&b, "# TYPE %s summary\n", baseName)
+	for _, key := range keys {
+		labels := strings.TrimPrefix(key, baseName+"|")
+		fmt.Fprintf(&b, "%s_count{%s} %d\n", baseName, labels, r.durationCnts[key])
+		fmt.Fprintf(&b, "%s_sum{%s} %.6f\n", baseName, labels, r.durationSums[key])
+	}
+	return b.String()
+}
+
+func metricKey(name string, labels map[string]string) string {
+	if len(labels) == 0 {
+		return name + "|"
+	}
+	keys := make([]string, 0, len(labels))
+	for key := range labels {
+		keys = append(keys, key)
+	}
+	sort.Strings(keys)
+	parts := make([]string, 0, len(keys))
+	for _, key := range keys {
+		parts = append(parts, fmt.Sprintf("%s=%q", key, labels[key]))
+	}
+	return name + "|" + strings.Join(parts, ",")
+}
+
+var appMetrics = newMetricRegistry()
+
+func observeHTTP(route, method, status string, duration time.Duration) {
+	labels := map[string]string{"method": method, "route": route, "status": status}
+	appMetrics.observeCounter("nycmetrostay_http_requests_total", labels)
+	appMetrics.observeDuration("nycmetrostay_http_request_duration_seconds", labels, duration)
+}
+
+func observeFrontendTelemetry(flow, outcome string) {
+	labels := map[string]string{"flow": flow, "outcome": outcome}
+	appMetrics.observeCounter("nycmetrostay_frontend_telemetry_total", labels)
+}
+
+func httpMetricsText() string {
+	return appMetrics.render("nycmetrostay_http_requests_total", "HTTP request counts by method, route, and status class") +
+		appMetrics.renderDuration("nycmetrostay_http_request_duration_seconds", "HTTP request latency in seconds")
+}
+
+func frontendTelemetryMetricsText() string {
+	return appMetrics.render("nycmetrostay_frontend_telemetry_total", "Frontend telemetry events by flow and outcome")
+}
+
+func renderMetrics(chunks ...string) string {
+	var b strings.Builder
+	for _, chunk := range chunks {
+		if strings.TrimSpace(chunk) == "" {
+			continue
+		}
+		b.WriteString(chunk)
+		if !strings.HasSuffix(chunk, "\n") {
+			b.WriteString("\n")
+		}
+	}
+	return b.String()
 }
