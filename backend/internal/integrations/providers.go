@@ -61,6 +61,7 @@ const (
 	scoringCandidateRadiusMiles  = 1.0
 	scoringRedundancyRadiusMiles = 0.5
 	routeCandidateLimit          = 5
+	retainedPOICategoryLimit     = 3
 )
 
 func NewClients(geoapifyKey, googleMapsKey, openRouteServiceKey, rentCastKey string) *Clients {
@@ -393,7 +394,7 @@ func (c *Clients) subwayScoring(ctx context.Context, store *data.Store, apartmen
 	if len(payload.Elements) == 0 {
 		return models.SubwayScoringResult{}, fmt.Errorf("no subway stations")
 	}
-	points := collectSubwayPoints(apartment.ID, lat, lon, payload.Elements, 20)
+	points := collectSubwayPoints(apartment.ID, lat, lon, payload.Elements, retainedPOICategoryLimit)
 	if err := persistPOIPoints(ctx, store, apartment.ID, points); err != nil {
 		return models.SubwayScoringResult{}, err
 	}
@@ -461,7 +462,7 @@ func (c *Clients) poiDisplay(ctx context.Context, store *data.Store, apartment *
 			result.NearestMinutes[category] = minutes
 		}
 	}
-	points := collectPOIPoints(apartment.ID, lat, lon, payload.Elements, 20, nil)
+	points := collectPOIPoints(apartment.ID, lat, lon, payload.Elements, retainedPOICategoryLimit, nil)
 	if err := persistPOIPoints(ctx, store, apartment.ID, points); err != nil {
 		return models.POIDisplayResult{}, err
 	}

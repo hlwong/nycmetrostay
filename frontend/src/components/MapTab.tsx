@@ -54,11 +54,27 @@ type MapTabProps = {
 
 type MapPoint = { x: number; y: number }
 
+type PoiSelection = {
+    apartmentId: number
+    pointId: number
+}
+
 function formatScore(score: number | null | undefined): string {
     if (score == null || Number.isNaN(score)) {
         return "—"
     }
     return String(score)
+}
+
+function formatPoiWalkMinutes(distanceM: number): number {
+    return Math.max(1, Math.round(distanceM / 80))
+}
+
+function formatPoiLabel(category: MapPoiCategory): string {
+    return (
+        POI_CATEGORIES.find(entry => entry.category === category)?.label ??
+        category
+    )
 }
 
 function formatSourceState(sourceState: string): string {
@@ -196,6 +212,7 @@ function MapTab({
     const mapHostRef = useRef<HTMLDivElement | null>(null)
     const mapRef = useRef<L.Map | null>(null)
     const moveTimerRef = useRef<number | null>(null)
+    const poiPopoverRef = useRef<HTMLDivElement | null>(null)
     const [mapReady, setMapReady] = useState(false)
     const [mapSize, setMapSize] = useState({ width: 0, height: 0 })
     const [viewportBounds, setViewportBounds] = useState<L.LatLngBounds | null>(
@@ -203,6 +220,7 @@ function MapTab({
     )
     const [detailMode, setDetailMode] = useState<MapDetailMode>("territory")
     const [poiToggles, setPoiToggles] = useState(DEFAULT_POI_TOGGLES)
+    const [selectedPoi, setSelectedPoi] = useState<PoiSelection | null>(null)
     const map = mapRef.current
 
     const apartmentsWithCoords = useMemo(
@@ -263,6 +281,69 @@ function MapTab({
 
         return points
     }, [apartmentsWithCoords, poiToggles, viewportBounds])
+
+    const selectedPoiPoint = useMemo(() => {
+        if (selectedPoi == null) {
+            return null
+        }
+
+        return (
+            visiblePoiPoints.find(
+                ({ apartment, point }) =>
+                    apartment.id === selectedPoi.apartmentId &&
+                    point.id === selectedPoi.pointId
+            ) ?? null
+        )
+    }, [selectedPoi, visiblePoiPoints])
+
+    const selectedPoiPosition = useMemo(() => {
+        if (map == null || !mapReady || selectedPoiPoint == null) {
+            return null
+        }
+
+        return projectPoint(
+            map,
+            selectedPoiPoint.point.latitude,
+            selectedPoiPoint.point.longitude
+        )
+    }, [map, mapReady, selectedPoiPoint])
+
+    useEffect(() => {
+        if (selectedPoi != null && selectedPoiPoint == null) {
+            setSelectedPoi(null)
+        }
+    }, [selectedPoi, selectedPoiPoint])
+
+    useEffect(() => {
+        if (selectedPoi == null) {
+            return
+        }
+
+        const handlePointerDown = (event: PointerEvent) => {
+            const target = event.target
+            if (!(target instanceof Node)) {
+                return
+            }
+            if (poiPopoverRef.current?.contains(target)) {
+                return
+            }
+            setSelectedPoi(null)
+        }
+
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.key === "Escape") {
+                setSelectedPoi(null)
+            }
+        }
+
+        document.addEventListener("pointerdown", handlePointerDown, true)
+        document.addEventListener("keydown", handleKeyDown)
+
+        return () => {
+            document.removeEventListener("pointerdown", handlePointerDown, true)
+            document.removeEventListener("keydown", handleKeyDown)
+        }
+    }, [selectedPoi])
 
     useEffect(() => {
         let cancelled = false
@@ -450,6 +531,19 @@ function MapTab({
         void refreshMapData()
     }
 
+    function toggleSelectedPoi(apartmentId: number, pointId: number) {
+        setSelectedPoi(current => {
+            if (
+                current != null &&
+                current.apartmentId === apartmentId &&
+                current.pointId === pointId
+            ) {
+                return null
+            }
+            return { apartmentId, pointId }
+        })
+    }
+
     return (
         <section className="map-panel" aria-label="Interactive map view">
             <section className="top-strip map-summary-strip">
@@ -608,24 +702,114 @@ function MapTab({
                                       point.longitude
                                   )
                                   const categoryColor = getPoiColor(point.type)
-                                  const title = `${point.name} · ${Math.max(
-                                      1,
-                                      Math.round(point.distanceM / 80)
-                                  )} min`
+                                  const walkMinutes =
+                                      formatPoiWalkMinutes(point.distanceM)
+                                  const isSelected =
+                                      selectedPoi?.apartmentId === apartment.id &&
+                                      selectedPoi?.pointId === point.id
 
                                   return (
-                                      <span
+                                      <button
                                           key={`${apartment.id}:${point.id}`}
-                                          className={`map-poi-dot poi-${point.type}`}
+                                          type="button"
+                                          className={`map-poi-dot poi-${point.type}${isSelected ? " active" : ""}`}
                                           style={{
                                               left: `${projected.x}px`,
                                               top: `${projected.y}px`,
                                               background: categoryColor
                                           }}
-                                          title={title}
-                                      />
+                                          aria-label={`${point.name} POI, about ${walkMinutes} minute walk`}
+                                          aria-pressed={isSelected}
+                                          title={`${point.name} · ${walkMinutes} min`}
+                                          onClick={() =>
+                                              toggleSelectedPoi(
+                                                  apartment.id,
+                                                  point.id
+                                              )
+                                          }
+                                          onPointerDown={event =>
+                                              event.stopPropagation()
+                                          }
+                                      >
+                                          <span className="sr-only">
+                                              {point.name}
+                                          </span>
+                                      </button>
                                   )
                               })}
+
+                        {selectedPoiPoint != null && selectedPoiPosition != null ? (
+                            <div
+                                ref={poiPopoverRef}
+                                className="map-poi-popover"
+                                style={{
+                                    left: `${selectedPoiPosition.x}px`,
+                                        top: `${selectedPoiPosition.y}px`
+                                    }}
+                                >
+                                    <div className="map-poi-popover-header">
+                                        <span
+                                            className="map-poi-popover-swatch"
+                                            style={{
+                                                background: getPoiColor(
+                                                    selectedPoiPoint.point.type
+                                                )
+                                            }}
+                                        />
+                                        <div>
+                                            <span className="card-label">
+                                                {formatPoiLabel(
+                                                    selectedPoiPoint.point.type
+                                                )}
+                                            </span>
+                                            <strong>{selectedPoiPoint.point.name}</strong>
+                                        </div>
+                                        <button
+                                            className="map-poi-popover-close"
+                                            type="button"
+                                            aria-label="Close POI popover"
+                                            onClick={() => setSelectedPoi(null)}
+                                        >
+                                            ×
+                                        </button>
+                                    </div>
+
+                                    <div className="map-poi-popover-meta">
+                                        <span className="map-poi-popover-distance">
+                                            {formatPoiWalkMinutes(
+                                                selectedPoiPoint.point.distanceM
+                                            )}{" "}
+                                            min walk
+                                        </span>
+                                        <span>
+                                            {selectedPoiPoint.apartment.addressInput}
+                                        </span>
+                                    </div>
+
+                                    <div className="map-poi-popover-actions">
+                                        <button
+                                            className="secondary-button"
+                                        type="button"
+                                        onClick={() => {
+                                            onOpenDrawer(
+                                                "edit",
+                                                selectedPoiPoint.apartment.id
+                                            )
+                                            setSelectedPoi(null)
+                                        }}
+                                    >
+                                        Open apartment
+                                    </button>
+                                    <button
+                                        className="secondary-button"
+                                        type="button"
+                                        onClick={() => setSelectedPoi(null)}
+                                    >
+                                        Close
+                                    </button>
+                                </div>
+                            </div>
+                        ) : null}
 
                         {pinPositions.map(
                             ({ apartment, point, freshnessBand }) => {

@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from "@testing-library/react"
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { demoApartments } from "../data"
 import type { Apartment, MapDataApartment } from "../types"
@@ -267,6 +267,98 @@ describe("MapTab", () => {
         pinButton.click()
 
         expect(onOpenDrawer).toHaveBeenCalledWith("edit", 101)
+    })
+
+    it("opens a POI popover and drawer from a clickable POI dot", async () => {
+        idbKeyvalMock.store.set(
+            "nycmetrostay.frontend.map-data.snapshot",
+            cachedMapData
+        )
+        const onOpenDrawer = vi.fn()
+
+        render(
+            <MapTab
+                apartments={boardApartments}
+                dataSource="demo"
+                loading={false}
+                onOpenDrawer={onOpenDrawer}
+                onCloseDrawer={vi.fn()}
+                visible
+                activeApartmentId={101}
+            />
+        )
+
+        await waitFor(() =>
+            expect(
+                screen.getByText("Cached browser snapshot", {
+                    selector: "strong"
+                })
+            ).toBeInTheDocument()
+        )
+
+        const poiButton = screen.getByRole("button", {
+            name: /key food poi/i
+        })
+        poiButton.click()
+
+        await waitFor(() =>
+            expect(screen.getByText("Key Food")).toBeInTheDocument()
+        )
+        expect(screen.getByText(/3 min walk/i)).toBeInTheDocument()
+
+        screen.getByRole("button", { name: /open apartment/i }).click()
+        expect(onOpenDrawer).toHaveBeenCalledWith("edit", 101)
+    })
+
+    it("dismisses the POI popover on outside click and Escape", async () => {
+        idbKeyvalMock.store.set(
+            "nycmetrostay.frontend.map-data.snapshot",
+            cachedMapData
+        )
+
+        render(
+            <MapTab
+                apartments={boardApartments}
+                dataSource="demo"
+                loading={false}
+                onOpenDrawer={vi.fn()}
+                onCloseDrawer={vi.fn()}
+                visible
+                activeApartmentId={101}
+            />
+        )
+
+        await waitFor(() =>
+            expect(
+                screen.getByText("Cached browser snapshot", {
+                    selector: "strong"
+                })
+            ).toBeInTheDocument()
+        )
+
+        screen.getByRole("button", { name: /key food poi/i }).click()
+        await waitFor(() =>
+            expect(screen.getByText("Key Food")).toBeInTheDocument()
+        )
+
+        fireEvent.keyDown(document, { key: "Escape" })
+        await waitFor(() =>
+            expect(
+                screen.queryByRole("button", { name: /open apartment/i })
+            ).not.toBeInTheDocument()
+        )
+
+        screen.getByRole("button", { name: /key food poi/i }).click()
+        await waitFor(() =>
+            expect(screen.getByText("Key Food")).toBeInTheDocument()
+        )
+
+        fireEvent.pointerDown(document.body)
+        await waitFor(() =>
+            expect(
+                screen.queryByRole("button", { name: /open apartment/i })
+            ).not.toBeInTheDocument()
+        )
     })
 
     it("refreshes map data explicitly and updates POI and route controls", async () => {

@@ -62,8 +62,8 @@ func TestClassifyPOISeparatesCoffeeAndBar(t *testing.T) {
 }
 
 func TestCollectPOIPointsCapsEachCategory(t *testing.T) {
-	elements := make([]overpassElement, 0, 21)
-	for i := 0; i < 21; i++ {
+	elements := make([]overpassElement, 0, 9)
+	for i := 0; i < 5; i++ {
 		elements = append(elements, overpassElement{
 			ID:  int64(i + 1),
 			Lat: 40.0 + float64(i)*0.001,
@@ -74,12 +74,42 @@ func TestCollectPOIPointsCapsEachCategory(t *testing.T) {
 			},
 		})
 	}
-	points := collectPOIPoints(7, 40.0, -73.0, elements, 20, nil)
-	if len(points) != 20 {
-		t.Fatalf("expected 20 retained poi points, got %d", len(points))
+	for i := 0; i < 4; i++ {
+		elements = append(elements, overpassElement{
+			ID:  int64(100 + i),
+			Lat: 40.1 + float64(i)*0.001,
+			Lon: -73.01,
+			Tags: map[string]string{
+				"amenity": "bar",
+				"name":    "Bar",
+			},
+		})
 	}
-	if points[0].Type != "coffee" {
-		t.Fatalf("expected coffee category, got %q", points[0].Type)
+	points := collectPOIPoints(7, 40.0, -73.0, elements, 3, nil)
+	if len(points) != 6 {
+		t.Fatalf("expected 6 retained poi points, got %d", len(points))
+	}
+	coffeeIDs := make([]int64, 0, 3)
+	barIDs := make([]int64, 0, 3)
+	for _, point := range points {
+		switch point.Type {
+		case "coffee":
+			coffeeIDs = append(coffeeIDs, point.OSMID)
+		case "bar":
+			barIDs = append(barIDs, point.OSMID)
+		}
+	}
+	if len(coffeeIDs) != 3 {
+		t.Fatalf("expected 3 coffee points, got %d", len(coffeeIDs))
+	}
+	if coffeeIDs[0] != 1 || coffeeIDs[1] != 2 || coffeeIDs[2] != 3 {
+		t.Fatalf("expected nearest 3 coffee points to be retained, got %v", coffeeIDs)
+	}
+	if len(barIDs) != 3 {
+		t.Fatalf("expected 3 bar points, got %d", len(barIDs))
+	}
+	if barIDs[0] != 100 || barIDs[1] != 101 || barIDs[2] != 102 {
+		t.Fatalf("expected nearest 3 bar points to be retained, got %v", barIDs)
 	}
 }
 
@@ -88,13 +118,17 @@ func TestCollectSubwayPointsCapsAndSorts(t *testing.T) {
 		{ID: 3, Lat: 40.01, Lon: -73.0, Tags: map[string]string{"name": "Far"}},
 		{ID: 1, Lat: 40.0001, Lon: -73.0, Tags: map[string]string{"name": "Near"}},
 		{ID: 2, Lat: 40.005, Lon: -73.0, Tags: map[string]string{"name": "Middle"}},
+		{ID: 4, Lat: 40.02, Lon: -73.0, Tags: map[string]string{"name": "Farthest"}},
 	}
-	points := collectSubwayPoints(9, 40.0, -73.0, elements, 2)
-	if len(points) != 2 {
-		t.Fatalf("expected 2 subway points, got %d", len(points))
+	points := collectSubwayPoints(9, 40.0, -73.0, elements, 3)
+	if len(points) != 3 {
+		t.Fatalf("expected 3 subway points, got %d", len(points))
 	}
 	if points[0].Name != "Near" {
 		t.Fatalf("expected nearest subway first, got %q", points[0].Name)
+	}
+	if points[2].Name != "Far" {
+		t.Fatalf("expected third subway point to be the next nearest, got %q", points[2].Name)
 	}
 }
 
