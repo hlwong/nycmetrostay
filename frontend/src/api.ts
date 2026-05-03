@@ -1,3 +1,4 @@
+import { get, set } from "idb-keyval"
 import { demoApartments } from "./data"
 import type {
     Apartment,
@@ -8,6 +9,7 @@ import type {
 } from "./types"
 
 const storageKey = "nycmetrostay.frontend.apartments"
+const apartmentSnapshotKey = "nycmetrostay.frontend.apartments.snapshot"
 const preferencesStorageKey = "nycmetrostay.frontend.preferences"
 
 export type DataSource = "api" | "demo"
@@ -26,6 +28,27 @@ function hasStorage(): boolean {
         typeof window.localStorage?.getItem === "function" &&
         typeof window.localStorage?.setItem === "function"
     )
+}
+
+async function loadApartmentSnapshot(): Promise<Apartment[] | null> {
+    try {
+        const snapshot = await get<Apartment[]>(apartmentSnapshotKey)
+        return Array.isArray(snapshot) ? clone(snapshot) : null
+    } catch {
+        return null
+    }
+}
+
+async function persistApartmentSnapshot(
+    apartments: Apartment[]
+): Promise<void> {
+    try {
+        await set(apartmentSnapshotKey, clone(apartments))
+    } catch {
+        // Ignore IndexedDB write failures and keep the in-memory request flow moving.
+    }
+
+    persistFallbackApartments(apartments)
 }
 
 export function loadFallbackApartments(): Apartment[] {
@@ -61,6 +84,12 @@ export async function loadApartments(): Promise<{
     apartments: Apartment[]
     source: DataSource
 }> {
+    const snapshot = await loadApartmentSnapshot()
+    if (snapshot != null) {
+        persistFallbackApartments(snapshot)
+        return { apartments: snapshot, source: "demo" }
+    }
+
     try {
         const response = await fetch("/api/apartments")
         if (!response.ok) {
@@ -71,11 +100,11 @@ export async function loadApartments(): Promise<{
         if (!Array.isArray(payload.data)) {
             throw new Error("API returned non-array apartments")
         }
-        persistFallbackApartments(payload.data)
+        await persistApartmentSnapshot(payload.data)
         return { apartments: payload.data, source: "api" }
     } catch {
         const apartments = loadFallbackApartments()
-        persistFallbackApartments(apartments)
+        await persistApartmentSnapshot(apartments)
         return { apartments, source: "demo" }
     }
 }
@@ -103,7 +132,7 @@ export async function saveApartment(
         const payload = (await response.json()) as { data: Apartment }
         return { apartment: payload.data, source: "api" }
     } catch {
-        // Fallback to localStorage with the submitted apartment
+        // Fallback to the cached snapshot with the submitted apartment.
         const allApartments = loadFallbackApartments()
         if (isNew) {
             allApartments.push(apartment)
@@ -115,7 +144,7 @@ export async function saveApartment(
                 allApartments.push(apartment)
             }
         }
-        persistFallbackApartments(allApartments)
+        await persistApartmentSnapshot(allApartments)
         return { apartment, source: "demo" }
     }
 }
@@ -185,7 +214,7 @@ export async function refreshApartments(
 
         return { apartments: [payload.data], source: "api" }
     } catch {
-        // Fallback: update timestamps in localStorage and return current data
+        // Fallback: update timestamps in the cached snapshot and return current data.
         const allApartments = loadFallbackApartments()
         const now = new Date().toISOString()
         for (const id of apartmentIds) {
@@ -212,7 +241,7 @@ export async function refreshApartments(
                 }
             }
         }
-        persistFallbackApartments(allApartments)
+        await persistApartmentSnapshot(allApartments)
         return { apartments: allApartments, source: "demo" }
     }
 }

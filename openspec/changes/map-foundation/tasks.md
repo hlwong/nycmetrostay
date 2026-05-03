@@ -34,6 +34,6 @@
 
 - [x] 6.1 Start backend in Docker (`docker compose up -d backend`)
 - [x] 6.2 Start frontend in separate terminal (`cd frontend && npm run dev`) — Vite proxies `/api` to `localhost:8000`
-- [ ] 6.3 Confirm apartments load from the browser IndexedDB current snapshot on startup, bootstrap from API only on cache miss, and coordinates are present in state
+- [x] 6.3 Confirm apartments load from the browser IndexedDB current snapshot on startup, bootstrap from API only on cache miss, and coordinates are present in state
 - [x] 6.4 Confirm tab toggle works (Board ↔ empty Map placeholder)
 - [x] 6.5 Run Biome lint and Prettier format checks

@@ -3,7 +3,31 @@ import * as api from "./api"
 import { demoApartments } from "./data"
 import type { Apartment, Preferences } from "./types"
 
+const idbKeyvalMock = vi.hoisted(() => {
+    const store = new Map<string, unknown>()
+
+    return {
+        store,
+        get: vi.fn(async (key: string) => store.get(key)),
+        set: vi.fn(async (key: string, value: unknown) => {
+            store.set(key, JSON.parse(JSON.stringify(value)))
+        }),
+        del: vi.fn(async (key: string) => {
+            store.delete(key)
+        }),
+        keys: vi.fn(async () => Array.from(store.keys()))
+    }
+})
+
+vi.mock("idb-keyval", () => ({
+    get: idbKeyvalMock.get,
+    set: idbKeyvalMock.set,
+    del: idbKeyvalMock.del,
+    keys: idbKeyvalMock.keys
+}))
+
 const apartmentStorageKey = "nycmetrostay.frontend.apartments"
+const apartmentSnapshotKey = "nycmetrostay.frontend.apartments.snapshot"
 const preferencesStorageKey = "nycmetrostay.frontend.preferences"
 
 interface StorageMap {
@@ -58,6 +82,7 @@ function mockFetchError() {
 
 afterEach(() => {
     vi.restoreAllMocks()
+    idbKeyvalMock.store.clear()
 })
 
 describe("beforeEach setup", () => {
@@ -136,6 +161,31 @@ describe("persistFallbackApartments", () => {
 // ── loadApartments ──
 
 describe("loadApartments", () => {
+    it("returns source demo from indexeddb snapshot on startup without calling fetch", async () => {
+        setupMockStorage()
+        const snapshot: Apartment[] = [
+            {
+                ...demoApartments[0],
+                id: 250,
+                latitude: 40.72,
+                longitude: -73.98
+            }
+        ]
+        idbKeyvalMock.store.set(apartmentSnapshotKey, snapshot)
+        const fetchSpy = vi.spyOn(global, "fetch").mockResolvedValue({
+            ok: true,
+            json: () => Promise.resolve({ data: [] })
+        } as Response)
+
+        const result = await api.loadApartments()
+
+        expect(result.source).toBe("demo")
+        expect(result.apartments).toEqual(snapshot)
+        expect(result.apartments[0].latitude).toBe(40.72)
+        expect(result.apartments[0].longitude).toBe(-73.98)
+        expect(fetchSpy).not.toHaveBeenCalled()
+    })
+
     it("returns source api on success and persists data", async () => {
         setupMockStorage()
         const apiData: Apartment[] = [{ ...demoApartments[0], id: 300 }]
@@ -144,6 +194,7 @@ describe("loadApartments", () => {
         expect(result.source).toBe("api")
         expect(result.apartments).toEqual(apiData)
         expect(JSON.parse(getStored(apartmentStorageKey))).toEqual(apiData)
+        expect(idbKeyvalMock.set).toHaveBeenCalled()
     })
 
     it("returns source demo on 404", async () => {
