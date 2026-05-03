@@ -2,6 +2,7 @@ import { useEffect, useState } from "react"
 import { normalizeApartment } from "../apartment-utils"
 import type { ApartmentSourceState, DataSource } from "../api"
 import { loadApartments, refreshApartments, saveApartment } from "../api"
+import { invalidateMapDataSnapshot } from "../map/map-data-cache"
 import type { Apartment, ApartmentDraft, RefreshDomain } from "../types"
 
 export interface UseApartmentsReturn {
@@ -95,6 +96,45 @@ export function useApartments({
         }
     }, [initialApartments])
 
+    function applyRefreshedApartments(
+        refreshedApartments: Apartment[],
+        nextSourceState: ApartmentSourceState
+    ) {
+        if (refreshedApartments.length === 0) {
+            return
+        }
+
+        setDataSource("api")
+        setSourceState(nextSourceState)
+
+        const refreshedById = new Map<number, Apartment>(
+            refreshedApartments.map(
+                apartment => [apartment.id, apartment] as const
+            )
+        )
+        setApartments(current =>
+            current.map(
+                apartment => refreshedById.get(apartment.id) ?? apartment
+            )
+        )
+    }
+
+    async function autoEnrichCreatedApartment(apartmentId: number) {
+        try {
+            const result = await refreshApartments(
+                [apartmentId],
+                ["geocode", "poi"]
+            )
+            if (result.source === "api") {
+                applyRefreshedApartments(result.apartments, result.sourceState)
+            }
+        } catch {
+            // Automatic enrichment is best-effort.
+        } finally {
+            await invalidateMapDataSnapshot()
+        }
+    }
+
     async function handleSaveApartment(
         draft: ApartmentDraft,
         isNew: boolean,
@@ -126,6 +166,9 @@ export function useApartments({
                         : "Apartment updated."
                 )
                 closeDrawer()
+                if (isNew) {
+                    void autoEnrichCreatedApartment(apartment.id)
+                }
                 return
             }
 
@@ -154,29 +197,11 @@ export function useApartments({
         try {
             const result = await refreshApartments(apartmentIds, domains)
             if (result.source === "api") {
-                setDataSource(result.source)
-                setSourceState(result.sourceState)
-
-                // Build a map of successfully refreshed apartments.
-                const successMap = new Map<number, Apartment>()
-                let failedCount = 0
-                if (result.results) {
-                    for (const item of result.results) {
-                        if (item.success) {
-                            successMap.set(item.id, item.apartment)
-                        } else {
-                            failedCount++
-                        }
-                    }
-                }
-
-                setApartments(current => {
-                    return current.map(
-                        apartment => successMap.get(apartment.id) ?? apartment
-                    )
-                })
+                applyRefreshedApartments(result.apartments, result.sourceState)
                 setErrorState(null)
 
+                const failedCount =
+                    result.results?.filter(item => !item.success).length ?? 0
                 if (failedCount > 0) {
                     setFlashMessage(
                         `Refresh completed with ${failedCount} failure${failedCount > 1 ? "s" : ""}.`

@@ -161,38 +161,43 @@ describe("comparison workbench", () => {
         const { user } = await import("@testing-library/user-event").then(
             ({ default: userEvent }) => ({ user: userEvent.setup() })
         )
-        vi.spyOn(global, "fetch").mockImplementation(async (input, init) => {
-            const url =
-                typeof input === "string"
-                    ? input
-                    : input instanceof URL
-                      ? input.toString()
-                      : input.url
-            const method = init?.method ?? "GET"
+        const _fetchSpy = vi
+            .spyOn(global, "fetch")
+            .mockImplementation(async (input, init) => {
+                const url =
+                    typeof input === "string"
+                        ? input
+                        : input instanceof URL
+                          ? input.toString()
+                          : input.url
+                const method = init?.method ?? "GET"
 
-            if (url === "/api/apartments" && method === "GET") {
-                return new Response(JSON.stringify({ data: demoApartments }), {
-                    status: 200,
-                    headers: {
-                        "Content-Type": "application/json"
-                    }
-                })
-            }
-
-            if (url === "/api/preferences" && method === "GET") {
-                return new Response(
-                    JSON.stringify({ data: defaultPreferences }),
-                    {
-                        status: 200,
-                        headers: {
-                            "Content-Type": "application/json"
+                if (url === "/api/apartments" && method === "GET") {
+                    return new Response(
+                        JSON.stringify({ data: demoApartments }),
+                        {
+                            status: 200,
+                            headers: {
+                                "Content-Type": "application/json"
+                            }
                         }
-                    }
-                )
-            }
+                    )
+                }
 
-            throw new Error(`Unexpected fetch: ${method} ${url}`)
-        })
+                if (url === "/api/preferences" && method === "GET") {
+                    return new Response(
+                        JSON.stringify({ data: defaultPreferences }),
+                        {
+                            status: 200,
+                            headers: {
+                                "Content-Type": "application/json"
+                            }
+                        }
+                    )
+                }
+
+                throw new Error(`Unexpected fetch: ${method} ${url}`)
+            })
 
         render(<App />)
 
@@ -399,6 +404,146 @@ describe("comparison workbench", () => {
         expect(drawer).toHaveTextContent(/manual entry/i)
     })
 
+    it("auto-enriches newly created apartments and invalidates the map cache", async () => {
+        const { user } = await import("@testing-library/user-event").then(
+            ({ default: userEvent }) => ({ user: userEvent.setup() })
+        )
+
+        idbKeyvalMock.store.set("nycmetrostay.frontend.map-data.snapshot", [
+            {
+                ...demoApartments[0],
+                id: 777,
+                latitude: 40.72,
+                longitude: -73.98
+            }
+        ])
+
+        const createdApartment: Apartment = {
+            ...demoApartments[0],
+            id: 901,
+            addressInput: "901 Auto Enrich Ave, Brooklyn, NY",
+            addressNormalized: "901 Auto Enrich Ave, Brooklyn, NY",
+            listingUrl: "",
+            sourceName: "",
+            sourceListingId: "",
+            latitude: 0,
+            longitude: 0,
+            geocodedAt: null,
+            poiScoringRefreshedAt: null,
+            poiDisplayRefreshedAt: null,
+            poiRefreshedAt: null
+        }
+        const enrichedApartment: Apartment = {
+            ...createdApartment,
+            latitude: 40.715,
+            longitude: -73.985,
+            addressNormalized: "901 Auto Enrich Ave, Brooklyn, NY",
+            geocodedAt: "2026-05-03T01:00:00.000Z",
+            poiScoringRefreshedAt: "2026-05-03T01:01:00.000Z",
+            poiDisplayRefreshedAt: "2026-05-03T01:01:00.000Z",
+            poiRefreshedAt: "2026-05-03T01:01:00.000Z"
+        }
+
+        const fetchSpy = vi
+            .spyOn(global, "fetch")
+            .mockImplementation(async (input, init) => {
+                const url =
+                    typeof input === "string"
+                        ? input
+                        : input instanceof URL
+                          ? input.toString()
+                          : input.url
+                const method = init?.method ?? "GET"
+
+                if (url === "/api/preferences" && method === "GET") {
+                    return new Response(
+                        JSON.stringify({ data: defaultPreferences }),
+                        {
+                            status: 200,
+                            headers: {
+                                "Content-Type": "application/json"
+                            }
+                        }
+                    )
+                }
+
+                if (url === "/api/apartments" && method === "POST") {
+                    return new Response(
+                        JSON.stringify({ data: createdApartment }),
+                        {
+                            status: 201,
+                            headers: {
+                                "Content-Type": "application/json"
+                            }
+                        }
+                    )
+                }
+
+                if (
+                    url === "/api/apartments/901/refresh" &&
+                    method === "POST"
+                ) {
+                    const body = JSON.parse(String(init?.body)) as {
+                        domains: string[]
+                    }
+                    expect(body.domains).toEqual(["geocode", "poi"])
+                    return new Response(
+                        JSON.stringify({ data: enrichedApartment }),
+                        {
+                            status: 200,
+                            headers: {
+                                "Content-Type": "application/json"
+                            }
+                        }
+                    )
+                }
+
+                throw new Error(`Unexpected fetch: ${method} ${url}`)
+            })
+
+        render(<App initialApartments={demoApartments} initialSource="api" />)
+
+        const openButton = screen.getAllByRole("button", {
+            name: /add apartment/i
+        })[0]
+        await user.click(openButton)
+        await waitFor(() =>
+            expect(screen.getByLabelText("Address")).toHaveFocus()
+        )
+
+        await user.type(screen.getByLabelText("Address"), "901 Auto Enrich Ave")
+
+        const drawer = screen.getByRole("dialog")
+        await user.click(
+            within(drawer).getByRole("button", { name: /^add apartment$/i })
+        )
+
+        await waitFor(() =>
+            expect(
+                screen.getByTestId("apartment-column-901")
+            ).toBeInTheDocument()
+        )
+        await waitFor(() =>
+            expect(fetchSpy).toHaveBeenCalledWith(
+                "/api/apartments/901/refresh",
+                expect.objectContaining({
+                    method: "POST"
+                })
+            )
+        )
+        expect(fetchSpy).toHaveBeenCalledWith(
+            "/api/apartments/901/refresh",
+            expect.objectContaining({
+                body: JSON.stringify({ domains: ["geocode", "poi"] })
+            })
+        )
+        await waitFor(() =>
+            expect(idbKeyvalMock.del).toHaveBeenCalledWith(
+                "nycmetrostay.frontend.map-data.snapshot"
+            )
+        )
+    })
+
     it("shows an error banner and clears it after a failed refresh retry", async () => {
         const { user } = await import("@testing-library/user-event").then(
             ({ default: userEvent }) => ({ user: userEvent.setup() })
@@ -408,63 +553,107 @@ describe("comparison workbench", () => {
         const savedApartmentId = 901
         let savedApartment: Apartment | null = null
 
-        vi.spyOn(global, "fetch").mockImplementation(async (input, init) => {
-            const url =
-                typeof input === "string"
-                    ? input
-                    : input instanceof URL
-                      ? input.toString()
-                      : input.url
-            const method = init?.method ?? "GET"
+        const fetchSpy = vi
+            .spyOn(global, "fetch")
+            .mockImplementation(async (input, init) => {
+                const url =
+                    typeof input === "string"
+                        ? input
+                        : input instanceof URL
+                          ? input.toString()
+                          : input.url
+                const method = init?.method ?? "GET"
 
-            if (url === "/api/apartments" && method === "POST") {
-                const body = JSON.parse(String(init?.body)) as Apartment
-                savedApartment = {
-                    ...body,
-                    id: savedApartmentId,
-                    addressInput: body.addressInput,
-                    addressNormalized: body.addressInput,
-                    sourceName: "Test Source",
-                    sourceListingId: `TEST-${savedApartmentId}`
-                }
-                return new Response(JSON.stringify({ data: savedApartment }), {
-                    status: 200,
-                    headers: {
-                        "Content-Type": "application/json"
+                if (url === "/api/apartments" && method === "POST") {
+                    const body = JSON.parse(String(init?.body)) as Apartment
+                    savedApartment = {
+                        ...body,
+                        id: savedApartmentId,
+                        addressInput: body.addressInput,
+                        addressNormalized: body.addressInput,
+                        sourceName: "Test Source",
+                        sourceListingId: `TEST-${savedApartmentId}`
                     }
-                })
-            }
-
-            if (url === `/api/apartments/${savedApartmentId}/refresh`) {
-                refreshAttempts += 1
-                if (refreshAttempts === 1) {
-                    return new Response("{}", {
-                        status: 500,
-                        headers: {
-                            "Content-Type": "application/json"
+                    return new Response(
+                        JSON.stringify({ data: savedApartment }),
+                        {
+                            status: 200,
+                            headers: {
+                                "Content-Type": "application/json"
+                            }
                         }
-                    })
+                    )
                 }
 
-                if (savedApartment == null) {
-                    throw new Error("missing apartment for refresh retry")
-                }
-
-                savedApartment = {
-                    ...savedApartment,
-                    vendorRefreshedAt: "2026-05-02T10:00:00.000Z"
-                }
-
-                return new Response(JSON.stringify({ data: savedApartment }), {
-                    status: 200,
-                    headers: {
-                        "Content-Type": "application/json"
+                if (url === `/api/apartments/${savedApartmentId}/refresh`) {
+                    const body = JSON.parse(String(init?.body)) as {
+                        domains: string[]
                     }
-                })
-            }
 
-            throw new Error(`Unexpected fetch: ${method} ${url}`)
-        })
+                    if (
+                        body.domains.length === 2 &&
+                        body.domains.includes("geocode") &&
+                        body.domains.includes("poi")
+                    ) {
+                        if (savedApartment == null) {
+                            throw new Error(
+                                "missing apartment for auto-enrichment"
+                            )
+                        }
+
+                        savedApartment = {
+                            ...savedApartment,
+                            latitude: 40.71,
+                            longitude: -73.98,
+                            geocodedAt: "2026-05-02T10:00:00.000Z",
+                            poiScoringRefreshedAt: "2026-05-02T10:01:00.000Z",
+                            poiDisplayRefreshedAt: "2026-05-02T10:01:00.000Z",
+                            poiRefreshedAt: "2026-05-02T10:01:00.000Z"
+                        }
+
+                        return new Response(
+                            JSON.stringify({ data: savedApartment }),
+                            {
+                                status: 200,
+                                headers: {
+                                    "Content-Type": "application/json"
+                                }
+                            }
+                        )
+                    }
+
+                    refreshAttempts += 1
+                    if (refreshAttempts === 1) {
+                        return new Response("{}", {
+                            status: 500,
+                            headers: {
+                                "Content-Type": "application/json"
+                            }
+                        })
+                    }
+
+                    if (savedApartment == null) {
+                        throw new Error("missing apartment for refresh retry")
+                    }
+
+                    savedApartment = {
+                        ...savedApartment,
+                        vendorRefreshedAt: "2026-05-02T10:00:00.000Z"
+                    }
+
+                    return new Response(
+                        JSON.stringify({ data: savedApartment }),
+                        {
+                            status: 200,
+                            headers: {
+                                "Content-Type": "application/json"
+                            }
+                        }
+                    )
+                }
+
+                throw new Error(`Unexpected fetch: ${method} ${url}`)
+            })
 
         render(<App initialApartments={demoApartments} initialSource="api" />)
 
@@ -492,6 +681,16 @@ describe("comparison workbench", () => {
             expect(
                 screen.getByTestId("apartment-column-901")
             ).toBeInTheDocument()
+        )
+
+        await waitFor(() =>
+            expect(fetchSpy).toHaveBeenCalledWith(
+                "/api/apartments/901/refresh",
+                expect.objectContaining({
+                    method: "POST",
+                    body: JSON.stringify({ domains: ["geocode", "poi"] })
+                })
+            )
         )
 
         await user.click(

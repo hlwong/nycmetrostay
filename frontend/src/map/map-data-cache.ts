@@ -1,4 +1,4 @@
-import { get, set } from "idb-keyval"
+import { del, get, set } from "idb-keyval"
 import type { MapDataApartment } from "../types"
 
 const mapDataSnapshotKey = "nycmetrostay.frontend.map-data.snapshot"
@@ -25,5 +25,13 @@ export async function persistMapDataSnapshot(
         await set(mapDataSnapshotKey, clone(apartments))
     } catch {
         // Map data cache is best-effort.
+    }
+}
+
+export async function invalidateMapDataSnapshot(): Promise<void> {
+    try {
+        await del(mapDataSnapshotKey)
+    } catch {
+        // Map data cache invalidation is best-effort.
     }
 }

@@ -336,4 +336,78 @@ describe("MapTab", () => {
         expect(fetchSpy).toHaveBeenCalledWith("/api/map-data")
         expect(document.querySelector(".poi-grocery")).toBeInTheDocument()
     })
+
+    it("rehydrates from the backend after the cached snapshot is invalidated", async () => {
+        idbKeyvalMock.store.set(
+            "nycmetrostay.frontend.map-data.snapshot",
+            cachedMapData
+        )
+        const fetchSpy = mockMapApi([
+            {
+                ...cachedMapData[0],
+                poiPoints: [
+                    {
+                        ...cachedMapData[0].poiPoints[0],
+                        name: "Fresh Grocery"
+                    }
+                ]
+            }
+        ])
+
+        const view = render(
+            <MapTab
+                apartments={boardApartments}
+                dataSource="demo"
+                loading={false}
+                onOpenDrawer={vi.fn()}
+                onCloseDrawer={vi.fn()}
+                visible
+                activeApartmentId={101}
+            />
+        )
+
+        await waitFor(() =>
+            expect(
+                screen.getByText("Cached browser snapshot", {
+                    selector: "strong"
+                })
+            ).toBeInTheDocument()
+        )
+
+        idbKeyvalMock.store.delete("nycmetrostay.frontend.map-data.snapshot")
+
+        view.rerender(
+            <MapTab
+                apartments={boardApartments}
+                dataSource="demo"
+                loading={false}
+                onOpenDrawer={vi.fn()}
+                onCloseDrawer={vi.fn()}
+                visible={false}
+                activeApartmentId={101}
+            />
+        )
+
+        view.rerender(
+            <MapTab
+                apartments={boardApartments}
+                dataSource="demo"
+                loading={false}
+                onOpenDrawer={vi.fn()}
+                onCloseDrawer={vi.fn()}
+                visible
+                activeApartmentId={101}
+            />
+        )
+
+        await waitFor(() =>
+            expect(
+                screen.getByText("Backend-connected", {
+                    selector: "strong"
+                })
+            ).toBeInTheDocument()
+        )
+        expect(fetchSpy).toHaveBeenCalledWith("/api/map-data")
+        expect(document.querySelector(".poi-grocery")).toBeInTheDocument()
+    })
 })

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import type { ApartmentSourceState, DataSource } from "../api"
 import { refreshApartments } from "../api"
 import { demoApartments } from "../data"
@@ -67,8 +67,6 @@ export function useMapData(enabled = true): UseMapDataReturn {
     const [loading, setLoading] = useState(enabled)
     const [refreshing, setRefreshing] = useState(false)
     const [errorMessage, setErrorMessage] = useState<string | null>(null)
-    const hasLoadedRef = useRef(false)
-
     useEffect(() => {
         if (!enabled) {
             return
@@ -77,9 +75,6 @@ export function useMapData(enabled = true): UseMapDataReturn {
         let cancelled = false
 
         async function load() {
-            if (hasLoadedRef.current) {
-                return
-            }
             setLoading(true)
             setErrorMessage(null)
 
@@ -92,7 +87,6 @@ export function useMapData(enabled = true): UseMapDataReturn {
                 setApartments(snapshot)
                 setDataSource("api")
                 setSourceState("cache")
-                hasLoadedRef.current = true
                 setLoading(false)
                 return
             }
@@ -106,7 +100,6 @@ export function useMapData(enabled = true): UseMapDataReturn {
                 setApartments(apiData)
                 setDataSource("api")
                 setSourceState("api")
-                hasLoadedRef.current = true
             } catch {
                 if (cancelled) {
                     return
@@ -115,7 +108,6 @@ export function useMapData(enabled = true): UseMapDataReturn {
                 setApartments(demoData)
                 setDataSource("demo")
                 setSourceState("demo")
-                hasLoadedRef.current = true
                 setErrorMessage(
                     "Using demo map data until the backend map snapshot is available."
                 )
