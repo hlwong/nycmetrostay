@@ -9,3 +9,5 @@ frontend/dist/
 .env.local
 .env.*.local
 .envrc
+.gocache
+.idea
