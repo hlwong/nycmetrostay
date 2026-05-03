@@ -80,7 +80,12 @@ func (c *Clients) Refresh(ctx context.Context, store *data.Store, apartment *mod
 	previousLat := apartment.Latitude
 	previousLon := apartment.Longitude
 	if domainSet[models.RefreshVendor] {
-		if vendor, err := c.fetchRentCast(ctx, apartment.AddressInput); err == nil {
+		if vendor, ok := cachedRentCastSuggestion(apartment); ok {
+			apartment.VendorSuggestion = &vendor
+			if strings.TrimSpace(apartment.VendorPayloadJSON) == "" {
+				apartment.VendorPayloadJSON = mustJSON(vendor)
+			}
+		} else if vendor, err := c.fetchRentCast(ctx, apartment.AddressInput); err == nil {
 			apartment.VendorPayloadJSON = mustJSON(vendor)
 			apartment.VendorSuggestion = &vendor
 			apartment.VendorRefreshedAt = &now
@@ -161,6 +166,31 @@ func (c *Clients) Refresh(ctx context.Context, store *data.Store, apartment *mod
 		return fmt.Errorf("partial refresh: %s", strings.Join(failedDomains, ", ")), failedDomains
 	}
 	return nil, nil
+}
+
+func cachedRentCastSuggestion(apartment *models.Apartment) (models.VendorResult, bool) {
+	if apartment == nil {
+		return models.VendorResult{}, false
+	}
+	if apartment.VendorSuggestion != nil {
+		cached := *apartment.VendorSuggestion
+		if strings.TrimSpace(cached.Provider) == "" {
+			cached.Provider = "rentcast"
+		}
+		return cached, true
+	}
+	raw := strings.TrimSpace(apartment.VendorPayloadJSON)
+	if raw == "" {
+		return models.VendorResult{}, false
+	}
+	var suggestion models.VendorResult
+	if err := json.Unmarshal([]byte(raw), &suggestion); err != nil {
+		return models.VendorResult{}, false
+	}
+	if strings.TrimSpace(suggestion.Provider) == "" {
+		suggestion.Provider = "rentcast"
+	}
+	return suggestion, true
 }
 
 func (c *Clients) fetchRentCast(ctx context.Context, address string) (models.VendorResult, error) {

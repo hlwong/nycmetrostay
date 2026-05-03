@@ -453,6 +453,9 @@ func invalidateAddressDerivedData(apartment *models.Apartment) {
 	apartment.AddressNormalized = ""
 	apartment.Latitude = 0
 	apartment.Longitude = 0
+	apartment.VendorPayloadJSON = ""
+	apartment.VendorSuggestion = nil
+	apartment.VendorRefreshedAt = nil
 	apartment.GeocodePayloadJSON = ""
 	apartment.GeocodedAt = nil
 	apartment.CommutePayloadJSON = ""

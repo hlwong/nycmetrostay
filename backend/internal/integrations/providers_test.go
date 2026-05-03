@@ -1,6 +1,19 @@
 package integrations
 
-import "testing"
+import (
+	"context"
+	"net/http"
+	"testing"
+	"time"
+
+	"nycmetrostay/backend/internal/models"
+)
+
+type roundTripperFunc func(*http.Request) (*http.Response, error)
+
+func (fn roundTripperFunc) RoundTrip(req *http.Request) (*http.Response, error) {
+	return fn(req)
+}
 
 func TestRouteTopCandidatesWithSelectsBestRoutedCandidate(t *testing.T) {
 	candidates := []candidate{
@@ -82,5 +95,54 @@ func TestCollectSubwayPointsCapsAndSorts(t *testing.T) {
 	}
 	if points[0].Name != "Near" {
 		t.Fatalf("expected nearest subway first, got %q", points[0].Name)
+	}
+}
+
+func TestRefreshUsesCachedRentCastSuggestion(t *testing.T) {
+	cached := models.VendorResult{
+		Provider:        "rentcast",
+		SourceName:      "RentCast",
+		Confidence:      models.ConfidenceMedium,
+		SourceListingID: "cached-123",
+		Rent:            3200,
+		Bedrooms:        1,
+		Bathrooms:       1,
+		SquareFeet:      750,
+	}
+	apartment := &models.Apartment{
+		AddressInput:          "123 Example St, Brooklyn, NY",
+		VendorPayloadJSON:     mustJSON(cached),
+		VendorRefreshedAt:     func() *time.Time { now := time.Now().UTC(); return &now }(),
+		VendorSuggestion:      nil,
+		GeocodedAt:            nil,
+		CommuteRefreshedAt:    nil,
+		SubwayRefreshedAt:     nil,
+		POIScoringRefreshedAt: nil,
+	}
+	clients := &Clients{
+		httpClient: &http.Client{
+			Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
+				t.Fatalf("unexpected rentcast request: %s", req.URL.String())
+				return nil, nil
+			}),
+		},
+		rentCastKey: "test-key",
+	}
+
+	err, failedDomains := clients.Refresh(context.Background(), nil, apartment, models.DefaultPreferences(), []models.RefreshDomain{models.RefreshVendor})
+	if err != nil {
+		t.Fatalf("refresh returned error: %v", err)
+	}
+	if len(failedDomains) != 0 {
+		t.Fatalf("expected no failed domains, got %v", failedDomains)
+	}
+	if apartment.VendorSuggestion == nil {
+		t.Fatal("expected cached vendor suggestion to be preserved")
+	}
+	if apartment.VendorSuggestion.Rent != cached.Rent {
+		t.Fatalf("expected cached rent %v, got %v", cached.Rent, apartment.VendorSuggestion.Rent)
+	}
+	if apartment.VendorRefreshedAt == nil {
+		t.Fatal("expected cached vendor refreshed timestamp to remain set")
 	}
 }

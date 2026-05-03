@@ -276,6 +276,23 @@ func TestDisplayRadiusChangeDoesNotChangeLocationFit(t *testing.T) {
 func TestAddressAndCommuteChangesInvalidateTargetedCaches(t *testing.T) {
 	now := time.Now().UTC()
 	apartment := seededApartment(models.DefaultPreferences())
+	apartment.VendorPayloadJSON = mustJSONServer(models.VendorResult{
+		Provider:   "rentcast",
+		SourceName: "RentCast",
+		Rent:       3200,
+		Bedrooms:   1,
+		Bathrooms:  1,
+		SquareFeet: 750,
+	})
+	apartment.VendorSuggestion = &models.VendorResult{
+		Provider:   "rentcast",
+		SourceName: "RentCast",
+		Rent:       3200,
+		Bedrooms:   1,
+		Bathrooms:  1,
+		SquareFeet: 750,
+	}
+	apartment.VendorRefreshedAt = &now
 	apartment.GeocodedAt = &now
 	apartment.CommuteRefreshedAt = &now
 	apartment.SubwayRefreshedAt = &now
@@ -284,6 +301,9 @@ func TestAddressAndCommuteChangesInvalidateTargetedCaches(t *testing.T) {
 	apartment.POIRefreshedAt = &now
 
 	invalidateAddressDerivedData(apartment)
+	if apartment.VendorPayloadJSON != "" || apartment.VendorSuggestion != nil || apartment.VendorRefreshedAt != nil {
+		t.Fatalf("expected address invalidation to clear vendor cache")
+	}
 	if apartment.GeocodePayloadJSON != "" || apartment.CommutePayloadJSON != "" || apartment.SubwayScoringPayloadJSON != "" || apartment.POIScoringPayloadJSON != "" || apartment.POIDisplayPayloadJSON != "" {
 		t.Fatalf("expected address invalidation to clear location caches")
 	}
