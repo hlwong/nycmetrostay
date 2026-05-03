@@ -180,6 +180,7 @@ describe("loadApartments", () => {
         const result = await api.loadApartments()
 
         expect(result.source).toBe("demo")
+        expect(result.sourceState).toBe("cache")
         expect(result.apartments).toEqual(snapshot)
         expect(result.apartments[0].latitude).toBe(40.72)
         expect(result.apartments[0].longitude).toBe(-73.98)
@@ -192,6 +193,7 @@ describe("loadApartments", () => {
         mockFetch({ data: apiData })
         const result = await api.loadApartments()
         expect(result.source).toBe("api")
+        expect(result.sourceState).toBe("api")
         expect(result.apartments).toEqual(apiData)
         expect(JSON.parse(getStored(apartmentStorageKey))).toEqual(apiData)
         expect(idbKeyvalMock.set).toHaveBeenCalled()
@@ -202,6 +204,7 @@ describe("loadApartments", () => {
         mockFetch({}, 404)
         const result = await api.loadApartments()
         expect(result.source).toBe("demo")
+        expect(result.sourceState).toBe("demo")
         expect(result.apartments).toEqual(demoApartments)
     })
 
@@ -210,6 +213,7 @@ describe("loadApartments", () => {
         mockFetchError()
         const result = await api.loadApartments()
         expect(result.source).toBe("demo")
+        expect(result.sourceState).toBe("demo")
         expect(result.apartments).toEqual(demoApartments)
     })
 })

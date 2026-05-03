@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react"
 import { normalizeApartment } from "../apartment-utils"
-import type { DataSource } from "../api"
+import type { ApartmentSourceState, DataSource } from "../api"
 import { loadApartments, refreshApartments, saveApartment } from "../api"
 import type { Apartment, ApartmentDraft, RefreshDomain } from "../types"
 
 export interface UseApartmentsReturn {
     apartments: Apartment[]
     dataSource: DataSource
+    sourceState: ApartmentSourceState
     loading: boolean
     saving: boolean
     setSaving: (saving: boolean) => void
@@ -45,6 +46,9 @@ export function useApartments({
     const [dataSource, setDataSource] = useState<DataSource>(
         initialSource ?? "demo"
     )
+    const [sourceState, setSourceState] = useState<ApartmentSourceState>(
+        initialSource ?? "demo"
+    )
     const [loading, setLoading] = useState<boolean>(initialApartments == null)
     const [saving, setSaving] = useState(false)
     const [refreshDomains, setRefreshDomains] = useState<RefreshDomain[]>([
@@ -65,14 +69,21 @@ export function useApartments({
         setLoading(true)
 
         loadApartments()
-            .then(({ apartments: loadedApartments, source }) => {
-                if (cancelled) {
-                    return
-                }
+            .then(
+                ({
+                    apartments: loadedApartments,
+                    source,
+                    sourceState: loadedSourceState
+                }) => {
+                    if (cancelled) {
+                        return
+                    }
 
-                setApartments(loadedApartments)
-                setDataSource(source)
-            })
+                    setApartments(loadedApartments)
+                    setDataSource(source)
+                    setSourceState(loadedSourceState)
+                }
+            )
             .finally(() => {
                 if (!cancelled) {
                     setLoading(false)
@@ -93,9 +104,14 @@ export function useApartments({
 
         try {
             const normalized = normalizeApartment(draft)
-            const { apartment, source } = await saveApartment(normalized, isNew)
+            const {
+                apartment,
+                source,
+                sourceState: savedSourceState
+            } = await saveApartment(normalized, isNew)
             if (source === "api") {
                 setDataSource(source)
+                setSourceState(savedSourceState)
                 setApartments(current =>
                     isNew
                         ? [...current, apartment]
@@ -139,6 +155,7 @@ export function useApartments({
             const result = await refreshApartments(apartmentIds, domains)
             if (result.source === "api") {
                 setDataSource(result.source)
+                setSourceState(result.sourceState)
 
                 // Build a map of successfully refreshed apartments.
                 const successMap = new Map<number, Apartment>()
@@ -199,6 +216,7 @@ export function useApartments({
     return {
         apartments,
         dataSource,
+        sourceState,
         loading,
         saving,
         setSaving,

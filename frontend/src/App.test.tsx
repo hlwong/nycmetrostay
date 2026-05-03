@@ -1,6 +1,13 @@
-import { render, screen, waitFor, within } from "@testing-library/react"
+import {
+    cleanup,
+    render,
+    screen,
+    waitFor,
+    within
+} from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import App from "./App"
+import { defaultPreferences } from "./api"
 import { demoApartments } from "./data"
 import type { Apartment } from "./types"
 import {
@@ -9,8 +16,74 @@ import {
     filterApartments
 } from "./workbench"
 
+const idbKeyvalMock = vi.hoisted(() => {
+    const store = new Map<string, unknown>()
+
+    return {
+        store,
+        get: vi.fn(async (key: string) => store.get(key)),
+        set: vi.fn(async (key: string, value: unknown) => {
+            store.set(key, JSON.parse(JSON.stringify(value)))
+        }),
+        del: vi.fn(async (key: string) => {
+            store.delete(key)
+        }),
+        keys: vi.fn(async () => Array.from(store.keys()))
+    }
+})
+
+vi.mock("./components/MapTab", () => ({
+    default: function MockMapTab({
+        apartments,
+        onOpenDrawer,
+        onCloseDrawer
+    }: {
+        apartments: Apartment[]
+        onOpenDrawer: (
+            mode: "add" | "edit" | "review",
+            apartmentId?: number
+        ) => void
+        onCloseDrawer: () => void
+    }) {
+        const firstApartment = apartments[0] ?? null
+
+        return (
+            <section className="map-panel" aria-label="Map view placeholder">
+                <button
+                    className="secondary-button"
+                    type="button"
+                    disabled={firstApartment == null}
+                    onClick={() =>
+                        firstApartment
+                            ? onOpenDrawer("edit", firstApartment.id)
+                            : undefined
+                    }
+                >
+                    Open first apartment
+                </button>
+                <button
+                    className="secondary-button"
+                    type="button"
+                    onClick={onCloseDrawer}
+                >
+                    Dismiss drawer
+                </button>
+            </section>
+        )
+    }
+}))
+
+vi.mock("idb-keyval", () => ({
+    get: idbKeyvalMock.get,
+    set: idbKeyvalMock.set,
+    del: idbKeyvalMock.del,
+    keys: idbKeyvalMock.keys
+}))
+
 afterEach(() => {
+    cleanup()
     vi.restoreAllMocks()
+    idbKeyvalMock.store.clear()
 })
 
 describe("comparison workbench", () => {
@@ -82,6 +155,176 @@ describe("comparison workbench", () => {
 
         await user.keyboard("{Escape}")
         expect(addButton).toHaveFocus()
+    })
+
+    it("shows live backend provenance in the board drawer", async () => {
+        const { user } = await import("@testing-library/user-event").then(
+            ({ default: userEvent }) => ({ user: userEvent.setup() })
+        )
+        vi.spyOn(global, "fetch").mockImplementation(async (input, init) => {
+            const url =
+                typeof input === "string"
+                    ? input
+                    : input instanceof URL
+                      ? input.toString()
+                      : input.url
+            const method = init?.method ?? "GET"
+
+            if (url === "/api/apartments" && method === "GET") {
+                return new Response(JSON.stringify({ data: demoApartments }), {
+                    status: 200,
+                    headers: {
+                        "Content-Type": "application/json"
+                    }
+                })
+            }
+
+            if (url === "/api/preferences" && method === "GET") {
+                return new Response(
+                    JSON.stringify({ data: defaultPreferences }),
+                    {
+                        status: 200,
+                        headers: {
+                            "Content-Type": "application/json"
+                        }
+                    }
+                )
+            }
+
+            throw new Error(`Unexpected fetch: ${method} ${url}`)
+        })
+
+        render(<App />)
+
+        await waitFor(() =>
+            expect(
+                screen.getAllByRole("button", { name: /^edit$/i }).length
+            ).toBeGreaterThan(0)
+        )
+
+        await user.click(screen.getAllByRole("button", { name: /^edit$/i })[0])
+
+        const drawer = screen.getByRole("dialog")
+        expect(drawer).toHaveTextContent(/live backend data/i)
+        expect(drawer).toHaveTextContent(/opened from board tab/i)
+        expect(
+            within(drawer).queryByRole("button", {
+                name: /^refresh map data$/i
+            })
+        ).not.toBeInTheDocument()
+    })
+
+    it("shows demo fallback provenance in the board drawer", async () => {
+        const { user } = await import("@testing-library/user-event").then(
+            ({ default: userEvent }) => ({ user: userEvent.setup() })
+        )
+        render(<App initialApartments={demoApartments} initialSource="demo" />)
+
+        await user.click(screen.getAllByRole("button", { name: /^edit$/i })[0])
+
+        const drawer = screen.getByRole("dialog")
+        expect(drawer).toHaveTextContent(/demo fallback/i)
+        expect(drawer).toHaveTextContent(/opened from board tab/i)
+    })
+
+    it("shows cached snapshot provenance and refresh controls in the map drawer", async () => {
+        const { user } = await import("@testing-library/user-event").then(
+            ({ default: userEvent }) => ({ user: userEvent.setup() })
+        )
+
+        const snapshotApartment = {
+            ...demoApartments[0],
+            id: 250,
+            latitude: 40.72,
+            longitude: -73.98
+        }
+        idbKeyvalMock.store.set("nycmetrostay.frontend.apartments.snapshot", [
+            snapshotApartment
+        ])
+
+        const refreshedApartment = {
+            ...snapshotApartment,
+            vendorRefreshedAt: "2026-05-02T10:00:00.000Z"
+        }
+
+        const fetchSpy = vi
+            .spyOn(global, "fetch")
+            .mockImplementation(async (input, init) => {
+                const url =
+                    typeof input === "string"
+                        ? input
+                        : input instanceof URL
+                          ? input.toString()
+                          : input.url
+                const method = init?.method ?? "GET"
+
+                if (
+                    url === "/api/apartments/250/refresh" &&
+                    method === "POST"
+                ) {
+                    return new Response(
+                        JSON.stringify({ data: refreshedApartment }),
+                        {
+                            status: 200,
+                            headers: {
+                                "Content-Type": "application/json"
+                            }
+                        }
+                    )
+                }
+
+                if (url === "/api/preferences" && method === "GET") {
+                    return new Response(
+                        JSON.stringify({ data: defaultPreferences }),
+                        {
+                            status: 200,
+                            headers: {
+                                "Content-Type": "application/json"
+                            }
+                        }
+                    )
+                }
+
+                throw new Error(`Unexpected fetch: ${method} ${url}`)
+            })
+
+        render(<App />)
+
+        await user.click(screen.getAllByRole("tab", { name: /^map$/i })[0])
+        await waitFor(() =>
+            expect(
+                screen.getByRole("button", { name: /open first apartment/i })
+            ).toBeEnabled()
+        )
+
+        await user.click(
+            screen.getByRole("button", { name: /open first apartment/i })
+        )
+
+        const drawer = screen.getByRole("dialog")
+        expect(drawer).toHaveTextContent(/cached browser snapshot/i)
+        expect(drawer).toHaveTextContent(/opened from map tab/i)
+        expect(
+            within(drawer).getByRole("button", {
+                name: /refresh map data/i
+            })
+        ).toBeInTheDocument()
+
+        await user.click(
+            within(drawer).getByRole("button", { name: /refresh map data/i })
+        )
+
+        await waitFor(() =>
+            expect(screen.getByRole("dialog")).toHaveTextContent(
+                /live backend data/i
+            )
+        )
+        expect(fetchSpy).toHaveBeenCalledWith(
+            "/api/apartments/250/refresh",
+            expect.objectContaining({
+                method: "POST"
+            })
+        )
     })
 
     it("shows an error banner and clears it after a failed refresh retry", async () => {

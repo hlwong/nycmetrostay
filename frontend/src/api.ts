@@ -13,6 +13,7 @@ const apartmentSnapshotKey = "nycmetrostay.frontend.apartments.snapshot"
 const preferencesStorageKey = "nycmetrostay.frontend.preferences"
 
 export type DataSource = "api" | "demo"
+export type ApartmentSourceState = "api" | "cache" | "demo"
 
 function clone<T>(value: T): T {
     return JSON.parse(JSON.stringify(value)) as T
@@ -51,25 +52,32 @@ async function persistApartmentSnapshot(
     persistFallbackApartments(apartments)
 }
 
-export function loadFallbackApartments(): Apartment[] {
+function loadFallbackApartmentsWithState(): {
+    apartments: Apartment[]
+    sourceState: ApartmentSourceState
+} {
     if (!hasStorage()) {
-        return clone(demoApartments)
+        return { apartments: clone(demoApartments), sourceState: "demo" }
     }
 
     const saved = window.localStorage.getItem(storageKey)
     if (!saved) {
-        return clone(demoApartments)
+        return { apartments: clone(demoApartments), sourceState: "demo" }
     }
 
     try {
         const parsed = JSON.parse(saved) as unknown
         if (Array.isArray(parsed)) {
-            return parsed
+            return { apartments: parsed, sourceState: "cache" }
         }
-        return clone(demoApartments)
+        return { apartments: clone(demoApartments), sourceState: "demo" }
     } catch {
-        return clone(demoApartments)
+        return { apartments: clone(demoApartments), sourceState: "demo" }
     }
+}
+
+export function loadFallbackApartments(): Apartment[] {
+    return loadFallbackApartmentsWithState().apartments
 }
 
 export function persistFallbackApartments(apartments: Apartment[]): void {
@@ -83,11 +91,12 @@ export function persistFallbackApartments(apartments: Apartment[]): void {
 export async function loadApartments(): Promise<{
     apartments: Apartment[]
     source: DataSource
+    sourceState: ApartmentSourceState
 }> {
     const snapshot = await loadApartmentSnapshot()
     if (snapshot != null) {
         persistFallbackApartments(snapshot)
-        return { apartments: snapshot, source: "demo" }
+        return { apartments: snapshot, source: "demo", sourceState: "cache" }
     }
 
     try {
@@ -101,18 +110,22 @@ export async function loadApartments(): Promise<{
             throw new Error("API returned non-array apartments")
         }
         await persistApartmentSnapshot(payload.data)
-        return { apartments: payload.data, source: "api" }
+        return { apartments: payload.data, source: "api", sourceState: "api" }
     } catch {
-        const apartments = loadFallbackApartments()
+        const { apartments, sourceState } = loadFallbackApartmentsWithState()
         await persistApartmentSnapshot(apartments)
-        return { apartments, source: "demo" }
+        return { apartments, source: "demo", sourceState }
     }
 }
 
 export async function saveApartment(
     apartment: Apartment,
     isNew: boolean
-): Promise<{ apartment: Apartment; source: DataSource }> {
+): Promise<{
+    apartment: Apartment
+    source: DataSource
+    sourceState: ApartmentSourceState
+}> {
     try {
         const response = await fetch(
             isNew ? "/api/apartments" : `/api/apartments/${apartment.id}`,
@@ -130,10 +143,11 @@ export async function saveApartment(
         }
 
         const payload = (await response.json()) as { data: Apartment }
-        return { apartment: payload.data, source: "api" }
+        return { apartment: payload.data, source: "api", sourceState: "api" }
     } catch {
         // Fallback to the cached snapshot with the submitted apartment.
-        const allApartments = loadFallbackApartments()
+        const { apartments: allApartments, sourceState } =
+            loadFallbackApartmentsWithState()
         if (isNew) {
             allApartments.push(apartment)
         } else {
@@ -145,7 +159,7 @@ export async function saveApartment(
             }
         }
         await persistApartmentSnapshot(allApartments)
-        return { apartment, source: "demo" }
+        return { apartment, source: "demo", sourceState }
     }
 }
 
@@ -156,6 +170,7 @@ export async function refreshApartments(
     results?: RefreshResultItem[]
     apartments: Apartment[]
     source: DataSource
+    sourceState: ApartmentSourceState
 }> {
     try {
         const response = await fetch(
@@ -200,7 +215,8 @@ export async function refreshApartments(
                         } => r.success
                     )
                     .map(r => r.apartment),
-                source: "api"
+                source: "api",
+                sourceState: "api"
             }
         }
 
@@ -209,13 +225,22 @@ export async function refreshApartments(
             data: Apartment | Apartment[]
         }
         if (Array.isArray(payload.data)) {
-            return { apartments: payload.data, source: "api" }
+            return {
+                apartments: payload.data,
+                source: "api",
+                sourceState: "api"
+            }
         }
 
-        return { apartments: [payload.data], source: "api" }
+        return {
+            apartments: [payload.data],
+            source: "api",
+            sourceState: "api"
+        }
     } catch {
         // Fallback: update timestamps in the cached snapshot and return current data.
-        const allApartments = loadFallbackApartments()
+        const { apartments: allApartments, sourceState } =
+            loadFallbackApartmentsWithState()
         const now = new Date().toISOString()
         for (const id of apartmentIds) {
             const apt = allApartments.find(a => a.id === id)
@@ -242,7 +267,7 @@ export async function refreshApartments(
             }
         }
         await persistApartmentSnapshot(allApartments)
-        return { apartments: allApartments, source: "demo" }
+        return { apartments: allApartments, source: "demo", sourceState }
     }
 }
 

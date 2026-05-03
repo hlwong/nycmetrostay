@@ -9,7 +9,13 @@ export type MustHaveState = "matches" | "unresolved" | "fails"
 
 export type Confidence = "high" | "medium" | "low"
 
-export type RefreshDomain = "vendor" | "geocode" | "commute" | "subway" | "poi"
+export type RefreshDomain =
+    | "vendor"
+    | "geocode"
+    | "commute"
+    | "subway"
+    | "poi"
+    | "map_data"
 
 export type FeatureValue = "yes" | "no" | "unknown"
 
@@ -154,4 +160,58 @@ export interface BatchRefreshResponse {
 
 export type DrawerMode = "add" | "edit" | "review"
 
+export type DrawerOrigin = "board" | "map"
+
+export type DrawerSourceState = "api" | "cache" | "demo"
+
+export interface DrawerProvenance {
+    origin: DrawerOrigin
+    sourceState: DrawerSourceState
+}
+
 export interface ApartmentDraft extends Apartment {}
+
+export type MapDetailMode = "territory" | "neighborhood" | "street"
+
+export type MapPoiCategory =
+    | "grocery"
+    | "pharmacy"
+    | "coffee"
+    | "restaurant"
+    | "gym"
+    | "park"
+    | "bar"
+    | "subway"
+
+export interface MapPoiPoint {
+    id: number
+    apartmentId: number
+    name: string
+    type: MapPoiCategory
+    latitude: number
+    longitude: number
+    distanceM: number
+    osmID: number
+}
+
+export interface MapRoutePolyline {
+    encoded: string
+    precision: number
+    duration: number
+    distance: number
+    stepsCount: number
+}
+
+export interface MapDataApartment {
+    id: number
+    addressInput: string
+    latitude: number
+    longitude: number
+    finalDecisionScore: number
+    commuteMinutes: number
+    POIDisplayRefreshedAt: string | null
+    CommuteRefreshedAt: string | null
+    GeocodedAt: string | null
+    poiPoints: MapPoiPoint[]
+    routePolyline: MapRoutePolyline | null
+}

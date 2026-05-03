@@ -17,6 +17,8 @@ import { usePreferences } from "./hooks/usePreferences"
 import type {
     Apartment,
     ApartmentDraft,
+    DrawerOrigin,
+    DrawerProvenance,
     FiltersState,
     Preferences,
     RefreshDomain
@@ -57,6 +59,7 @@ function App({ initialApartments, initialSource }: AppProps) {
     const {
         apartments,
         dataSource,
+        sourceState,
         loading,
         saving,
         setSaving,
@@ -97,6 +100,21 @@ function App({ initialApartments, initialSource }: AppProps) {
         usePreferences()
 
     const [activeTab, setActiveTab] = useState<"board" | "map">("board")
+    const [drawerOrigin, setDrawerOrigin] = useState<DrawerOrigin>("board")
+
+    const drawerProvenance: DrawerProvenance = {
+        origin: drawerOrigin,
+        sourceState
+    }
+
+    function openDrawerFromOrigin(
+        mode: "add" | "edit" | "review",
+        apartmentId?: number,
+        origin: DrawerOrigin = "board"
+    ) {
+        setDrawerOrigin(origin)
+        openDrawer(mode, apartmentId)
+    }
 
     // Wire hooks together for App-specific handlers
     async function handleSaveApartment(draft: ApartmentDraft, isNew: boolean) {
@@ -139,7 +157,7 @@ function App({ initialApartments, initialSource }: AppProps) {
                     <button
                         className="primary-button"
                         type="button"
-                        onClick={() => openDrawer("add")}
+                        onClick={() => openDrawerFromOrigin("add")}
                     >
                         Add apartment
                     </button>
@@ -535,7 +553,7 @@ function App({ initialApartments, initialSource }: AppProps) {
                                                 className="secondary-button"
                                                 type="button"
                                                 onClick={() =>
-                                                    openDrawer(
+                                                    openDrawerFromOrigin(
                                                         "edit",
                                                         apartment.id
                                                     )
@@ -547,7 +565,7 @@ function App({ initialApartments, initialSource }: AppProps) {
                                                 className="secondary-button"
                                                 type="button"
                                                 onClick={() =>
-                                                    openDrawer(
+                                                    openDrawerFromOrigin(
                                                         "review",
                                                         apartment.id
                                                     )
@@ -654,8 +672,12 @@ function App({ initialApartments, initialSource }: AppProps) {
                     apartments={apartments}
                     dataSource={dataSource}
                     loading={loading}
-                    onOpenDrawer={openDrawer}
+                    onOpenDrawer={(mode, apartmentId) =>
+                        openDrawerFromOrigin(mode, apartmentId, "map")
+                    }
                     onCloseDrawer={closeDrawer}
+                    visible={activeTab === "map"}
+                    activeApartmentId={activeDrawerApartment?.id ?? null}
                 />
             </section>
 
@@ -664,6 +686,7 @@ function App({ initialApartments, initialSource }: AppProps) {
                     apartment={activeDrawerApartment}
                     busy={saving}
                     mode={drawerMode}
+                    provenance={drawerProvenance}
                     onClose={closeDrawer}
                     onRefresh={apartmentId => handleRefresh([apartmentId])}
                     onSave={handleSaveApartment}

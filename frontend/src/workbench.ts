@@ -33,7 +33,8 @@ export const refreshDomainLabels: Record<RefreshDomain, string> = {
     geocode: "Geocode",
     commute: "Commute",
     subway: "Subway",
-    poi: "POI"
+    poi: "POI",
+    map_data: "Map data"
 }
 
 export type SortDimension = "score" | "price" | "commute" | "subway" | "status"

@@ -1,7 +1,7 @@
 import type { KeyboardEvent as ReactKeyboardEvent } from "react"
 import { useEffect, useRef, useState } from "react"
 import { applyVendorSuggestion } from "../apartment-utils"
-import type { ApartmentDraft, DrawerMode } from "../types"
+import type { ApartmentDraft, DrawerMode, DrawerProvenance } from "../types"
 import {
     computeFinalDecisionScore,
     computeReviewAdjustment,
@@ -40,6 +40,7 @@ function ApartmentDrawer({
     apartment,
     busy,
     mode,
+    provenance,
     onClose,
     onRefresh,
     onSave
@@ -47,6 +48,7 @@ function ApartmentDrawer({
     apartment: ApartmentDraft
     busy: boolean
     mode: DrawerMode
+    provenance: DrawerProvenance
     onClose: () => void
     onRefresh: (apartmentId: number) => void
     onSave: (apartment: ApartmentDraft, isNew: boolean) => void
@@ -73,6 +75,15 @@ function ApartmentDrawer({
     const isNew = mode === "add"
     const previewAdjustment = computeReviewAdjustment(draft)
     const previewFinal = computeFinalDecisionScore(draft)
+    const sourceLabels: Record<DrawerProvenance["sourceState"], string> = {
+        api: "Live backend data",
+        cache: "Cached browser snapshot",
+        demo: "Demo fallback"
+    }
+    const originLabels: Record<DrawerProvenance["origin"], string> = {
+        board: "Board tab",
+        map: "Map tab"
+    }
 
     function updateDraft<K extends keyof ApartmentDraft>(
         key: K,
@@ -181,6 +192,35 @@ function ApartmentDrawer({
                         Close
                     </button>
                 </div>
+
+                <section
+                    className={`drawer-provenance-strip${provenance.origin === "map" ? " drawer-provenance-map" : ""}`}
+                    aria-label="Drawer source and provenance"
+                >
+                    <div className="drawer-provenance-copy">
+                        <span className="card-label">Source</span>
+                        <strong>{sourceLabels[provenance.sourceState]}</strong>
+                        <span>
+                            Opened from {originLabels[provenance.origin]}
+                        </span>
+                    </div>
+                    {provenance.origin === "map" ? (
+                        <div className="drawer-provenance-actions">
+                            <span className="card-label">Map freshness</span>
+                            <span className="helper-copy">
+                                Cached map data can be refreshed from here.
+                            </span>
+                            <button
+                                className="secondary-button"
+                                type="button"
+                                disabled={busy}
+                                onClick={() => onRefresh(apartment.id)}
+                            >
+                                Refresh map data
+                            </button>
+                        </div>
+                    ) : null}
+                </section>
 
                 <div className="drawer-body">
                     <section className="drawer-section">
