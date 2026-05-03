@@ -68,6 +68,12 @@ The `.git/hooks/pre-commit` hook runs automatically before every `git commit`:
 
 Bypass with `git commit --no-verify` (use sparingly).
 
+## Frontend Availability
+
+- Before starting a new frontend process or Docker instance, check whether the frontend is already available locally and reuse it if possible.
+- Prefer an already-running dev server so hot reloads stay available for the latest UI.
+- Only start a new process when there is no usable frontend already up.
+
 ## Project Memory (`MEMORY.md`)
 
 Lightweight persistent scratchpad for decisions and deferred items that survive session boundaries. Format spec is inline in the file itself.

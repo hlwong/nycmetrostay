@@ -14,8 +14,8 @@ context: |
   Local development:
     Backend: docker compose up --build -d backend (listens on localhost:8000).
     Frontend: cd frontend && npm run dev (Vite on localhost:5173, proxies /api → localhost:8000).
-    Frontend always runs separately from Docker for hot reload. Never rebuild the
-    frontend container for iterative changes.
+    Optional Docker frontend overlay: make up-fe (Vite container with bind-mounted source for hot reload).
+    Prefer the local frontend dev server for iterative changes unless the containerized frontend is specifically needed.
 
   Conventions:
     - Conventional Commits: feat|fix|refactor|chore|test(scope): description

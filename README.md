@@ -74,10 +74,15 @@ docker compose up --build
 By default this starts:
 
 - `backend`
-- `frontend`
 - `prometheus`
 - `loki`
 - `alloy`
+
+If you want the containerized frontend too, run:
+
+```bash
+make up-fe
+```
 
 Grafana is optional and can be started with `--profile grafana`:
 
@@ -91,17 +96,13 @@ docker compose --profile grafana up --build
  ✓ Network nycmetrostay_default      Created
  ✓ Volume nycmetrostay_backend-data  Created
  ✓ Container nycmetrostay-backend-1  Started
- ✓ Container nycmetrostay-frontend-1 Started
  ✓ Container nycmetrostay-prometheus-1 Started
  ✓ Container nycmetrostay-loki-1 Started
  ✓ Container nycmetrostay-alloy-1 Started
 
- Attaching to backend-1, frontend-1, prometheus-1, loki-1, alloy-1
+ Attaching to backend-1, prometheus-1, loki-1, alloy-1
 
  backend-1  | 2026/04/25 12:00:00 backend listening on :8000
- frontend-1|   VITE v5.4.10  ready in 342 ms
- frontend-1|   ➜  Local:   http://localhost:5173/
- frontend-1|   ➜  Network:  http://172.17.0.2:5173/
 ```
 
 **How you know it worked:**
@@ -180,25 +181,21 @@ How does the frontend talk to the backend? The answer depends on which mode you'
 
 ### Docker mode
 
-```text
-  Browser                              Frontend container
-     │                                     │
-     │  http://localhost:5173              │
-     ▼                                     │
-  ┌─────────────────────┐                  │
-  │  VITE_BACKEND_TARGET │                  │
-  │  = http://backend:8000│                  │
-  │  (Docker internal DNS)│                  │
-  └─────────────────────┘                  │
-     │                                     │
-     ▼ (Docker internal network)            │
-  ┌─────────────────────┐                  │
-  │   Backend container  │                  │
-  │   :8000              │                  │
-  └─────────────────────┘                  │
-```
+`docker compose up --build` starts the backend and observability services only.
+If you want the optional frontend container, run `make up-fe`. That overlay bind-mounts `./frontend` into a Vite dev server so source edits hot-reload inside the container.
 
-The `VITE_BACKEND_TARGET=http://backend:8000` variable uses **Docker's internal DNS** — the frontend container resolves `backend` to the backend container's IP directly.
+```text
+  Browser → http://localhost:5173
+     │
+     ▼
+  Frontend container (Vite dev server)
+     │
+     ├─ source mount: ./frontend:/app
+     └─ API proxy target: http://host.docker.internal:8000
+                    │
+                    ▼
+             Backend published on localhost:8000
+```
 
 ### Local mode
 
@@ -297,8 +294,9 @@ Active coding  ──────→  Local dev mode (fast, hot-reload)
                           backend: go run .
                           frontend: npm run dev
 
-Integration test ──→  Docker compose (end-to-end)
+Integration test ──→  Docker compose (backend + observability)
                         docker compose up --build
+                        make up-fe  # optional containerized frontend
 
 Before commit  ──────→  Tests + format
                         make test
@@ -323,12 +321,15 @@ Key targets:
 
 | Target | Description |
 |---|---|
-| `make up` | Start all services (build if needed) |
+| `make up` | Start base services (build if needed, no frontend) |
+| `make up-fe` | Start the Docker frontend overlay |
+| `make up-all` | Start base services plus the Docker frontend overlay |
 | `make down` | Stop services (keep data) |
+| `make down-fe` | Stop and remove the Docker frontend overlay |
 | `make reset` | ⚠️ Stop and destroy database volume |
 | `make rebuild` | Force rebuild without cache |
 | `make log` | Follow backend logs |
-| `make log-fe` | Follow frontend logs |
+| `make log-fe` | Follow frontend overlay logs |
 | `make status` | Show running containers |
 | `make test` | Run both backend and frontend tests |
 | `make test-be` | Backend tests only |
@@ -426,7 +427,7 @@ Prometheus depends on the backend scrape target, so the first command also start
 
 | Problem | How to fix |
 |---|---|
-| **Port already in use** (`bind: address already in use`) | Something else is on `:8000` or `:5173`. Run `lsof -i :8000` to find the offender, or change ports in `docker-compose.yml` |
+| **Port already in use** (`bind: address already in use`) | Something else is on `:8000` or `:5173`. Run `lsof -i :8000` to find the offender, or change ports in `docker-compose.yml` / `docker-compose.frontend.yml` |
 | **Container won't build** | Check `docker compose logs backend`. Common causes: Go module mismatch, missing `go.sum`, network issues during `mod download` |
 | **External features unavailable** | API keys are empty — the app starts fine but lookups fail. Add keys to `.env` and `docker compose down && docker compose up --build` |
 | **CORS errors** | Check `FRONTEND_ORIGIN` env var matches your frontend URL |
@@ -435,7 +436,7 @@ Prometheus depends on the backend scrape target, so the first command also start
 
 ## Notes
 
-- The frontend container currently runs the Vite dev server, which is fine for local use.
+- The optional frontend container runs the Vite dev server with the local source tree mounted for hot reload.
 - Prometheus, Loki, and Alloy are part of the default Docker stack; Grafana is optional.
 - Refresh is manual-only by design. External data does not auto-refresh in the background.
 - Provider-backed data is optional; the app remains usable with partial or no API keys.

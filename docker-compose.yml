@@ -15,16 +15,6 @@ services:
     volumes:
       - backend-data:/app/data
 
-  frontend:
-    build:
-      context: ./frontend
-    environment:
-      VITE_BACKEND_TARGET: http://backend:8000
-    depends_on:
-      - backend
-    ports:
-      - "5173:5173"
-
   prometheus:
     image: prom/prometheus:v3.11.2
     command:

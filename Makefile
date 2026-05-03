@@ -1,13 +1,22 @@
 # ── Docker Compose ──────────────────────────────────────
 
-up:           ## Start all services (build if needed)
+up:           ## Start base services (build if needed, no frontend)
 	docker compose up --build
 
 up-detach:    ## Start in background
 	docker compose up --build -d
 
+up-fe:        ## Start the Docker frontend overlay
+	docker compose -f docker-compose.yml -f docker-compose.frontend.yml up --build frontend
+
+up-all:       ## Start base services plus the Docker frontend overlay
+	docker compose -f docker-compose.yml -f docker-compose.frontend.yml up --build -d
+
 down:         ## Stop services (keep data)
 	docker compose down
+
+down-fe:      ## Stop and remove the Docker frontend overlay
+	docker compose -f docker-compose.yml -f docker-compose.frontend.yml rm -sf frontend
 
 reset:        ## ⚠️ Stop and destroy database volume
 	docker compose down -v
@@ -22,7 +31,7 @@ log:          ## Follow backend logs
 	docker compose logs -f backend
 
 log-fe:       ## Follow frontend logs
-	docker compose logs -f frontend
+	docker compose -f docker-compose.yml -f docker-compose.frontend.yml logs -f frontend
 
 log-all:      ## Follow all logs
 	docker compose logs -f
@@ -62,7 +71,7 @@ shell:        ## Shell into running backend container
 
 pre-commit: fmt test  ## Format + test (run before git commit)
 
-.PHONY: up up-detach down reset rebuild log log-fe log-all status \
+.PHONY: up up-detach up-fe up-all down down-fe reset rebuild log log-fe log-all status \
         test-be test-fe test fmt-be fmt-fe fmt health shell pre-commit help
 
 help:         ## Show all targets with descriptions
