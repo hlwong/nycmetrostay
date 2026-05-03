@@ -66,10 +66,14 @@ const leafletMock = vi.hoisted(() => {
         return createBounds()
     }
 
-    function createMap() {
+    function createMap(host?: HTMLElement) {
         let bounds = createBounds()
         const handlers = new Map<string, Set<(...args: unknown[]) => void>>()
-        const container = document.createElement("div")
+        const container = host ?? document.createElement("div")
+        const panes = {
+            overlayPane: document.createElement("div")
+        }
+        container.appendChild(panes.overlayPane)
 
         return {
             on: vi.fn(
@@ -110,12 +114,17 @@ const leafletMock = vi.hoisted(() => {
                     return Math.hypot(latMiles, lngMiles) * 1609.34
                 }
             ),
-            getContainer: vi.fn(() => container)
+            getContainer: vi.fn(() => container),
+            getPanes: vi.fn(() => panes)
         }
     }
 
     return {
-        map: vi.fn(() => createMap()),
+        DomEvent: {
+            disableClickPropagation: vi.fn(() => undefined),
+            disableScrollPropagation: vi.fn(() => undefined)
+        },
+        map: vi.fn((host?: HTMLElement) => createMap(host)),
         tileLayer: vi.fn(() => ({
             addTo: vi.fn()
         })),

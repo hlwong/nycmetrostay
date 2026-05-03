@@ -1,5 +1,6 @@
 import { decode } from "@googlemaps/polyline-codec"
 import L from "leaflet"
+import { createPortal } from "react-dom"
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { DataSource } from "../api"
 import { useMapData } from "../hooks/useMapData"
@@ -123,6 +124,22 @@ function computeBounds(
     ]
 }
 
+function computeViewportTarget(
+    apartments: MapDataApartment[],
+    activeApartmentId: number | null
+): [[number, number], [number, number]] | null {
+    if (activeApartmentId != null) {
+        const activeApartment = apartments.find(
+            apartment => apartment.id === activeApartmentId
+        )
+        if (activeApartment != null) {
+            return computeBounds([activeApartment])
+        }
+    }
+
+    return computeBounds(apartments)
+}
+
 function buildPath(points: MapPoint[]): string {
     return points
         .map(
@@ -213,6 +230,7 @@ function MapTab({
     const mapRef = useRef<L.Map | null>(null)
     const moveTimerRef = useRef<number | null>(null)
     const poiPopoverRef = useRef<HTMLDivElement | null>(null)
+    const overlayRootRef = useRef<HTMLDivElement | null>(null)
     const [mapReady, setMapReady] = useState(false)
     const [mapSize, setMapSize] = useState({ width: 0, height: 0 })
     const [viewportBounds, setViewportBounds] = useState<L.LatLngBounds | null>(
@@ -247,9 +265,10 @@ function MapTab({
             ),
         [apartmentsWithCoords]
     )
-    const apartmentBounds = useMemo(
-        () => computeBounds(apartmentsWithCoords),
-        [apartmentsWithCoords]
+    const viewportTargetBounds = useMemo(
+        () =>
+            computeViewportTarget(apartmentsWithCoords, activeApartmentId),
+        [activeApartmentId, apartmentsWithCoords]
     )
     const sourceLabel = formatSourceState(sourceState)
     const sourceDetail =
@@ -368,19 +387,27 @@ function MapTab({
                 maxZoom: 19
             }
         ).addTo(map)
+        const overlayRoot = document.createElement("div")
+        overlayRoot.className = "map-overlay"
+        map.getPanes().overlayPane.appendChild(overlayRoot)
+        // Keep the custom overlay clickable without letting Leaflet treat it
+        // like a map interaction surface.
+        L.DomEvent.disableClickPropagation(overlayRoot)
+        L.DomEvent.disableScrollPropagation(overlayRoot)
+        overlayRootRef.current = overlayRoot
 
         const syncViewport = () => {
             if (moveTimerRef.current != null) {
-                window.clearTimeout(moveTimerRef.current)
+                window.cancelAnimationFrame(moveTimerRef.current)
             }
-            moveTimerRef.current = window.setTimeout(() => {
+            moveTimerRef.current = window.requestAnimationFrame(() => {
                 if (cancelled || mapRef.current == null) {
                     return
                 }
                 setViewportBounds(map.getBounds())
                 const size = map.getSize()
                 setMapSize({ width: size.x, height: size.y })
-            }, 200)
+            })
         }
 
         map.on("moveend", syncViewport)
@@ -395,12 +422,18 @@ function MapTab({
         return () => {
             cancelled = true
             if (moveTimerRef.current != null) {
-                window.clearTimeout(moveTimerRef.current)
+                window.cancelAnimationFrame(moveTimerRef.current)
                 moveTimerRef.current = null
             }
             map.off("moveend", syncViewport)
             map.off("zoomend", syncViewport)
             map.off("resize", syncViewport)
+            if (overlayRootRef.current?.parentNode != null) {
+                overlayRootRef.current.parentNode.removeChild(
+                    overlayRootRef.current
+                )
+            }
+            overlayRootRef.current = null
             map.remove()
             mapRef.current = null
             setMapReady(false)
@@ -409,24 +442,37 @@ function MapTab({
 
     useEffect(() => {
         const map = mapRef.current
-        if (!visible || map == null) {
+        if (!visible || map == null || viewportTargetBounds == null) {
             return
         }
 
-        const timeout = window.setTimeout(() => {
-            map.invalidateSize()
-            if (apartmentBounds != null) {
-                map.fitBounds(apartmentBounds, { padding: [48, 48] })
+        let cancelled = false
+        let firstFrame = 0
+        let secondFrame = 0
+
+        const syncViewport = () => {
+            if (cancelled || mapRef.current == null) {
+                return
             }
+
+            // Wait for the hidden tab to fully reflow before asking Leaflet to fit.
+            map.invalidateSize()
+            map.fitBounds(viewportTargetBounds, { padding: [48, 48] })
             setViewportBounds(map.getBounds())
             const size = map.getSize()
             setMapSize({ width: size.x, height: size.y })
-        }, 0)
+        }
+
+        firstFrame = window.requestAnimationFrame(() => {
+            secondFrame = window.requestAnimationFrame(syncViewport)
+        })
 
         return () => {
-            window.clearTimeout(timeout)
+            cancelled = true
+            window.cancelAnimationFrame(firstFrame)
+            window.cancelAnimationFrame(secondFrame)
         }
-    }, [visible, apartmentBounds])
+    }, [visible, viewportTargetBounds])
 
     useEffect(() => {
         if (!visible || mapRef.current == null) {
@@ -653,14 +699,15 @@ function MapTab({
                     aria-label="Leaflet map canvas"
                 />
 
-                {mapReady && mapRef.current != null ? (
-                    <div className="map-overlay">
-                        {territoryCircles.map(circle => (
-                            <svg
-                                key={circle.id}
-                                className={`map-territory-circle ${circle.freshnessBand}`}
-                                width={mapSize.width}
-                                height={mapSize.height}
+                {mapReady && mapRef.current != null && overlayRootRef.current != null
+                    ? createPortal(
+                          <>
+                              {territoryCircles.map(circle => (
+                                <svg
+                                    key={circle.id}
+                                    className={`map-territory-circle ${circle.freshnessBand}`}
+                                    width={mapSize.width}
+                                    height={mapSize.height}
                                 viewBox={`0 0 ${mapSize.width} ${mapSize.height}`}
                             >
                                 <title>{circle.title}</title>
@@ -670,196 +717,214 @@ function MapTab({
                                     r={circle.radiusPixels}
                                     className={`map-territory-ring ${circle.freshnessBand}`}
                                 />
-                            </svg>
-                        ))}
+                                    </svg>
+                              ))}
 
-                        {routeOverlay != null ? (
-                            <svg
-                                className="map-route-overlay"
-                                width={mapSize.width}
-                                height={mapSize.height}
-                                viewBox={`0 0 ${mapSize.width} ${mapSize.height}`}
-                            >
-                                <title>Commute route overlay</title>
-                                {routeOverlay.map(route => (
-                                    <path
-                                        key={route.id}
-                                        d={route.path}
-                                        className={`map-route-path ${detailMode === "neighborhood" ? "map-route-dashed" : "map-route-solid"} ${route.freshnessBand}`}
-                                    >
-                                        <title>{route.title}</title>
-                                    </path>
-                                ))}
-                            </svg>
-                        ) : null}
+                              {routeOverlay != null ? (
+                                  <svg
+                                      className="map-route-overlay"
+                                      width={mapSize.width}
+                                      height={mapSize.height}
+                                      viewBox={`0 0 ${mapSize.width} ${mapSize.height}`}
+                                  >
+                                      <title>Commute route overlay</title>
+                                      {routeOverlay.map(route => (
+                                          <path
+                                              key={route.id}
+                                              d={route.path}
+                                              className={`map-route-path ${detailMode === "neighborhood" ? "map-route-dashed" : "map-route-solid"} ${route.freshnessBand}`}
+                                          >
+                                              <title>{route.title}</title>
+                                          </path>
+                                      ))}
+                                  </svg>
+                              ) : null}
 
-                        {map == null
-                            ? null
-                            : visiblePoiPoints.map(({ apartment, point }) => {
-                                  const projected = projectPoint(
-                                      map,
-                                      point.latitude,
-                                      point.longitude
-                                  )
-                                  const categoryColor = getPoiColor(point.type)
-                                  const walkMinutes =
-                                      formatPoiWalkMinutes(point.distanceM)
-                                  const isSelected =
-                                      selectedPoi?.apartmentId === apartment.id &&
-                                      selectedPoi?.pointId === point.id
-
-                                  return (
-                                      <button
-                                          key={`${apartment.id}:${point.id}`}
-                                          type="button"
-                                          className={`map-poi-dot poi-${point.type}${isSelected ? " active" : ""}`}
-                                          style={{
-                                              left: `${projected.x}px`,
-                                              top: `${projected.y}px`,
-                                              background: categoryColor
-                                          }}
-                                          aria-label={`${point.name} POI, about ${walkMinutes} minute walk`}
-                                          aria-pressed={isSelected}
-                                          title={`${point.name} · ${walkMinutes} min`}
-                                          onClick={() =>
-                                              toggleSelectedPoi(
-                                                  apartment.id,
-                                                  point.id
-                                              )
-                                          }
-                                          onPointerDown={event =>
-                                              event.stopPropagation()
-                                          }
-                                      >
-                                          <span className="sr-only">
-                                              {point.name}
-                                          </span>
-                                      </button>
-                                  )
-                              })}
-
-                        {selectedPoiPoint != null && selectedPoiPosition != null ? (
-                            <div
-                                ref={poiPopoverRef}
-                                className="map-poi-popover"
-                                style={{
-                                    left: `${selectedPoiPosition.x}px`,
-                                        top: `${selectedPoiPosition.y}px`
-                                    }}
-                                >
-                                    <div className="map-poi-popover-header">
-                                        <span
-                                            className="map-poi-popover-swatch"
-                                            style={{
-                                                background: getPoiColor(
-                                                    selectedPoiPoint.point.type
-                                                )
-                                            }}
-                                        />
-                                        <div>
-                                            <span className="card-label">
-                                                {formatPoiLabel(
-                                                    selectedPoiPoint.point.type
-                                                )}
-                                            </span>
-                                            <strong>{selectedPoiPoint.point.name}</strong>
-                                        </div>
-                                        <button
-                                            className="map-poi-popover-close"
-                                            type="button"
-                                            aria-label="Close POI popover"
-                                            onClick={() => setSelectedPoi(null)}
-                                        >
-                                            ×
-                                        </button>
-                                    </div>
-
-                                    <div className="map-poi-popover-meta">
-                                        <span className="map-poi-popover-distance">
-                                            {formatPoiWalkMinutes(
-                                                selectedPoiPoint.point.distanceM
-                                            )}{" "}
-                                            min walk
-                                        </span>
-                                        <span>
-                                            {selectedPoiPoint.apartment.addressInput}
-                                        </span>
-                                    </div>
-
-                                    <div className="map-poi-popover-actions">
-                                        <button
-                                            className="secondary-button"
-                                        type="button"
-                                        onClick={() => {
-                                            onOpenDrawer(
-                                                "edit",
-                                                selectedPoiPoint.apartment.id
+                              {map == null
+                                  ? null
+                                  : visiblePoiPoints.map(({ apartment, point }) => {
+                                        const projected = projectPoint(
+                                            map,
+                                            point.latitude,
+                                            point.longitude
+                                        )
+                                        const categoryColor = getPoiColor(
+                                            point.type
+                                        )
+                                        const walkMinutes =
+                                            formatPoiWalkMinutes(
+                                                point.distanceM
                                             )
-                                            setSelectedPoi(null)
-                                        }}
-                                    >
-                                        Open apartment
-                                    </button>
-                                    <button
-                                        className="secondary-button"
-                                        type="button"
-                                        onClick={() => setSelectedPoi(null)}
-                                    >
-                                        Close
-                                    </button>
-                                </div>
-                            </div>
-                        ) : null}
+                                        const isSelected =
+                                            selectedPoi?.apartmentId ===
+                                                apartment.id &&
+                                            selectedPoi?.pointId === point.id
 
-                        {pinPositions.map(
-                            ({ apartment, point, freshnessBand }) => {
-                                const isActive =
-                                    activeApartmentId === apartment.id
-                                const pinScale = getPinScale(detailMode)
-                                const score = formatScore(
-                                    apartment.finalDecisionScore
-                                )
-                                const title =
-                                    detailMode === "street"
-                                        ? apartment.addressInput
-                                        : `${apartment.addressInput} · score ${score}`
-                                return (
-                                    <button
-                                        key={apartment.id}
-                                        type="button"
-                                        className={`map-pin ${getPinTone(freshnessBand)} map-pin-${detailMode}${isActive ? " active" : ""}`}
-                                        data-selected={
-                                            isActive ? "true" : "false"
-                                        }
-                                        style={{
-                                            left: `${point.x}px`,
-                                            top: `${point.y}px`,
-                                            transform: `translate(-50%, -100%) scale(${pinScale})`
-                                        }}
-                                        aria-label={`${apartment.addressInput} pin`}
-                                        title={title}
-                                        onClick={() =>
-                                            onOpenDrawer("edit", apartment.id)
-                                        }
-                                    >
-                                        <span className="map-pin-address">
-                                            {detailMode === "street"
-                                                ? apartment.addressInput.split(
-                                                      ","
-                                                  )[0]
-                                                : apartment.addressInput}
-                                        </span>
-                                        {detailMode !== "street" ? (
-                                            <span className="map-pin-score">
-                                                {score}
-                                            </span>
-                                        ) : null}
-                                    </button>
-                                )
-                            }
-                        )}
-                    </div>
-                ) : null}
+                                        return (
+                                            <button
+                                                key={`${apartment.id}:${point.id}`}
+                                                type="button"
+                                                className={`map-poi-dot poi-${point.type}${isSelected ? " active" : ""}`}
+                                                style={{
+                                                    left: `${projected.x}px`,
+                                                    top: `${projected.y}px`,
+                                                    background: categoryColor
+                                                }}
+                                                aria-label={`${point.name} POI, about ${walkMinutes} minute walk`}
+                                                aria-pressed={isSelected}
+                                                title={`${point.name} · ${walkMinutes} min`}
+                                                onClick={() =>
+                                                    toggleSelectedPoi(
+                                                        apartment.id,
+                                                        point.id
+                                                    )
+                                                }
+                                                onPointerDown={event =>
+                                                    event.stopPropagation()
+                                                }
+                                            >
+                                                <span className="sr-only">
+                                                    {point.name}
+                                                </span>
+                                            </button>
+                                        )
+                                    })}
+
+                              {selectedPoiPoint != null &&
+                              selectedPoiPosition != null ? (
+                                  <div
+                                      ref={poiPopoverRef}
+                                      className="map-poi-popover"
+                                      style={{
+                                          left: `${selectedPoiPosition.x}px`,
+                                          top: `${selectedPoiPosition.y}px`
+                                      }}
+                                  >
+                                      <div className="map-poi-popover-header">
+                                          <span
+                                              className="map-poi-popover-swatch"
+                                              style={{
+                                                  background: getPoiColor(
+                                                      selectedPoiPoint.point
+                                                          .type
+                                                  )
+                                              }}
+                                          />
+                                          <div>
+                                              <span className="card-label">
+                                                  {formatPoiLabel(
+                                                      selectedPoiPoint.point
+                                                          .type
+                                                  )}
+                                              </span>
+                                              <strong>
+                                                  {selectedPoiPoint.point.name}
+                                              </strong>
+                                          </div>
+                                          <button
+                                              className="map-poi-popover-close"
+                                              type="button"
+                                              aria-label="Close POI popover"
+                                              onClick={() =>
+                                                  setSelectedPoi(null)
+                                              }
+                                          >
+                                              ×
+                                          </button>
+                                      </div>
+
+                                      <div className="map-poi-popover-meta">
+                                          <span className="map-poi-popover-distance">
+                                              {formatPoiWalkMinutes(
+                                                  selectedPoiPoint.point
+                                                      .distanceM
+                                              )}{" "}
+                                              min walk
+                                          </span>
+                                          <span>
+                                              {selectedPoiPoint.apartment.addressInput}
+                                          </span>
+                                      </div>
+
+                                      <div className="map-poi-popover-actions">
+                                          <button
+                                              className="secondary-button"
+                                              type="button"
+                                              onClick={() => {
+                                                  onOpenDrawer(
+                                                      "edit",
+                                                      selectedPoiPoint.apartment.id
+                                                  )
+                                                  setSelectedPoi(null)
+                                              }}
+                                          >
+                                              Open apartment
+                                          </button>
+                                          <button
+                                              className="secondary-button"
+                                              type="button"
+                                              onClick={() => setSelectedPoi(null)}
+                                          >
+                                              Close
+                                          </button>
+                                      </div>
+                                  </div>
+                              ) : null}
+
+                              {pinPositions.map(
+                                  ({ apartment, point, freshnessBand }) => {
+                                      const isActive =
+                                          activeApartmentId === apartment.id
+                                      const pinScale = getPinScale(detailMode)
+                                      const score = formatScore(
+                                          apartment.finalDecisionScore
+                                      )
+                                      const title =
+                                          detailMode === "street"
+                                              ? apartment.addressInput
+                                              : `${apartment.addressInput} · score ${score}`
+                                      return (
+                                          <button
+                                              key={apartment.id}
+                                              type="button"
+                                              className={`map-pin ${getPinTone(freshnessBand)} map-pin-${detailMode}${isActive ? " active" : ""}`}
+                                              data-selected={
+                                                  isActive ? "true" : "false"
+                                              }
+                                              style={{
+                                                  left: `${point.x}px`,
+                                                  top: `${point.y}px`,
+                                                  transform: `translate(-50%, -100%) scale(${pinScale})`
+                                              }}
+                                              aria-label={`${apartment.addressInput} pin`}
+                                              title={title}
+                                              onClick={() =>
+                                                  onOpenDrawer(
+                                                      "edit",
+                                                      apartment.id
+                                                  )
+                                              }
+                                          >
+                                              <span className="map-pin-address">
+                                                  {detailMode === "street"
+                                                      ? apartment.addressInput.split(
+                                                            ","
+                                                        )[0]
+                                                      : apartment.addressInput}
+                                              </span>
+                                              {detailMode !== "street" ? (
+                                                  <span className="map-pin-score">
+                                                      {score}
+                                                  </span>
+                                              ) : null}
+                                          </button>
+                                      )
+                                  }
+                              )}
+                          </>,
+                          overlayRootRef.current
+                      )
+                    : null}
 
                 {missingCoordinateCount > 0 ? (
                     <div className="map-missing-badge" role="status">

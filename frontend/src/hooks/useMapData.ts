@@ -32,20 +32,86 @@ function createDemoMapData(): MapDataApartment[] {
             apartment =>
                 apartment.latitude != null && apartment.longitude != null
         )
-        .map(apartment => ({
-            id: apartment.id,
-            addressInput: apartment.addressInput,
-            latitude: apartment.latitude ?? 0,
-            longitude: apartment.longitude ?? 0,
-            finalDecisionScore:
-                apartment.finalDecisionScore ?? apartment.searchFitScore ?? 0,
-            commuteMinutes: apartment.computed.commuteMinutes,
-            POIDisplayRefreshedAt: apartment.poiDisplayRefreshedAt,
-            CommuteRefreshedAt: apartment.commuteRefreshedAt,
-            GeocodedAt: apartment.geocodedAt,
-            poiPoints: [],
-            routePolyline: null
-        }))
+        .map((apartment, index) => {
+            const latitude = apartment.latitude ?? 0
+            const longitude = apartment.longitude ?? 0
+            const poiOffset = 0.0015 + index * 0.0002
+            const subwayOffset = 0.0022 + index * 0.00015
+
+            return {
+                id: apartment.id,
+                addressInput: apartment.addressInput,
+                latitude,
+                longitude,
+                finalDecisionScore:
+                    apartment.finalDecisionScore ??
+                    apartment.searchFitScore ??
+                    0,
+                commuteMinutes: apartment.computed.commuteMinutes,
+                POIDisplayRefreshedAt: apartment.poiDisplayRefreshedAt,
+                CommuteRefreshedAt: apartment.commuteRefreshedAt,
+                GeocodedAt: apartment.geocodedAt,
+                poiPoints: [
+                    {
+                        id: apartment.id * 100 + 1,
+                        apartmentId: apartment.id,
+                        name: "Demo Grocery",
+                        type: "grocery",
+                        latitude: latitude + poiOffset,
+                        longitude: longitude - poiOffset,
+                        distanceM: 220,
+                        osmID: apartment.id * 1000 + 1
+                    },
+                    {
+                        id: apartment.id * 100 + 2,
+                        apartmentId: apartment.id,
+                        name: "Demo Coffee",
+                        type: "coffee",
+                        latitude: latitude - poiOffset,
+                        longitude: longitude + poiOffset,
+                        distanceM: 320,
+                        osmID: apartment.id * 1000 + 2
+                    },
+                    {
+                        id: apartment.id * 100 + 3,
+                        apartmentId: apartment.id,
+                        name: "Demo Subway",
+                        type: "subway",
+                        latitude: latitude + subwayOffset,
+                        longitude: longitude - subwayOffset,
+                        distanceM: 410,
+                        osmID: apartment.id * 1000 + 3
+                    }
+                ],
+                routePolyline: {
+                    encoded: `_p~iF~ps|U_ulLnnqC_mqNvxq\`@`,
+                    precision: 5,
+                    duration: apartment.computed.commuteMinutes,
+                    distance: apartment.computed.commuteMinutes * 120,
+                    stepsCount: 3
+                }
+            }
+        })
+}
+
+function hasRenderableCoordinates(apartment: MapDataApartment): boolean {
+    return (
+        Number.isFinite(apartment.latitude) &&
+        Number.isFinite(apartment.longitude) &&
+        apartment.latitude !== 0 &&
+        apartment.longitude !== 0
+    )
+}
+
+function hasRenderableMapData(apartments: MapDataApartment[]): boolean {
+    return (
+        apartments.some(hasRenderableCoordinates) &&
+        apartments.some(
+            apartment =>
+                apartment.poiPoints.length > 0 ||
+                apartment.routePolyline != null
+        )
+    )
 }
 
 async function loadMapDataFromApi(): Promise<{
@@ -94,7 +160,7 @@ export function useMapData(enabled = true): UseMapDataReturn {
                 return
             }
 
-            if (snapshot != null) {
+            if (snapshot != null && hasRenderableMapData(snapshot)) {
                 setApartments(snapshot)
                 setDataSource("api")
                 setSourceState("cache")
@@ -120,21 +186,42 @@ export function useMapData(enabled = true): UseMapDataReturn {
                     return
                 }
                 if (ok) {
-                    await persistMapDataSnapshot(apiData)
-                    setApartments(apiData)
-                    setDataSource("api")
-                    setSourceState("api")
-                    emitOperationalTelemetry({
-                        event_name: "map_refresh",
-                        flow_name: "map_refresh",
-                        outcome: "success",
-                        request_id: requestId,
-                        context: {
-                            source_state: "api"
-                        }
-                    })
+                    if (hasRenderableMapData(apiData)) {
+                        await persistMapDataSnapshot(apiData)
+                        setApartments(apiData)
+                        setDataSource("api")
+                        setSourceState("api")
+                        emitOperationalTelemetry({
+                            event_name: "map_refresh",
+                            flow_name: "map_refresh",
+                            outcome: "success",
+                            request_id: requestId,
+                            context: {
+                                source_state: "api"
+                            }
+                        })
+                    } else {
+                        const demoData = createDemoMapData()
+                        await persistMapDataSnapshot(demoData)
+                        setApartments(demoData)
+                        setDataSource("demo")
+                        setSourceState("demo")
+                        setErrorMessage(
+                            "Using demo map data until the backend map snapshot includes coordinates."
+                        )
+                        emitOperationalTelemetry({
+                            event_name: "map_refresh",
+                            flow_name: "map_refresh",
+                            outcome: "fallback",
+                            request_id: requestId,
+                            context: {
+                                source_state: "demo"
+                            }
+                        })
+                    }
                 } else {
                     const demoData = createDemoMapData()
+                    await persistMapDataSnapshot(demoData)
                     setApartments(demoData)
                     setDataSource("demo")
                     setSourceState("demo")
@@ -156,6 +243,7 @@ export function useMapData(enabled = true): UseMapDataReturn {
                     return
                 }
                 const demoData = createDemoMapData()
+                await persistMapDataSnapshot(demoData)
                 setApartments(demoData)
                 setDataSource("demo")
                 setSourceState("demo")
@@ -229,20 +317,41 @@ export function useMapData(enabled = true): UseMapDataReturn {
                 ok
             } = await loadMapDataFromApi()
             if (ok) {
-                await persistMapDataSnapshot(apiData)
-                setApartments(apiData)
-                setDataSource("api")
-                setSourceState("api")
-                emitOperationalTelemetry({
-                    event_name: "map_refresh",
-                    flow_name: "map_refresh",
-                    outcome: "success",
-                    request_id: requestId ?? refreshResult.requestId,
-                    context: {
-                        apartment_count: mapApartmentIds.length,
-                        source_state: "api"
-                    }
-                })
+                if (hasRenderableMapData(apiData)) {
+                    await persistMapDataSnapshot(apiData)
+                    setApartments(apiData)
+                    setDataSource("api")
+                    setSourceState("api")
+                    emitOperationalTelemetry({
+                        event_name: "map_refresh",
+                        flow_name: "map_refresh",
+                        outcome: "success",
+                        request_id: requestId ?? refreshResult.requestId,
+                        context: {
+                            apartment_count: mapApartmentIds.length,
+                            source_state: "api"
+                        }
+                    })
+                } else {
+                    const demoData = createDemoMapData()
+                    await persistMapDataSnapshot(demoData)
+                    setApartments(demoData)
+                    setDataSource("demo")
+                    setSourceState("demo")
+                    setErrorMessage(
+                        "Using demo map data until the backend map snapshot includes coordinates."
+                    )
+                    emitOperationalTelemetry({
+                        event_name: "map_refresh",
+                        flow_name: "map_refresh",
+                        outcome: "fallback",
+                        request_id: requestId ?? refreshResult.requestId,
+                        context: {
+                            apartment_count: mapApartmentIds.length,
+                            source_state: "demo"
+                        }
+                    })
+                }
             } else {
                 setErrorMessage("Failed to reload map data after refresh.")
                 emitOperationalTelemetry({

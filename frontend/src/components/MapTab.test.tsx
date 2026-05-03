@@ -59,10 +59,14 @@ const leafletMock = vi.hoisted(() => {
         return createBounds()
     }
 
-    function createMap() {
+    function createMap(host?: HTMLElement) {
         let bounds = createBounds()
         const handlers = new Map<string, Set<(...args: unknown[]) => void>>()
-        const container = document.createElement("div")
+        const container = host ?? document.createElement("div")
+        const panes = {
+            overlayPane: document.createElement("div")
+        }
+        container.appendChild(panes.overlayPane)
 
         return {
             on: vi.fn(
@@ -103,12 +107,22 @@ const leafletMock = vi.hoisted(() => {
                     return Math.hypot(latMiles, lngMiles) * 1609.34
                 }
             ),
-            getContainer: vi.fn(() => container)
+            getContainer: vi.fn(() => container),
+            getPanes: vi.fn(() => panes),
+            fire(event: string) {
+                for (const handler of handlers.get(event) ?? []) {
+                    handler()
+                }
+            }
         }
     }
 
     return {
-        map: vi.fn(() => createMap()),
+        DomEvent: {
+            disableClickPropagation: vi.fn(() => undefined),
+            disableScrollPropagation: vi.fn(() => undefined)
+        },
+        map: vi.fn((host?: HTMLElement) => createMap(host)),
         tileLayer: vi.fn(() => ({
             addTo: vi.fn()
         })),
@@ -267,6 +281,128 @@ describe("MapTab", () => {
         pinButton.click()
 
         expect(onOpenDrawer).toHaveBeenCalledWith("edit", 101)
+    })
+
+    it("seeds demo map data when the cached snapshot has no renderable coordinates", async () => {
+        idbKeyvalMock.store.set(
+            "nycmetrostay.frontend.map-data.snapshot",
+            []
+        )
+        mockMapApi([])
+
+        render(
+            <MapTab
+                apartments={boardApartments}
+                dataSource="demo"
+                loading={false}
+                onOpenDrawer={vi.fn()}
+                onCloseDrawer={vi.fn()}
+                visible
+                activeApartmentId={101}
+            />
+        )
+
+        await waitFor(() =>
+            expect(
+                screen.getByText("Demo fallback", {
+                    selector: "strong"
+                })
+            ).toBeInTheDocument()
+        )
+        expect(
+            await screen.findByRole("button", {
+                name: /145 bergen st, brooklyn, ny pin/i
+            })
+        ).toBeInTheDocument()
+        expect(
+            screen.getByRole("button", { name: /refresh map data/i })
+        ).toBeEnabled()
+    })
+
+    it("re-centers the map when the tab becomes visible", async () => {
+        idbKeyvalMock.store.set(
+            "nycmetrostay.frontend.map-data.snapshot",
+            cachedMapData
+        )
+
+        const view = render(
+            <MapTab
+                apartments={boardApartments}
+                dataSource="demo"
+                loading={false}
+                onOpenDrawer={vi.fn()}
+                onCloseDrawer={vi.fn()}
+                visible={false}
+                activeApartmentId={101}
+            />
+        )
+
+        view.rerender(
+            <MapTab
+                apartments={boardApartments}
+                dataSource="demo"
+                loading={false}
+                onOpenDrawer={vi.fn()}
+                onCloseDrawer={vi.fn()}
+                visible
+                activeApartmentId={101}
+            />
+        )
+
+        await waitFor(() => expect(leafletMock.map).toHaveBeenCalled())
+        const mapInstance = leafletMock.map.mock.results[0]?.value as {
+            fitBounds: ReturnType<typeof vi.fn>
+        }
+
+        await waitFor(() =>
+            expect(mapInstance.fitBounds).toHaveBeenCalledWith(
+                [
+                    [cachedMapData[0].latitude - 0.01, cachedMapData[0].longitude - 0.01],
+                    [cachedMapData[0].latitude + 0.01, cachedMapData[0].longitude + 0.01]
+                ],
+                { padding: [48, 48] }
+            )
+        )
+    })
+
+    it("subscribes to settle events so markers stay pinned after drags and zooms", async () => {
+        idbKeyvalMock.store.set(
+            "nycmetrostay.frontend.map-data.snapshot",
+            cachedMapData
+        )
+
+        render(
+            <MapTab
+                apartments={boardApartments}
+                dataSource="demo"
+                loading={false}
+                onOpenDrawer={vi.fn()}
+                onCloseDrawer={vi.fn()}
+                visible
+                activeApartmentId={101}
+            />
+        )
+
+        await waitFor(() =>
+            expect(
+                screen.getByText("Cached browser snapshot", {
+                    selector: "strong"
+                })
+            ).toBeInTheDocument()
+        )
+
+        const mapInstance = leafletMock.map.mock.results[0]?.value as {
+            on: ReturnType<typeof vi.fn>
+        }
+
+        expect(mapInstance.on).toHaveBeenCalledWith(
+            "moveend",
+            expect.any(Function)
+        )
+        expect(mapInstance.on).toHaveBeenCalledWith(
+            "zoomend",
+            expect.any(Function)
+        )
     })
 
     it("opens a POI popover and drawer from a clickable POI dot", async () => {
