@@ -34,19 +34,65 @@ context: |
     - Must-have filtering: apartments that fail must-haves are visible by default as warnings.
     - Workflow statuses: new → maybe → toured → shortlist / rejected.
 
-rules:
+qa-mcp-tools: |
+  All frontend-facing OpenSpec changes MUST be validated using Chrome DevTools MCP tools.
+  The full tool inventory (25 tools, surveyed 2026-05-04) is documented in openspec/QA-mcp-tool-survey.md.
+  When generating QA task lists via the propose skill Step 6, map each spec interaction to specific MCP tools:
+
+  | Interaction Type | Primary Tool(s) | Fallback/Supplement |
+  |------------------|-----------------|--------------------|
+  | Click/tap | chrome_devtools_click (single + dblClick) | evaluate_script with MouseEvent |
+  | Keyboard input | press_key, type_text | fill for immediate value set |
+  | Form entry | fill_form (batch), fill | evaluate_script for validation |
+  | Hover state | hover | take_snapshot for before/after comparison |
+  | Drag (DOM elements) | drag (uid-to-uid) | — |
+  | Drag (canvas/SVG like Leaflet) | evaluate_script with synthetic pointer events | click + wait_for for verification |
+  | Tab/page switching | navigate_page, select_page, close_page, new_page | list_pages for page inventory |
+  | State verification | take_snapshot (a11y tree diff), evaluate_script | DOM/CSS var inspection |
+  | Visual evidence | take_screenshot | lighthouse_audit for perf/accessibility |
+  | Network verification | list_network_requests, get_network_request | — |
+  | Console/error detection | list_console_messages, get_console_message | — |
+  | Dialog/modal handling | handle_dialog (accept/dismiss) | evaluate_script to trigger dialogs |
+  | Emulation tests | emulate (colorScheme=dark, networkConditions, cpuThrottlingRate) | take_screenshot for visual diff |
+
+  **Scope constraint:** Desktop-only testing. No mobile viewport emulation needed.
+  All MCP tool survey results and limitations documented in openspec/QA-mcp-tool-survey.md.
+
   specs:
     - Use "## ADDED Requirements" for new specs or requirements that don't exist in the target spec.
     - Use "## MODIFIED Requirements" only when the target requirement already exists in the target spec.
     - If you need to "modify" a requirement that doesn't exist, use "## ADDED" instead.
     - Delta specs for new specs must be purely ADDED — no MODIFIED, RENAMED, or REMOVED.
+    - **MUST include a Verification Gate section** at the end of every spec.md:
+      ```
+      ### Requirement: Verification Gate
+      All scenarios from this spec MUST be validated in a running frontend-v2 instance using Chrome DevTools MCP tools before any task is marked complete. No change can be archived without passing verification.
+
+      **Infrastructure:** `cd frontend-v2 && npm run dev` (Vite on localhost:5173). Desktop viewport only.
+
+      **MCP Tool Set** (full inventory in openspec/QA-mcp-tool-survey.md):
+      - Interaction: chrome_devtools_click, hover, drag, fill, type_text, press_key, fill_form
+      - Navigation: navigate_page, list_pages, select_page, close_page, new_page
+      - Verification: take_snapshot (a11y tree), evaluate_script (JS/DOM/state), wait_for
+      - Evidence: take_screenshot, lighthouse_audit, performance_start_trace/stop_trace
+      - Network/Error: list_network_requests, get_network_request, list_console_messages, get_console_message
+      - Dialog: handle_dialog
+      - Emulation: emulate (colorScheme=dark for theme testing)
+
+      **Canvas/SVG note:** For drag interactions on canvas-rendered elements (Leaflet map), use evaluate_script with synthetic MouseEvent dispatching instead of chrome_devtools_drag (which requires a11y tree uids).
+
+      See openspec/QA-validation-template.md for task generation guidance.
+      ```
   proposal:
     - Include a Non-goals section to bound scope
     - Note local dev setup if the change spans backend + frontend-v2
+    - If the change affects frontend user interactions (click, drag, input, keyboard, tab switching) or end-to-end flows spanning multiple components/tabs/views, note that QA validation tasks will be auto-generated.
   design:
     - Reference existing code patterns and data models, don't theorize in a vacuum
     - Note which existing timestamps or fields are reused vs new
+    - If the change introduces new user-facing UI elements or interaction patterns (pins, sheets, drawers, toasts, badges), note them for QA task generation.
   tasks:
     - Include a Verify section with explicit dev setup instructions
     - Note whether Docker rebuild or frontend-v2 hot reload is needed for each task group
     - Reference the specific file paths affected
+    - Each completed task group MUST have corresponding `[ ] V.` verification checkboxes documenting manual QA results (e.g., "- [x] V1. Clicked pin → selected, no drawer opened").

@@ -74,6 +74,23 @@ Bypass with `git commit --no-verify` (use sparingly).
 - Prefer an already-running dev server so hot reloads stay available for the latest UI.
 - Only start a new process when there is no usable frontend already up.
 
+## Chrome DevTools MCP for Frontend QA Validation
+
+All frontend-facing OpenSpec changes MUST be validated using Chrome DevTools MCP tools before archiving. The full tool inventory (25 tools) is documented in `openspec/QA-mcp-tool-survey.md`.
+
+**Key capabilities:**
+- **DOM interaction**: `click`, `hover`, `drag`, `fill`, `type_text`, `press_key`, `fill_form` — all target elements by a11y tree uids from `take_snapshot`
+- **Canvas/SVG drag (Leaflet maps)**: Use `evaluate_script` to dispatch synthetic MouseEvent sequences instead of `chrome_devtools_drag` (canvas not in a11y tree)
+- **State verification**: Compare before/after `take_snapshot` outputs; use `evaluate_script` for DOM/CSS var inspection
+- **Visual evidence**: `take_screenshot`, `lighthouse_audit` (accessibility/perf scores), `performance_start_trace` (LCP/CLS analysis)
+- **Network/error detection**: `list_network_requests`, `list_console_messages`
+- **Emulation**: `emulate(colorScheme='dark')` for theme testing, `networkConditions` for throttling
+- **Dialog handling**: `handle_dialog` to dismiss alerts/modals triggered during spec execution
+
+**Scope constraint:** Desktop-only. No mobile viewport emulation needed.
+
+See `openspec/QA-validation-template.md` for task generation patterns and tool mapping tables.
+
 ## Project Memory (`MEMORY.md`)
 
 Lightweight persistent scratchpad for decisions and deferred items that survive session boundaries. Format spec is inline in the file itself.

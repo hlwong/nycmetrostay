@@ -132,3 +132,28 @@ Per the stabilize-map-shell-contract spec, the map surface SHALL maintain explic
 - **WHEN** cached map data contains apartment IDs not present in current shell state
 - **THEN** the map surface flags this as stale/invalidated
 - **THEN** it either clears the divergent pins or shows an explicit warning state
+
+### Requirement: Verification Gate
+All scenarios from every requirement MUST be manually tested in a running frontend-v2 instance using Chrome DevTools MCP before any task is marked complete. No change can be archived without passing verification.
+
+Test infrastructure: `cd frontend-v2 && npm run dev` (Vite on localhost:5173).
+QA agent uses: chrome_devtools_click, chrome_devtools_evaluate_script, chrome_devtools_take_snapshot, chrome_devtools_take_screenshot, and other Chrome DevTools MCP tools per openspec/QA-validation-template.md.
+
+#### Scenario: Pin click selects without opening detail
+- **WHEN** a user clicks an apartment pin on the map
+- **THEN** `selectedId` is set to that apartment's ID (verify via snapshot diff)
+- **THEN** NO drawer, dialog, or slide-over panel opens
+- **THEN** screenshot evidence shows only card overlay + table highlight
+
+#### Scenario: Empty space click clears selection with fade-out
+- **WHEN** a pin is currently selected and user clicks empty map area
+- **THEN** `selectedId` becomes null (verify via evaluate_script state inspection)
+- **THEN** apartment card overlay fades out via CSS opacity transition
+- **THEN** table row highlight is removed
+- **THEN** screenshot shows clean state with no selection indicators
+
+#### Scenario: Map drag preserves selection state
+- **WHEN** a pin is selected and user drags/pan the map (via evaluate_script synthetic pointer events)
+- **THEN** `selectedId` remains unchanged after drag completes
+- **THEN** re-centering on same pin shows it as still-selected
+- **THEN** screenshot evidence confirms selection persisted through pan

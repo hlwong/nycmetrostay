@@ -84,12 +84,31 @@ When ready to implement, run /opsx-apply
    openspec status --change "<name>"
    ```
 
+6. **Generate QA validation task list (if frontend-facing)**
+   After all `applyRequires` artifacts are complete, check if the change involves frontend interactions:
+
+   a. Read all spec.md files in `openspec/changes/<name>/specs/**/*.md`
+   b. Scan for interaction keywords: click, drag, input, keyboard, hover, double-click, toggle, switch tab, select row/pin, open/close drawer/sheet/dialog, toast, render, display
+   c. If ANY spec contains these keywords, generate `qa-validation-tasks.md`:
+      - Read `/Users/henry.wong/Projects/NYCMetroStay/openspec/QA-validation-template.md` for full MCP tool inventory and task structure guidance (25 tools documented)
+      - For each requirement + scenario pair found in specs:
+        * Classify the interaction type (click/drag/input/keyboard/mouse/emulation/perf)
+        * Map to appropriate Chrome DevTools MCP tool(s) using the template's mapping table
+        * **Canvas/SVG note:** If spec involves drag on canvas-rendered elements (e.g., Leaflet map pan), use `evaluate_script` with synthetic MouseEvent dispatching — NOT `chrome_devtools_drag` (canvas not in a11y tree)
+        * Write task with: source spec reference, MCP tools used, expected result, empty actual/verdict fields
+      * Group tasks by logical user flow into numbered phases (QA-01, QA-02...)
+      - Save to `openspec/changes/<name>/qa-validation-tasks.md`
+   d. If NO specs contain interaction keywords, skip this step
+
+   **Important**: This QA task list is a SPECIFICATION of what needs validation — it gets filled in by the QA agent during execution using Chrome DevTools MCP tools.
+
 **Output**
 
 After completing all artifacts, summarize:
 - Change name and location
-- List of artifacts created with brief descriptions
+- List of artifacts created with brief descriptions (including qa-validation-tasks.md if generated)
 - What's ready: "All artifacts created! Ready for implementation."
+- If QA tasks were generated: note how many scenarios will need Chrome DevTools MCP validation
 - Prompt: "Run `/opsx-apply` or ask me to implement to start working on the tasks."
 
 **Artifact Creation Guidelines**
