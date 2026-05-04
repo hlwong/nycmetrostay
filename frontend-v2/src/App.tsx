@@ -1,4 +1,4 @@
-import { type CSSProperties, useMemo, useState } from "react";
+import { type CSSProperties, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import {
 	AppSidebar,
@@ -9,6 +9,7 @@ import { SectionCards } from "@/components/section-cards";
 import { SiteHeader } from "@/components/site-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ArrowsInSimpleIcon, ArrowsOutSimpleIcon, PencilSimpleIcon, PlusIcon } from "@phosphor-icons/react";
 import {
 	Card,
 	CardAction,
@@ -388,7 +389,6 @@ function MapViewport({
 	apartment,
 	apartments,
 	onSelectApartment,
-	onEditApartment,
 	pinsVisible,
 	onTogglePins,
 	onRecenter,
@@ -397,7 +397,6 @@ function MapViewport({
 	apartment: Apartment;
 	apartments: Apartment[];
 	onSelectApartment: (id: string) => void;
-	onEditApartment: () => void;
 	pinsVisible: boolean;
 	onTogglePins: () => void;
 	onRecenter: () => void;
@@ -416,9 +415,6 @@ function MapViewport({
 				</div>
 				<div className="flex items-center gap-2">
 					<Badge variant="secondary">{apartment.score} score</Badge>
-					<Button variant="outline" size="sm" onClick={onEditApartment}>
-						Edit apartment
-					</Button>
 				</div>
 			</CardHeader>
 
@@ -468,11 +464,17 @@ function MapViewport({
 								</Badge>
 								<Button
 									variant="ghost"
-									size="xs"
-									className="h-6 px-2 text-[11px]"
+									size="icon-sm"
+									className="shrink-0"
+									aria-label={selectedCardOpen ? "Collapse selected apartment card" : "Expand selected apartment card"}
+									title={selectedCardOpen ? "Collapse selected apartment card" : "Expand selected apartment card"}
 									onClick={() => setSelectedCardOpen((value) => !value)}
 								>
-									{selectedCardOpen ? "Collapse" : "Expand"}
+									{selectedCardOpen ? (
+										<ArrowsInSimpleIcon data-icon="inline-start" />
+									) : (
+										<ArrowsOutSimpleIcon data-icon="inline-start" />
+									)}
 								</Button>
 							</div>
 						</div>
@@ -484,6 +486,7 @@ function MapViewport({
 						<CollapsibleContent>
 							<CardContent className="grid gap-2.5 p-3 pt-0">
 								<PropertyStatsBar
+									variant="bare"
 									rent={formatRent(apartment.rent)}
 									beds={apartment.beds}
 									sqft={apartment.sqft}
@@ -542,6 +545,8 @@ function ApartmentTable({
 	onSelect,
 	onCompare,
 	onAddApartment,
+	onEditApartment,
+	canEditApartment,
 	onOpenDetails,
 	dockOpen,
 }: {
@@ -552,7 +557,9 @@ function ApartmentTable({
 	onCompareSelectedIdsChange: (ids: string[]) => void;
 	onSelect: (id: string) => void;
 	onCompare: () => void;
-	onAddApartment: () => void;
+	onAddApartment: (trigger?: HTMLElement) => void;
+	onEditApartment: (trigger?: HTMLElement) => void;
+	canEditApartment: boolean;
 	onOpenDetails: (id: string) => void;
 	dockOpen: boolean;
 }) {
@@ -582,11 +589,26 @@ function ApartmentTable({
 						</div>
 						<CardAction className="flex items-center gap-2">
 							<Badge variant="secondary">{data.length} listings</Badge>
-							<Button variant="outline" size="sm" onClick={onAddApartment}>
-								Add apartment
+							<Button
+								variant="outline"
+								size="sm"
+								onClick={(event) => onAddApartment(event.currentTarget)}
+							>
+								<PlusIcon data-icon="inline-start" />
+								Add
+							</Button>
+							<Button
+								variant="outline"
+								size="sm"
+								disabled={!canEditApartment}
+								onClick={(event) => onEditApartment(event.currentTarget)}
+							>
+								<PencilSimpleIcon data-icon="inline-start" />
+								Edit
 							</Button>
 							<CollapsibleTrigger asChild>
 								<Button variant="outline" size="sm">
+									<ArrowsInSimpleIcon data-icon="inline-start" />
 									Collapse
 								</Button>
 							</CollapsibleTrigger>
@@ -603,6 +625,7 @@ function ApartmentTable({
 								<Badge variant="secondary">{data.length} listings</Badge>
 							</div>
 							<Button variant="ghost" size="xs" className="h-6 px-2">
+								<ArrowsOutSimpleIcon data-icon="inline-start" />
 								Expand
 							</Button>
 						</button>
@@ -644,7 +667,7 @@ function ApartmentTable({
 												</span>
 											)}
 										</TableHead>
-										<TableHead>Apartment</TableHead>
+									<TableHead>Apartment</TableHead>
 										<TableHead>Rent</TableHead>
 										<TableHead>Beds</TableHead>
 										<TableHead>Baths</TableHead>
@@ -722,7 +745,7 @@ function ApartmentTable({
 				<CardFooter className="border-t px-4 py-3">
 					<div className="flex w-full items-center justify-between gap-3 text-sm text-muted-foreground">
 						<div className="flex items-center gap-2">
-							<span>Row click focuses. Checkboxes build the compare set.</span>
+							<span>Add/Edit live in the datatable header. Checkboxes build the compare set.</span>
 							<span>Double-click opens read-only details.</span>
 							<Badge variant="outline">
 								{compareSelectedIds.length}/3 checked
@@ -772,6 +795,7 @@ function App() {
 	>("create");
 	const [apartmentSheetTarget, setApartmentSheetTarget] =
 		useState<Apartment | null>(null);
+	const apartmentSheetReturnFocusRef = useRef<HTMLElement | null>(null);
 	const [tableDockOpen, setTableDockOpen] = useState(true);
 	const [searchQuery, setSearchQuery] = useState(savedFilters.searchQuery);
 	const [bedrooms, setBedrooms] = useState<BedroomFilter>(
@@ -802,8 +826,9 @@ function App() {
 				(apartment) =>
 					matchesSearch(apartment, searchQuery) &&
 					matchesBedrooms(apartment, bedrooms) &&
-					apartment.rent >= priceRange[0] &&
-					apartment.rent <= priceRange[1] &&
+					(apartment.rent === 0 ||
+						(apartment.rent >= priceRange[0] &&
+							apartment.rent <= priceRange[1])) &&
 					matchesAmenities(apartment, selectedAmenities) &&
 					matchesTransitFilters(apartment, selectedTransitFilters) &&
 					matchesExclusionFilters(apartment, selectedExclusionFilters),
@@ -916,11 +941,24 @@ function App() {
 			return [nextApartment, ...current];
 		});
 
-		if (apartment.selected || !apartment.id) {
+		if (apartment.selected) {
 			setSelectedId(nextApartment.id);
 		}
 
 		toast.success(apartment.id ? "Apartment updated." : "Apartment added.");
+	}
+
+	function handleApartmentSheetOpenChange(nextOpen: boolean) {
+		setApartmentSheetOpen(nextOpen);
+
+		if (!nextOpen) {
+			const trigger = apartmentSheetReturnFocusRef.current;
+			if (trigger) {
+				window.setTimeout(() => {
+					trigger.focus();
+				}, 0);
+			}
+		}
 	}
 
 	function handleSaveFilters() {
@@ -936,13 +974,15 @@ function App() {
 		toast.success("Filter set saved locally.");
 	}
 
-	function openAddApartment() {
+	function openAddApartment(trigger?: HTMLElement) {
+		apartmentSheetReturnFocusRef.current = trigger ?? null;
 		setApartmentSheetMode("create");
-		setApartmentSheetTarget(selectedApartment);
+		setApartmentSheetTarget(null);
 		setApartmentSheetOpen(true);
 	}
 
-	function openEditApartment() {
+	function openEditApartment(trigger?: HTMLElement) {
+		apartmentSheetReturnFocusRef.current = trigger ?? null;
 		setApartmentSheetMode("edit");
 		setApartmentSheetTarget(selectedApartment);
 		setApartmentSheetOpen(true);
@@ -1068,7 +1108,6 @@ function App() {
 							apartment={selectedApartment}
 							apartments={visibleApartments}
 							onSelectApartment={setSelectedId}
-							onEditApartment={openEditApartment}
 							pinsVisible={pinsVisible}
 							onTogglePins={handleTogglePins}
 							onRecenter={handleRecenter}
@@ -1087,6 +1126,8 @@ function App() {
 									onSelect={setSelectedId}
 									onCompare={() => setCompareOpen(true)}
 									onAddApartment={openAddApartment}
+									onEditApartment={openEditApartment}
+									canEditApartment={Boolean(selectedApartment)}
 									onOpenDetails={openDetails}
 									dockOpen={tableDockOpen}
 								/>
@@ -1117,7 +1158,7 @@ function App() {
 						id: item.id,
 						address: item.address,
 					}))}
-					onOpenChange={setApartmentSheetOpen}
+					onOpenChange={handleApartmentSheetOpenChange}
 					onSaveApartment={handleSaveApartment}
 				/>
 			</SidebarInset>
