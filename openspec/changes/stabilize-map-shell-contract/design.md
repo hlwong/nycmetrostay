@@ -102,12 +102,17 @@ In the live repro, those layers diverged: the board shell contained apartments `
 
 The frontend should use plain-language states for normal users and reserve implementation detail for error/debug paths.
 
+## Delivery phase
+This change owns the map-contract phase of the rollout. It should land after the browse/detail slide-over direction is stable, and before compare/POI polish expands the workspace further.
+
 Preferred user-facing terms:
 - `Active`
 - `Filtered view`
 - `Local preview`
 - `No backend snapshot`
 - `Showing previous radius`
+
+These labels describe map source state only. They should not be used to imply that apartment selection, compare membership, edit mode, or location completeness have changed.
 
 Avoid surfacing these directly unless a failure state requires it:
 - cache identity sets

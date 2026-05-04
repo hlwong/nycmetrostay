@@ -4,6 +4,8 @@ The current map tab can drift away from the board's canonical apartment state. I
 
 Scope note: keep the user-facing map vocabulary intent-based and lightweight. Terms like `Active`, `Filtered view`, `Local preview`, and `No backend snapshot` are fine for the UI, but cache identity, reconciliation, and shell/map plumbing should stay internal unless needed to explain an error or stale state.
 
+This change is the map-contract phase of the rollout: land it after the browse/detail slide-over direction is stable, and before compare/POI polish expands further.
+
 ## What Changes
 
 - Treat the App shell apartment list as the canonical identity set for board, map, and drawer interactions.

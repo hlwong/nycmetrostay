@@ -1,3 +1,8 @@
+## 0. Delivery gates
+
+- [ ] 0.1 Land the shell-scoped map-data contract and runtime validation before any compare or POI polish depends on it.
+- [ ] 0.2 Keep the user-facing map labels aligned with the browse/detail slide-over state lattice (`Active`, `Filtered view`, `Local preview`, `No backend snapshot`).
+
 ## 1. Map data contract
 
 - [ ] 1.1 Update `backend/internal/models/models.go`, `backend/internal/data/store.go`, and `backend/internal/app/server.go` so `GET /api/map-data` accepts the current shell apartment IDs, returns only requested apartments, and reports reconciliation metadata such as `requestedApartmentIds` and `missingApartmentIds`.
