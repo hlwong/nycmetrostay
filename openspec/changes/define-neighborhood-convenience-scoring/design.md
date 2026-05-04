@@ -2,7 +2,7 @@
 
 The application is now a short-lived personal comparison tool for apartment hunting in the NYC metro area. Discovery happens on external listing sites such as StreetEasy or Zillow, while the application exists to collect promising apartments, enrich them when possible, calculate convenient-to-compare signals, and help two users discuss trade-offs visually.
 
-The technical constraints remain pragmatic: Go backend, React frontend, standalone deployment through Docker Compose, low operational overhead, and careful API spend. The product is desktop-browser-first, with Safari and Chrome as the primary targets. The product can tolerate review steps and partial automation if that keeps costs down and avoids brittle scraping dependencies.
+The technical constraints remain pragmatic: Go backend, React frontend-v2, standalone deployment through Docker Compose, low operational overhead, and careful API spend. The product is desktop-browser-first, with Safari and Chrome as the primary targets. The product can tolerate review steps and partial automation if that keeps costs down and avoids brittle scraping dependencies.
 
 ## Goals / Non-Goals
 

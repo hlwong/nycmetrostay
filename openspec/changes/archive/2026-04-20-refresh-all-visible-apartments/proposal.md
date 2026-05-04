@@ -15,7 +15,7 @@ Users currently must manually select all visible apartments before clicking "Ref
 
 ## Impact
 
-- `frontend/src/App.tsx`: Add "Refresh all visible" button and handler function
+- `frontend-v2/src/App.tsx`: Add "Refresh all visible" button and handler function
 - No backend changes — uses existing `/api/apartments/refresh` batch endpoint (which already handles arbitrary ID lists)
 - No API contract changes
 - UX improvement only — no behavioral or scoring changes

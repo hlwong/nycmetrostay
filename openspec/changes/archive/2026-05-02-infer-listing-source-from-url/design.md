@@ -24,7 +24,7 @@ This change sits at the boundary between the apartment save flow and the existin
 1. **Canonicalize source inference on the save path**
    - The backend should derive source metadata when apartments are created or updated with a recognized `listingUrl`.
    - Rationale: the backend is the single persistence boundary, so source identity stays consistent even if a future client bypasses the React app.
-   - Alternative considered: infer only in the frontend. Rejected because it duplicates logic and makes persisted source fields dependent on one UI.
+   - Alternative considered: infer only in the frontend-v2. Rejected because it duplicates logic and makes persisted source fields dependent on one UI.
 
 2. **Treat the raw listing URL as authoritative**
    - The system should keep `listingUrl` unchanged and derive `sourceName` / `sourceListingId` as secondary metadata.
@@ -50,7 +50,7 @@ This change sits at the boundary between the apartment save flow and the existin
 - [Pattern drift] Listing sites can change URL shapes over time. → Keep the matcher small and well-tested, and allow easy extension when new patterns appear.
 - [Partial inference] Some URLs may identify the provider but not a stable per-listing token. → Prefer a best-effort `sourceName` and only set `sourceListingId` when a stable token can be derived.
 - [Stale source fields] An edited URL could leave old source metadata behind if it is not recalculated. → Recompute source metadata whenever `listingUrl` changes and clear it when the new URL is unrecognized.
-- [Frontend/backend divergence] If inference logic is duplicated in both places, the rules can drift. → Centralize the canonical behavior on the backend and let the frontend consume the saved response.
+- [Frontend-v2/backend divergence] If inference logic is duplicated in both places, the rules can drift. → Centralize the canonical behavior on the backend and let the frontend-v2 consume the saved response.
 
 ## Migration Plan
 

@@ -27,6 +27,6 @@ sizes.
 
 ## Impact
 
-- `frontend/src/workbench.ts`: Add `computePricePerSqft()` helper function
-- `frontend/src/App.tsx`: Add price/sqft row to the comparison grid
-- Frontend-only change, no backend or API modifications needed
+- `frontend-v2/src/workbench.ts`: Add `computePricePerSqft()` helper function
+- `frontend-v2/src/App.tsx`: Add price/sqft row to the comparison grid
+- Frontend-v2-only change, no backend or API modifications needed

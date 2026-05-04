@@ -20,7 +20,7 @@ Additionally, when the two thumbs are within one `step` of each other but have n
 ## Capabilities
 
 ### New Capabilities
-- `frontend-ui-controls`: Defines expected behavior for frontend UI control components, including the price range slider with clamp guarantees.
+- `frontend-v2-ui-controls`: Defines expected behavior for frontend-v2 UI control components, including the price range slider with clamp guarantees.
 
 ### Modified Capabilities
 _(none)_

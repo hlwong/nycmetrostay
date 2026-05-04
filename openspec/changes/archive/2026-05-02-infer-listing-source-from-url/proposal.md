@@ -17,8 +17,8 @@ The app already stores raw listing URLs, but it cannot yet turn those URLs into 
 
 ## Impact
 
-- `frontend/src/apartment-utils.ts` and the apartment save flow
-- `frontend/src/components/ApartmentDrawer.tsx` and board source display
-- `frontend/src/types.ts` if URL-derived source metadata needs a dedicated helper type
+- `frontend-v2/src/apartment-utils.ts` and the apartment save flow
+- `frontend-v2/src/components/ApartmentDrawer.tsx` and board source display
+- `frontend-v2/src/types.ts` if URL-derived source metadata needs a dedicated helper type
 - `backend/internal/app/server.go` and `backend/internal/models/models.go` if inference is centralized on save
 - Existing source/provenance UI in the board and drawer

@@ -31,4 +31,4 @@ _(none — existing scoring behavior is unchanged, this only adds data retention
 - `backend/internal/app/server.go` — new HTTP endpoints
 - `backend/internal/app/config.go` — no change (same API keys used)
 
-**Local dev:** Backend rebuilt via `docker compose up --build -d backend`. Frontend runs separately (`cd frontend && npm run dev`) and can test against live endpoints or mock data.
+**Local dev:** Backend rebuilt via `docker compose up --build -d backend`. Frontend-v2 runs separately (`cd frontend-v2 && npm run dev`) and can test against live endpoints or mock data.

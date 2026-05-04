@@ -6,14 +6,16 @@ The board and map currently have separate notions of "current apartments."
 - `useMapData()` separately loads a cached map snapshot and, on failure or empty backend data, replaces it with a hard-coded demo map dataset.
 - `MapTab` renders pins, POIs, routes, and territory circles through a custom React portal appended to Leaflet's `overlayPane`, while positions are computed manually with `latLngToContainerPoint(...)`.
 
-In the live repro, those layers diverged: the board shell contained apartments `1` and `2`, the map cache contained `101` through `104`, `POST /api/apartments/refresh` returned `not found` for all four map IDs, and `GET /api/map-data` returned `{ data: [] }`. The backend behavior is valid for an empty DB; the failure is that the frontend treated unrelated cached/demo geometry as current map state.
+In the live repro, those layers diverged: the board shell contained apartments `1` and `2`, the map cache contained `101` through `104`, `POST /api/apartments/refresh` returned `not found` for all four map IDs, and `GET /api/map-data` returned `{ data: [] }`. The backend behavior is valid for an empty DB; the failure is that the frontend-v2 treated unrelated cached/demo geometry as current map state.
+
+Pressure-test note: the current frontend-v2 still behaves like a simple cache-first map shell with `Cache-first` / `Active` labels and separate compare/edit dialogs. It does not yet expose the `Local preview` / `No backend snapshot` source-state lattice, and it does not yet surface shell-scoped reconciliation metadata to users.
 
 ## Goals / Non-Goals
 
 **Goals:**
 - Keep the map tab, board tab, and shared drawer on the same apartment identity set.
 - Make empty backend map data and stale map cache divergence explicit states instead of silently swapping in unrelated demo geometry.
-- Turn the map-data read path into a reconcilable frontend/backend contract instead of an implicit "load everything and hope it matches" flow.
+- Turn the map-data read path into a reconcilable frontend-v2/backend contract instead of an implicit "load everything and hope it matches" flow.
 - Move map interaction ownership back to Leaflet-managed layers so panning, zooming, and hit-testing follow library lifecycle instead of custom absolute DOM overlays.
 - Preserve the existing Leaflet/OSM stack and `map_data` refresh domain while tightening the `GET /api/map-data` read contract.
 - Make provider ownership explicit so "map uses Google Maps" cannot be inferred from the presence of a backend `GOOGLE_MAPS_API_KEY`.
@@ -36,7 +38,7 @@ In the live repro, those layers diverged: the board shell contained apartments `
 
 **Decision: Use a three-state map policy instead of one generic fallback**
 - When the shell is running from cached/demo apartments, the map may render a local preview from those same shell apartments if they have coordinates.
-- When the shell is API-backed and `GET /api/map-data` returns an empty list, the frontend should show an explicit `No backend snapshot` state rather than any synthetic fallback geometry.
+- When the shell is API-backed and `GET /api/map-data` returns an empty list, the frontend-v2 should show an explicit `No backend snapshot` state rather than any synthetic fallback geometry.
 - When cached map IDs diverge from shell apartment IDs, the map cache is invalid and must be dropped before render.
 - Alternatives considered:
   - Keep the current hard-coded map demo set: rejected because it creates foreign IDs and fake geometry.
@@ -49,7 +51,7 @@ In the live repro, those layers diverged: the board shell contained apartments `
 - Territory rings should use Leaflet circles.
 - POIs should use Leaflet circle markers or markers, with popup behavior attached to those layers.
 - This keeps geometry, pane transforms, and pointer handling inside the map library rather than mixing container-coordinate math with absolute DOM layout.
-- The frontend map renderer does not load or depend on the Google Maps JavaScript SDK.
+- The frontend-v2 map renderer does not load or depend on the Google Maps JavaScript SDK.
 - Alternatives considered:
   - Patch the custom overlay with more resync hooks: rejected because the architecture is already fighting Leaflet's transform lifecycle.
   - Move to Google Maps immediately: rejected for this change because the data-contract bug exists independently of the map vendor.
@@ -68,30 +70,30 @@ In the live repro, those layers diverged: the board shell contained apartments `
 - The map client should call `GET /api/map-data` with the current shell apartment IDs, rather than consuming a global list of backend apartments.
 - The response envelope should include:
   - `data`: the map DTO rows for requested apartments that exist in the backend
-  - `requestedApartmentIds`: the exact shell IDs the frontend asked for
+  - `requestedApartmentIds`: the exact shell IDs the frontend-v2 asked for
   - `missingApartmentIds`: requested IDs with no backend row or no current map snapshot
-- The frontend should treat any returned apartment ID outside `requestedApartmentIds` as a contract failure, invalidate the map cache, and surface an explicit error state.
-- `GET /api/map-data` returning an empty `data` list remains valid only when reconciliation metadata shows the frontend asked for zero renderable backend rows or every requested row is reported missing.
+- The frontend-v2 should treat any returned apartment ID outside `requestedApartmentIds` as a contract failure, invalidate the map cache, and surface an explicit error state.
+- `GET /api/map-data` returning an empty `data` list remains valid only when reconciliation metadata shows the frontend-v2 asked for zero renderable backend rows or every requested row is reported missing.
 - Alternatives considered:
   - Keep the current unscoped `GET /api/map-data` and filter it client-side: rejected because it still allows foreign apartments to cross the API boundary and only detects drift after the fact.
-  - Make the backend synthesize map rows from frontend fallback apartments: rejected because the backend does not know about browser-local fallback state.
+  - Make the backend synthesize map rows from frontend-v2 fallback apartments: rejected because the backend does not know about browser-local fallback state.
   - Introduce a new dedicated map query endpoint: rejected because the existing route can absorb the scoped-query behavior without adding another surface area.
 
 **Decision: Provider boundaries are explicit and asymmetric**
-- Frontend rendering boundary:
+- Frontend-v2 rendering boundary:
   - Leaflet + OpenStreetMap tiles own map rendering, pan/zoom behavior, marker placement, and popup lifecycle.
-  - No frontend Google Maps SDK, script tag, or map widget should be introduced as part of this change.
+  - No frontend-v2 Google Maps SDK, script tag, or map widget should be introduced as part of this change.
 - Backend enrichment boundary:
   - `geocode` uses Geoapify when configured and falls back to Nominatim.
   - `map_data` and `commute` currently depend on Google Directions for transit commute duration and persisted route polyline generation.
   - Walking-route ranking for candidate POIs/subway stops uses OpenRouteService when configured and falls back to OSRM.
-- This asymmetry is intentional, but it must be stated directly so provider keys are not mistaken for frontend rendering dependencies.
+- This asymmetry is intentional, but it must be stated directly so provider keys are not mistaken for frontend-v2 rendering dependencies.
 - Alternatives considered:
-  - Describe the app simply as "using Google Maps": rejected because it conflates backend routing enrichment with frontend map rendering.
+  - Describe the app simply as "using Google Maps": rejected because it conflates backend routing enrichment with frontend-v2 map rendering.
   - Hide provider details entirely: rejected because operational guardrails and API-limit concerns depend on knowing which refresh domains incur which external calls.
 
-**Decision: Frontend API adapters validate map payloads at runtime**
-- `frontend/src/api.ts` and the map-data cache layer should decode the map-data envelope explicitly instead of trusting `response.json()` shape assertions.
+**Decision: Frontend-v2 API adapters validate map payloads at runtime**
+- `frontend-v2/src/api.ts` and the map-data cache layer should decode the map-data envelope explicitly instead of trusting `response.json()` shape assertions.
 - Validation should check envelope structure, apartment IDs, and nested POI ownership (`poiPoint.apartmentId`) before the UI treats the payload as renderable.
 - Contract validation failures should surface as explicit error states, not as demo fallback.
 - Alternatives considered:
@@ -100,7 +102,7 @@ In the live repro, those layers diverged: the board shell contained apartments `
 
 ## UX guardrails
 
-The frontend should use plain-language states for normal users and reserve implementation detail for error/debug paths.
+The frontend-v2 should use plain-language states for normal users and reserve implementation detail for error/debug paths.
 
 ## Delivery phase
 This change owns the map-contract phase of the rollout. It should land after the browse/detail slide-over direction is stable, and before compare/POI polish expands the workspace further.
@@ -126,17 +128,17 @@ Avoid surfacing these directly unless a failure state requires it:
 - [Risk] Shell-derived fallback can still show stale local coordinates when the app is offline. → Mitigation: label the source state clearly and keep refresh errors explicit.
 - [Risk] Cache invalidation may make the map appear emptier than before in mismatch cases. → Mitigation: prefer an honest empty/disconnected state over rendering foreign apartments that break interactions.
 - [Risk] Pin-to-drawer and POI-to-drawer flows now depend on shell identity filtering before render. → Mitigation: cover divergent-ID scenarios in integration tests instead of only the aligned happy path.
-- [Risk] Tightening the `GET /api/map-data` envelope can break existing callers or tests that assume `{ data: [...] }` only. → Mitigation: update frontend adapters and backend tests in the same change, and keep the route path stable.
-- [Risk] The presence of `GOOGLE_MAPS_API_KEY` can be misread as a frontend map dependency and reintroduce architectural confusion. → Mitigation: document provider ownership in the change and keep provider usage tied to refresh domains, not renderer choice.
+- [Risk] Tightening the `GET /api/map-data` envelope can break existing callers or tests that assume `{ data: [...] }` only. → Mitigation: update frontend-v2 adapters and backend tests in the same change, and keep the route path stable.
+- [Risk] The presence of `GOOGLE_MAPS_API_KEY` can be misread as a frontend-v2 map dependency and reintroduce architectural confusion. → Mitigation: document provider ownership in the change and keep provider usage tied to refresh domains, not renderer choice.
 
 ## Migration Plan
 
 1. Update the backend `GET /api/map-data` route, models, and store helpers so map reads can be scoped to shell apartment IDs and report reconciliation metadata.
-2. Update the frontend map data hook, API adapter, and cache rules so the current shell apartment set is part of map snapshot validation and runtime decoding.
+2. Update the frontend-v2 map data hook, API adapter, and cache rules so the current shell apartment set is part of map snapshot validation and runtime decoding.
 3. Convert `MapTab` rendering from custom absolute overlay elements to Leaflet-managed layers.
 4. Add regression tests for divergent IDs, scoped map-data responses, empty backend map data, and drawer opens from map interactions.
-5. Verify in local dev with `cd frontend && npm run dev`; rebuild the backend only if backend handlers or tests are touched.
-6. Rollback is low-risk: revert the frontend map contract change, backend envelope change, and renderer swap together if regressions appear.
+5. Verify in local dev with `cd frontend-v2 && npm run dev`; rebuild the backend only if backend handlers or tests are touched.
+6. Rollback is low-risk: revert the frontend-v2 map contract change, backend envelope change, and renderer swap together if regressions appear.
 
 ## Open Questions
 

@@ -24,7 +24,7 @@
 
 ## 4. Layout responsiveness fix
 
-- [x] 4.1 Remove `min-width: 1280px` from body selector in frontend/src/index.css
+- [x] 4.1 Remove `min-width: 1280px` from body selector in frontend-v2/src/index.css
 - [x] 4.2 Verify board grid still scrolls horizontally when content overflows viewport width
 - [x] 4.3 Verify layout renders correctly on screens ≥1024px wide (test via browser devtools)
 

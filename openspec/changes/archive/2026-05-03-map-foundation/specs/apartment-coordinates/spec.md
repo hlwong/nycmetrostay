@@ -2,7 +2,7 @@
 
 ### Requirement: Apartment type includes coordinate fields
 
-The frontend `Apartment` interface SHALL include `latitude` and `longitude` fields typed as `number | null`.
+The frontend-v2 `Apartment` interface SHALL include `latitude` and `longitude` fields typed as `number | null`.
 
 #### Scenario: Coordinate fields exist on Apartment type
 - **WHEN** the `Apartment` interface is defined in `types.ts`
@@ -10,7 +10,7 @@ The frontend `Apartment` interface SHALL include `latitude` and `longitude` fiel
 
 ### Requirement: Backend wraps apartment responses in data envelope
 
-The backend SHALL wrap `GET /api/apartments` and `GET /api/apartments/{id}` responses in a `{ data: ... }` envelope matching the frontend's expected format.
+The backend SHALL wrap `GET /api/apartments` and `GET /api/apartments/{id}` responses in a `{ data: ... }` envelope matching the frontend-v2's expected format.
 
 #### Scenario: List apartments returns envelope
 - **WHEN** a client calls `GET /api/apartments`
@@ -20,7 +20,7 @@ The backend SHALL wrap `GET /api/apartments` and `GET /api/apartments/{id}` resp
 - **WHEN** a client calls `GET /api/apartments/3`
 - **THEN** the response is `{ "data": { ...apartment } }` not a bare object
 
-### Requirement: Frontend parses API envelope and preserves coordinates
+### Requirement: Frontend-v2 parses API envelope and preserves coordinates
 
 The apartment loading logic SHALL parse the `{ data: ... }` envelope and preserve `latitude` and `longitude` from the backend response.
 
@@ -30,7 +30,7 @@ The apartment loading logic SHALL parse the `{ data: ... }` envelope and preserv
 
 #### Scenario: API returns zero coordinates (not geocoded)
 - **WHEN** the backend returns `latitude: 0` and `longitude: 0` for an un-geocoded apartment
-- **THEN** the values are preserved as-is (frontend treats `0` as "no data" for display purposes)
+- **THEN** the values are preserved as-is (frontend-v2 treats `0` as "no data" for display purposes)
 
 ### Requirement: Demo data includes approximate coordinates
 

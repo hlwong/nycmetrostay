@@ -27,7 +27,7 @@ The README SHALL show representative terminal output after each setup step so th
 #### Scenario: Docker compose up output
 
 - **WHEN** the reader follows the `docker compose up --build` step
-- **THEN** they see example output showing container creation, backend "listening on :8000", and frontend Vite "ready" message
+- **THEN** they see example output showing container creation, backend "listening on :8000", and frontend-v2 Vite "ready" message
 
 #### Scenario: Health check verification
 
@@ -36,7 +36,7 @@ The README SHALL show representative terminal output after each setup step so th
 
 ### Requirement: Networking differences between modes are explained
 
-The README SHALL include a diagram or clear explanation of how frontend-to-backend communication differs between Docker and local modes.
+The README SHALL include a diagram or clear explanation of how frontend-v2-to-backend communication differs between Docker and local modes.
 
 #### Scenario: Docker networking explanation
 
@@ -88,18 +88,18 @@ A Makefile SHALL exist at the project root with targets for common operations: `
 #### Scenario: Combined test target
 
 - **WHEN** a reader runs `make test`
-- **THEN** both backend (`go test ./...`) and frontend (`npm test`) tests run sequentially
+- **THEN** both backend (`go test ./...`) and frontend-v2 (`npm test`) tests run sequentially
 
 ### Requirement: .dockerignore files prevent unnecessary build context
 
-Both `backend/.dockerignore` and `frontend/.dockerignore` SHALL exist to exclude directories that shouldn't be included in Docker build context.
+Both `backend/.dockerignore` and `frontend-v2/.dockerignore` SHALL exist to exclude directories that shouldn't be included in Docker build context.
 
 #### Scenario: Backend excludes data directory
 
 - **WHEN** the backend Docker image is built
 - **THEN** the `data/` directory is not included in the build context
 
-#### Scenario: Frontend excludes node_modules
+#### Scenario: Frontend-v2 excludes node_modules
 
-- **WHEN** the frontend Docker image is built
+- **WHEN** the frontend-v2 Docker image is built
 - **THEN** the `node_modules/` directory is not included in the build context

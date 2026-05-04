@@ -1,6 +1,6 @@
 ## Context
 
-The frontend workbench (`App.tsx`) has three interaction gaps identified during a codebase pressure test: the drawer cannot be dismissed by clicking outside or pressing Escape, refresh/save errors are silently swallowed (a success flash message is shown even when the API call fails), and the body-level `min-width: 1280px` constraint breaks the layout on common laptop screens (1366×768). These are frontend-only issues requiring no backend changes.
+The frontend-v2 workbench (`App.tsx`) has three interaction gaps identified during a codebase pressure test: the drawer cannot be dismissed by clicking outside or pressing Escape, refresh/save errors are silently swallowed (a success flash message is shown even when the API call fails), and the body-level `min-width: 1280px` constraint breaks the layout on common laptop screens (1366×768). These are frontend-v2-only issues requiring no backend changes.
 
 Current state: The drawer uses a backdrop div with `role="presentation"` but has no onClick handler. Error handling in `api.ts` catches fetch failures and falls back to demo data, but the flash message always says "success." The CSS sets `body { min-width: 1280px }`.
 
@@ -65,7 +65,7 @@ Current state: The drawer uses a backdrop div with `role="presentation"` but has
 
 ## Migration Plan
 
-No migration needed. All changes are frontend-only behavioral corrections that improve existing interactions without changing data models, APIs, or spec-level requirements.
+No migration needed. All changes are frontend-v2-only behavioral corrections that improve existing interactions without changing data models, APIs, or spec-level requirements.
 
 1. Update `App.tsx`: add backdrop click handler, Escape key listener, error state management
 2. Update `api.ts`: propagate errors instead of silent fallback for save operations (refresh already falls back to demo gracefully)

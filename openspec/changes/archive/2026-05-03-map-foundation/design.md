@@ -2,15 +2,15 @@
 
 This change is the foundation for the interactive map view (Change C). It has two concerns:
 
-1. **Coordinates gap:** The backend `Apartment` model already stores `latitude` and `longitude` as `float64`. The API serializes them in JSON wrapped in `{ data: ... }` envelope (via `jsonResponse()` since initial commit). The frontend already expects and parses this envelope format. The only gap: the frontend `Apartment` interface has no `latitude`/`longitude` fields — so even when the API is reachable, the coordinate fields are silently dropped during JSON parsing.
+1. **Coordinates gap:** The backend `Apartment` model already stores `latitude` and `longitude` as `float64`. The API serializes them in JSON wrapped in `{ data: ... }` envelope (via `jsonResponse()` since initial commit). The frontend-v2 already expects and parses this envelope format. The only gap: the frontend-v2 `Apartment` interface has no `latitude`/`longitude` fields — so even when the API is reachable, the coordinate fields are silently dropped during JSON parsing.
 
 2. **Map infrastructure:** The map component needs Leaflet installed, drawer state lifted to App level (so map can open the drawer too), and tab navigation between Board and Map. These are structural changes that don't depend on the map component itself.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Frontend `Apartment` type includes `latitude` and `longitude` as nullable numbers
-- Coordinates flow from backend API response through to frontend state
+- Frontend-v2 `Apartment` type includes `latitude` and `longitude` as nullable numbers
+- Coordinates flow from backend API response through to frontend-v2 state
 - Demo data includes realistic NYC coordinates
 - Map infrastructure prep: drawer lifting, Leaflet deps/CSS, tab navigation
 
@@ -22,7 +22,7 @@ This change is the foundation for the interactive map view (Change C). It has tw
 ## Decisions
 
 **Decision: nullable `number | null`, not `number`**
-- Backend uses `0` as sentinel for "not geocoded yet". Frontend treats `0` as `null` for display, so the type allows `null` for clarity.
+- Backend uses `0` as sentinel for "not geocoded yet". Frontend-v2 treats `0` as `null` for display, so the type allows `null` for clarity.
 - Alternatives considered: always `number` (matches backend), `GeoPoint` struct (overkill for two fields).
 
 **Decision: no transformation layer**
@@ -48,9 +48,9 @@ This change is the foundation for the interactive map view (Change C). It has tw
 - Alternatives considered: `leaflet-tilelayer-ambient` (ServiceWorker, more complex setup), browser cache alone (not persistent across sessions)
 - This change is the sole owner of tile-cache implementation; `interactive-map-view` only consumes the cached layer and verifies it in tests.
 
-## Layered frontend architecture
+## Layered frontend-v2 architecture
 
-This change documents the full frontend layering model so the board and future map can coexist without turning `App.tsx` back into a monolith.
+This change documents the full frontend-v2 layering model so the board and future map can coexist without turning `App.tsx` back into a monolith.
 
 ```
 Layer 0: transport / persistence
@@ -76,7 +76,7 @@ Layer 5: leaf components
 
 This layer knows how to talk to the backend or local snapshot storage, but it does not know anything about board vs map UI.
 
-- `frontend/src/api.ts` loads/saves apartments and preferences
+- `frontend-v2/src/api.ts` loads/saves apartments and preferences
 - It already understands the `{ data: ... }` envelope
 - Fallback state is persisted to browser IndexedDB when the API is unavailable
 - Reads are cache-first: browser IndexedDB is consulted before any API call, and API access is reserved for explicit refresh operations or cache misses
@@ -326,7 +326,7 @@ errorState or flash banner set on AppShell
 user can retry the same refresh without rebuilding state
 ```
 
-### End-to-end frontend flows
+### End-to-end frontend-v2 flows
 
 These sequence sketches document how state should move through the layers after the shell split.
 
@@ -435,7 +435,7 @@ The leaf layer should stay dumb: it receives props, emits callbacks, and never t
 
 - Keep the tile-cache package naming consistent. This change treats `idb-keyval` as the concrete IndexedDB helper; `idb` was only shorthand in earlier notes.
 - This change only owns shell/infrastructure concerns. Map-specific POI category fidelity and freshness semantics belong to the later data-retention and map-view changes.
-- Frontend latitude/longitude fields are a prerequisite for the map stack, but the shell itself should not define or transform them.
+- Frontend-v2 latitude/longitude fields are a prerequisite for the map stack, but the shell itself should not define or transform them.
 
 ## Rollout checklist
 
@@ -451,7 +451,7 @@ The leaf layer should stay dumb: it receives props, emits callbacks, and never t
   - store migrations and query helpers
   - provider retention for POIs and route polyline
   - `GET /api/map-data`
-- [ ] P2 — frontend shell/data
+- [ ] P2 — frontend-v2 shell/data
   - types
   - API client
   - tab shell and drawer wiring
@@ -470,7 +470,7 @@ The leaf layer should stay dumb: it receives props, emits callbacks, and never t
 ### 2) Spec drift checklist
 
 - [ ] Backend retains spatial facts instead of discarding them after scoring.
-- [ ] Frontend consumes the lean `GET /api/map-data` DTO instead of the full board record.
+- [ ] Frontend-v2 consumes the lean `GET /api/map-data` DTO instead of the full board record.
 - [ ] Map POI categories stay distinct where the board classifier may still collapse them.
 - [ ] One canonical freshness helper is used for pin border age.
 - [ ] The map refresh flow is expressed as `map_data` end-to-end.
@@ -485,7 +485,7 @@ If any item above is unresolved, stop and reconcile the affected spec or design 
 
 ## Migration Plan
 
-No migration. Purely additive type fields. Frontend hot reload picks up the change immediately.
+No migration. Purely additive type fields. Frontend-v2 hot reload picks up the change immediately.
 
 ## Cross-change summary
 

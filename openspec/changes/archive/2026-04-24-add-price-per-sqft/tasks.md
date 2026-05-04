@@ -3,7 +3,7 @@
 ## 1. Add price/sqft computation helper
 
 - [x] 1.1 Add `formatPricePerSqft(rent, squareFeet)` function to
-  `frontend/src/workbench.ts` that returns "$X/sqft" or "N/A"
+  `frontend-v2/src/workbench.ts` that returns "$X/sqft" or "N/A"
 - [x] 1.2 Handle edge cases: missing rent, missing square feet, zero square
   feet → return "N/A"
 - [x] 1.3 Round result to nearest dollar (no cents)

@@ -12,13 +12,13 @@ mux.HandleFunc("PUT /api/preferences", srv.handlePutPreferences)          // lin
 mux.HandleFunc("PATCH /api/apartments/refresh-batch", srv.handleRefreshBatch) // line 39 — DUPLICATE, dead code
 ```
 
-The frontend (`frontend/src/api.ts` line 89) calls `/api/apartments/refresh`, never `/refresh-batch`. No other consumer references the duplicate.
+The frontend-v2 (`frontend-v2/src/api.ts` line 89) calls `/api/apartments/refresh`, never `/refresh-batch`. No other consumer references the duplicate.
 
 ## Goals / Non-Goals
 
 **Goals:**
 - Remove the dead-code route registration at line 39 of `server.go`
-- Verify no code paths (frontend, tests, scripts) reference `/refresh-batch`
+- Verify no code paths (frontend-v2, tests, scripts) reference `/refresh-batch`
 
 **Non-Goals:**
 - Changing any API behavior or contract
@@ -29,7 +29,7 @@ The frontend (`frontend/src/api.ts` line 89) calls `/api/apartments/refresh`, ne
 
 1. **Remove line 39 only.** Both routes map to the same handler (`handleRefreshBatch`), so removing one has zero behavioral impact. The `/api/apartments/refresh` route stays as the canonical endpoint.
 
-2. **No migration needed.** Since both endpoints had identical behavior, no client needs updating. The frontend already uses the correct path.
+2. **No migration needed.** Since both endpoints had identical behavior, no client needs updating. The frontend-v2 already uses the correct path.
 
 3. **Skip spec artifact.** This change modifies code only — no requirement or behavior changes. The original task was marked complete but never applied to code.
 

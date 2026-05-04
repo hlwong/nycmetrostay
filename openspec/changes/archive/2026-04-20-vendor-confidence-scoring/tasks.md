@@ -9,4 +9,4 @@
 
 - [x] 2.1 Run `go build ./...` in backend directory
 - [x] 2.2 Run `go test ./...` in backend directory — verify scoring tests pass including new vendor confidence tests
-- [x] 2.3 Verify frontend tests still pass (`npm test -- --run` in frontend/)
+- [x] 2.3 Verify frontend-v2 tests still pass (`npm test -- --run` in frontend-v2/)

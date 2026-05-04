@@ -6,22 +6,22 @@ context: |
   Tech stack:
     Backend: Go 1.25, pure Go (CGO_ENABLED=0), modernc.org/sqlite (pure Go SQLite),
       standard library net/http (no framework), single-binary Docker image (debian-slim).
-    Frontend: TypeScript 5, React 18, Vite 5, Vitest for testing,
+    Frontend-v2: TypeScript 5, React 18, Vite 5, Vitest for testing,
       Biome for formatting and linting (no ESLint, no Prettier).
     Database: SQLite (single file, no server process, no PostGIS/spatial extension).
-    Container: Docker Compose — backend on :8000, frontend on :5173.
+    Container: Docker Compose — backend on :8000, frontend-v2 on :5173.
 
   Local development:
     Backend: docker compose up --build -d backend (listens on localhost:8000).
-    Frontend: cd frontend && npm run dev (Vite on localhost:5173, proxies /api → localhost:8000).
-    Optional Docker frontend overlay: make up-fe (Vite container with bind-mounted source for hot reload).
-    Prefer the local frontend dev server for iterative changes unless the containerized frontend is specifically needed.
+    Frontend-v2: cd frontend-v2 && npm run dev (Vite on localhost:5173, proxies /api → localhost:8000).
+    Optional Docker frontend-v2 overlay: make up-fe (Vite container with bind-mounted source for hot reload).
+    Prefer the local frontend-v2 dev server for iterative changes unless the containerized frontend-v2 is specifically needed.
 
   Conventions:
     - Conventional Commits: feat|fix|refactor|chore|test(scope): description
     - Lowercase description, imperative mood, no period, one logical change per commit.
     - API responses use { data: ... } envelope pattern (not bare arrays/objects).
-    - Frontend types in src/types.ts are the source of truth for the Apartment model.
+    - Frontend-v2 types in src/types.ts are the source of truth for the Apartment model.
     - Backend stores lat/lng as float64 with 0 as "not set" sentinel.
     - Staleness tracked via existing timestamps (GeocodedAt, CommuteRefreshedAt,
       POIDisplayRefreshedAt, SubwayRefreshedAt) — prefer reusing over adding columns.
@@ -42,11 +42,11 @@ rules:
     - Delta specs for new specs must be purely ADDED — no MODIFIED, RENAMED, or REMOVED.
   proposal:
     - Include a Non-goals section to bound scope
-    - Note local dev setup if the change spans backend + frontend
+    - Note local dev setup if the change spans backend + frontend-v2
   design:
     - Reference existing code patterns and data models, don't theorize in a vacuum
     - Note which existing timestamps or fields are reused vs new
   tasks:
     - Include a Verify section with explicit dev setup instructions
-    - Note whether Docker rebuild or frontend hot reload is needed for each task group
+    - Note whether Docker rebuild or frontend-v2 hot reload is needed for each task group
     - Reference the specific file paths affected

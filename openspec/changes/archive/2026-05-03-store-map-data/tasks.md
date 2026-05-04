@@ -25,11 +25,11 @@
 
 - [x] 4.1 Implement `GET /api/map-data` handler — calls `GetMapData()`, returns `{ data: ... }` envelope
 - [x] 4.2 Add `map_data` refresh domain to existing `POST /api/apartments/:id/refresh` — triggers poiDisplay Overpass + Directions for single apartment
-- [x] 4.3 Keep `map_data` as the frontend-facing refresh domain for the map view, even if the backend composes it from poiDisplay + commute internally
+- [x] 4.3 Keep `map_data` as the frontend-v2-facing refresh domain for the map view, even if the backend composes it from poiDisplay + commute internally
 
 ## 5. Verify
 
 - [x] 5.1 Run `go vet ./...` and `go build` to verify compilation
 - [x] 5.2 Run `go test ./...` to verify existing tests pass
 - [x] 5.3 Rebuild Docker (`docker compose up --build -d backend`), test `GET /api/map-data` returns `{ data: ... }` envelope with expected structure
-- [x] 5.4 Frontend runs separately (`cd frontend && npm run dev`) to test against live backend endpoints
+- [x] 5.4 Frontend-v2 runs separately (`cd frontend-v2 && npm run dev`) to test against live backend endpoints

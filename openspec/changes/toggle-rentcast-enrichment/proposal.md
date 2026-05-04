@@ -6,7 +6,7 @@ The app already treats listing URLs and address-first intake as primary, with ve
 
 ## What Changes
 
-- Keep RentCast as a supported vendor-enrichment provider, but put it behind both a backend feature gate and a frontend visibility toggle.
+- Keep RentCast as a supported vendor-enrichment provider, but put it behind both a backend feature gate and a frontend-v2 visibility toggle.
 - Ensure map-origin flows and `map_data` refresh never trigger RentCast.
 - Remove implicit `vendor` refresh from defaults and require explicit user intent before vendor enrichment runs.
 - Clarify that listing URL pattern inference remains local/deterministic metadata extraction, not network scraping.
@@ -31,6 +31,6 @@ _(none)_
 
 - `backend/internal/app/config.go` and refresh handlers — add and enforce vendor-enrichment gating.
 - `backend/internal/integrations/providers.go` — prevent RentCast fetches when the feature is disabled and keep cached-payload behavior explicit.
-- `frontend/src/App.tsx`, `frontend/src/hooks/useApartments.ts`, and `frontend/src/workbench.ts` — remove implicit vendor refresh from defaults and gate vendor controls in the UI.
+- `frontend-v2/src/App.tsx`, `frontend-v2/src/hooks/useApartments.ts`, and `frontend-v2/src/workbench.ts` — remove implicit vendor refresh from defaults and gate vendor controls in the UI.
 - `openspec/specs/vendor-confidence/spec.md` and related confidence logic/tests — clarify behavior when vendor enrichment is disabled or absent by policy.
 - `README.md` and onboarding copy — explain vendor enrichment as optional and toggleable rather than baseline setup.

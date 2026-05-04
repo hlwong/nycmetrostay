@@ -40,7 +40,7 @@ The system SHALL expose Google Maps handoff actions in the shared drawer and in 
 ### Requirement: Google Maps handoff is distinct from the in-app renderer
 The system SHALL treat Google Maps handoff as an external action rather than as proof that the in-app map renderer uses Google Maps.
 
-#### Scenario: Handoff works without frontend Google Maps SDK
+#### Scenario: Handoff works without frontend-v2 Google Maps SDK
 - **WHEN** the user triggers either Google Maps handoff action
 - **THEN** the browser opens an external Google Maps URL built from existing app state
 - **AND THEN** the in-app renderer choice remains unchanged

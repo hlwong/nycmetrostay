@@ -27,8 +27,8 @@ _(none)_
 
 ## Impact
 
-- `frontend/src/components/ApartmentDrawer.tsx` — render source/provenance chrome in the shared drawer
-- `frontend/src/App.tsx` — pass drawer context/source state from the shell
-- `frontend/src/hooks/useDrawer.ts` — carry map-triggered drawer provenance context if needed
-- `frontend/src/api.ts` and `frontend/src/hooks/*` — reuse the existing data-source signals for display state
+- `frontend-v2/src/components/ApartmentDrawer.tsx` — render source/provenance chrome in the shared drawer
+- `frontend-v2/src/App.tsx` — pass drawer context/source state from the shell
+- `frontend-v2/src/hooks/useDrawer.ts` — carry map-triggered drawer provenance context if needed
+- `frontend-v2/src/api.ts` and `frontend-v2/src/hooks/*` — reuse the existing data-source signals for display state
 - `openspec/changes/map-drawer-source-state/*` — add proposal, design, spec, and task artifacts for the new capability

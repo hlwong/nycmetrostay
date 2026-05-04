@@ -28,6 +28,6 @@ None.
 ## Impact
 
 - Planned backend intake, normalization, caching, enrichment, and scoring logic.
-- Planned frontend comparison board, add/edit flow, and import-review experience.
+- Planned frontend-v2 comparison board, add/edit flow, and import-review experience.
 - External integrations with geocoding, routing, transit, POI, and optional listing-vendor APIs.
 - Local data storage for apartment records, cached enrichments, user preferences, and workflow state.

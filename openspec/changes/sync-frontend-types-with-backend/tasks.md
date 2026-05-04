@@ -1,4 +1,4 @@
-## 1. Update frontend types
+## 1. Update frontend-v2 types
 
 - [x] 1.1 Change `rent`, `bedrooms`, `bathrooms`, `squareFeet` from `number | null` to `number` in `types.ts` Apartment interface
 - [x] 1.2 Add scoring detail fields (`budgetPoints`, `bedroomPoints`, `bathroomPoints`, `squareFootagePoints`, `elevatorPoints`, `laundryPoints`, `dishwasherPoints`, `doormanPoints`, `liveInSuperPoints`) as `number` to ComputedBreakdown interface in types.ts

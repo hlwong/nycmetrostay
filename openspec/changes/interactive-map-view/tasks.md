@@ -30,7 +30,7 @@
 ## 5. Verify
 
 - [x] 5.1 Start backend in Docker (`docker compose up -d backend`)
-- [x] 5.2 Start frontend in separate terminal (`cd frontend && npm run dev`), Vite proxies `/api` → `localhost:8000`
+- [x] 5.2 Start frontend-v2 in separate terminal (`cd frontend-v2 && npm run dev`), Vite proxies `/api` → `localhost:8000`
 - [x] 5.3 Verify map loads from the cached browser IndexedDB current snapshot on tab open, bootstraps from API only on cache miss, and refreshes only on explicit user action
 - [x] 5.4 Test all three detail modes render correctly
 - [x] 5.5 Test POI toggles show/hide dots

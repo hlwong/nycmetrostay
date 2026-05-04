@@ -2,16 +2,16 @@
 
 The shared apartment drawer is already lifted to `App` so either the Board or Map tab can open it. The map work introduced cache-first map loading and explicit refresh behavior, but the drawer itself still does not surface where the current data came from.
 
-The existing frontend already has a lightweight `DataSource` concept (`api` vs `demo`) for the overall apartment dataset. That is not enough on its own to explain map-originated drawer state, because the drawer also needs to know whether it was opened from the map and whether the current data is being shown from a cached browser snapshot or from a fresh backend response.
+The existing frontend-v2 already has a lightweight `DataSource` concept (`api` vs `demo`) for the overall apartment dataset. That is not enough on its own to explain map-originated drawer state, because the drawer also needs to know whether it was opened from the map and whether the current data is being shown from a cached browser snapshot or from a fresh backend response.
 
-This change stays in the frontend shell and drawer layer. It should not touch backend storage, map rendering, or the map tile cache.
+This change stays in the frontend-v2 shell and drawer layer. It should not touch backend storage, map rendering, or the map tile cache.
 
 ## Goals / Non-Goals
 
 **Goals:**
 - Make the shared apartment drawer show explicit source/provenance state.
 - Add map-specific freshness and refresh chrome when the drawer is opened from the Map tab.
-- Reuse existing frontend data-source signals instead of introducing a backend contract.
+- Reuse existing frontend-v2 data-source signals instead of introducing a backend contract.
 - Keep the Board and Map using one drawer component.
 
 **Non-Goals:**
@@ -22,7 +22,7 @@ This change stays in the frontend shell and drawer layer. It should not touch ba
 
 ## Decisions
 
-### 1. Keep provenance state in the frontend shell
+### 1. Keep provenance state in the frontend-v2 shell
 The drawer should receive a small provenance descriptor from `App` rather than asking the backend to label itself.
 
 Rationale:
@@ -75,7 +75,7 @@ Alternatives considered:
 
 ## Migration Plan
 
-1. Add a frontend-only provenance descriptor to the shell state.
+1. Add a frontend-v2-only provenance descriptor to the shell state.
 2. Thread drawer origin and data-source state into `ApartmentDrawer`.
 3. Render the source/provenance strip and map-specific refresh controls.
 4. Reuse the existing map refresh callback from the drawer.

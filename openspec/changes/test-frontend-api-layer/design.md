@@ -1,6 +1,6 @@
 ## Context
 
-`frontend/src/api.ts` (212 lines) is the frontend's data layer. It provides six exported functions for loading/saving apartments and preferences, with a built-in fallback chain: API → localStorage → demo data. The only existing frontend test (`App.test.tsx`) tests the full App component but doesn't directly test these functions.
+`frontend-v2/src/api.ts` (212 lines) is the frontend-v2's data layer. It provides six exported functions for loading/saving apartments and preferences, with a built-in fallback chain: API → localStorage → demo data. The only existing frontend-v2 test (`App.test.tsx`) tests the full App component but doesn't directly test these functions.
 
 The app is personal-use — no CI/CD, no production deployment. Tests should be high-signal, low-maintenance. Vitest with jsdom is already configured and provides localStorage mocking out of the box.
 

@@ -72,7 +72,7 @@ The system invalidates location caches when their real inputs change:
 Alternative considered: recompute everything on all preference changes.
 Why not chosen: it increases cost and still leaves display-vs-score coupling unclear.
 
-### 5. Keep the frontend contract mostly stable
+### 5. Keep the frontend-v2 contract mostly stable
 
 The UI continues to consume the same overall score model and context sections. The main backend/API changes are in how score-driving inputs are cached and derived, not in broad product behavior.
 

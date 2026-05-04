@@ -4,7 +4,7 @@ The backend already runs Overpass queries for POI scoring and Google Directions 
 
 ## Backend layer model
 
-This change sits in the backend data path and should stay narrowly focused on retention and retrieval. It does not know about the frontend shell or map rendering; it only preserves spatial data that other layers consume.
+This change sits in the backend data path and should stay narrowly focused on retention and retrieval. It does not know about the frontend-v2 shell or map rendering; it only preserves spatial data that other layers consume.
 
 ```
 Layer 0: integrations / providers
@@ -31,7 +31,7 @@ Layer 2: API server
 - **Integrations layer** is allowed to fetch external APIs and normalize raw responses into model structs.
 - **Store layer** is allowed to mutate SQLite schema and persist/retrieve the retained map data.
 - **API layer** is allowed to expose curated DTOs and refresh routes, but not to re-derive spatial data.
-- **Frontend map layers** are out of scope for this change; they consume the DTO later through the map view.
+- **Frontend-v2 map layers** are out of scope for this change; they consume the DTO later through the map view.
 
 ### Data flow
 
@@ -73,7 +73,7 @@ Clients.Refresh
 ### API assembly layer
 
 - `server.go` should expose `GET /api/map-data` and refresh routes only; it should not reconstruct raw POI geometry from scratch.
-- The API layer should wrap responses in the existing `{ data: ... }` envelope and leave formatting decisions to the frontend.
+- The API layer should wrap responses in the existing `{ data: ... }` envelope and leave formatting decisions to the frontend-v2.
 - `MapDataApartment` should remain a curated read model, not the full apartment record.
 
 ### Snapshot policy
@@ -160,7 +160,7 @@ Map read model: `id`, `addressInput`, `latitude`, `longitude`, `finalDecisionSco
 Notes:
 
 - `POIPoint` and `RoutePolyline` are storage shapes.
-- `MapDataApartment` is the frontend DTO.
+- `MapDataApartment` is the frontend-v2 DTO.
 - None of them should pull in board-only fields.
 
 ## Goals / Non-Goals
@@ -177,7 +177,7 @@ Notes:
 - No real-time data fetching on read (always returns cached data)
 - No spatial indexing or spatial queries (plain B-tree on apartment_id)
 - No Google Places API integration (Overpass only)
-- No frontend infrastructure (handled by map-foundation change)
+- No frontend-v2 infrastructure (handled by map-foundation change)
 - No map rendering (handled by interactive-map-view change)
 
 ## Decisions
@@ -195,7 +195,7 @@ Notes:
 **Decision: Polyline stored as encoded string + JSON metadata**
 - Google Directions returns `overview_polyline.points` (encoded) and `legs[].steps[]` (metadata)
 - Store encoded string (compact) + JSON with duration, distance, steps count
-- Alternatives considered: store full Directions response (bloated), decode polyline to point array (larger, frontend can decode)
+- Alternatives considered: store full Directions response (bloated), decode polyline to point array (larger, frontend-v2 can decode)
 
 **Decision: Single `GET /api/map-data` endpoint**
 - Returns all apartments with nested `poiPoints[]` and `routePolyline` objects
@@ -206,13 +206,13 @@ Notes:
 - POI points freshness → `POIDisplayRefreshedAt` (already exists, set when poiDisplay Overpass query runs)
 - Route polyline freshness → `CommuteRefreshedAt` (already exists, set when commute Directions call runs)
 - No new `poi_fetched_at` or `route_fetched_at` columns — avoids redundancy
-- Frontend maps these existing timestamps to the freshness color indicator
+- Frontend-v2 maps these existing timestamps to the freshness color indicator
 
 ## Risks / Trade-offs
 
 - [Risk] Overpass returns many features; storing all of them increases DB size. → Mitigated: cap at 20 POIs per category per apartment, sorted by distance.
-- [Risk] Polyline encoding changes between Google API versions. → Mitigated: store encoding version in metadata JSON, frontend decoder handles versions.
-- [Risk] `GET /api/map-data` returns large payload with many POIs. → Mitigated: frontend filters by active layer toggles client-side. **Reality check:** payload is POI-dominated (~98%), not apartment-dominated. At realistic counts (81 POIs/apt across all categories), 20 apartments ≈ 293 KB, 50 apartments ≈ 733 KB. For v1's expected small N (3–5 apts per MEMORY.md), this is ~10–15 KB — acceptable. At scale, consider viewport-based filtering or per-apartment lazy loading.
+- [Risk] Polyline encoding changes between Google API versions. → Mitigated: store encoding version in metadata JSON, frontend-v2 decoder handles versions.
+- [Risk] `GET /api/map-data` returns large payload with many POIs. → Mitigated: frontend-v2 filters by active layer toggles client-side. **Reality check:** payload is POI-dominated (~98%), not apartment-dominated. At realistic counts (81 POIs/apt across all categories), 20 apartments ≈ 293 KB, 50 apartments ≈ 733 KB. For v1's expected small N (3–5 apts per MEMORY.md), this is ~10–15 KB — acceptable. At scale, consider viewport-based filtering or per-apartment lazy loading.
 - [Risk] Staleness timestamps drift from actual refresh times. → Mitigated: timestamps set atomically with data insert in same transaction.
 - [Risk] Two Overpass queries (poiScoring + poiDisplay) return overlapping POIs, creating duplicate rows. → Mitigated: POI points are stored only from `poiDisplay` (the superset query). `poiScoring` does not store individual points.
 - [Risk] Google polyline encoding precision not noted, decoder renders slightly off. → Mitigated: store `{ encoded, precision, duration, distance }` JSON. Precision defaults to 1 (5-digit) matching Google Directions default.
@@ -226,24 +226,24 @@ Notes:
 
 ### Decision: map_data is a first-class refresh domain
 
-The map layer should refresh through a dedicated `map_data` domain rather than asking the frontend to coordinate `commute` and `poi` separately.
+The map layer should refresh through a dedicated `map_data` domain rather than asking the frontend-v2 to coordinate `commute` and `poi` separately.
 
 - `map_data` maps to the provider calls needed for retained map geometry: `poiDisplay` and `commute`.
 - `map_data` does **not** trigger `poiScoring` or `subwayScoring`; those remain scoring-specific domains.
 - The refresh orchestrator may still reuse shared provider helpers internally, but the API contract should expose `map_data` as the map-facing unit of refresh.
-- This keeps the frontend map view from needing to know which provider calls are required to rebuild spatial data.
+- This keeps the frontend-v2 map view from needing to know which provider calls are required to rebuild spatial data.
 
 ## Pressure-test notes
 
 - POI retention must preserve map-facing categories distinct from scoring categories. `amenity=cafe` and `amenity=bar` cannot collapse into `restaurant` on the map DTO, even if scoring still groups them elsewhere.
-- Freshness computation should derive the pin age from the oldest non-nil relevant timestamp on the apartment, using one canonical helper shared with the frontend map view.
-- `map_data` is the user-facing refresh domain. The backend may still implement it by calling `poiDisplay` and `commute` internally, but the frontend should only need one domain name.
+- Freshness computation should derive the pin age from the oldest non-nil relevant timestamp on the apartment, using one canonical helper shared with the frontend-v2 map view.
+- `map_data` is the user-facing refresh domain. The backend may still implement it by calling `poiDisplay` and `commute` internally, but the frontend-v2 should only need one domain name.
 
 ## Cross-change summary
 
 See `docs/architecture/map-stack.md` for the full stack narrative.
 
-In short: the backend retains the map facts, the API exposes a lean map DTO, and the frontend map surface consumes that DTO without reconstructing spatial data.
+In short: the backend retains the map facts, the API exposes a lean map DTO, and the frontend-v2 map surface consumes that DTO without reconstructing spatial data.
 
 ## Open Questions
 

@@ -14,7 +14,7 @@ This change is the map-contract phase of the rollout: land it after the browse/d
 - Replace the custom absolute-positioned map overlay with Leaflet-owned markers, circles, polylines, and popups so drag/zoom lifecycle stays with the map library.
 - Introduce an explicit three-state map policy: a shell-derived local preview when the shell is local-only, an explicit empty backend-map state when the shell is API-backed but `GET /api/map-data` is empty, and immediate invalidation when cached map IDs diverge from the shell.
 - Surface explicit empty-map and backend-mismatch states instead of silently replacing them with unrelated demo geometry.
-- Clarify the provider boundary explicitly: the frontend map surface remains Leaflet/OSM, while any Google Maps API key is backend-only and currently limited to commute Directions calls rather than frontend map rendering.
+- Clarify the provider boundary explicitly: the frontend-v2 map surface remains Leaflet/OSM, while any Google Maps API key is backend-only and currently limited to commute Directions calls rather than frontend-v2 map rendering.
 - Add regression coverage for stale map cache divergence, shell-scoped `GET /api/map-data` responses, reconciliation failures, and map-to-drawer interaction paths.
 - Keep provider and state terminology hidden from end users unless it is required to explain an error, stale preview, or missing snapshot.
 
@@ -35,11 +35,11 @@ This change is the map-contract phase of the rollout: land it after the browse/d
 
 ## Impact
 
-- `frontend/src/hooks/useMapData.ts` and `frontend/src/map/map-data-cache.ts` — cache validity, fallback policy, and empty-state handling.
-- `frontend/src/api.ts` and `frontend/src/hooks/useApartments.ts` — refresh behavior and shell/map identity alignment.
+- `frontend-v2/src/hooks/useMapData.ts` and `frontend-v2/src/map/map-data-cache.ts` — cache validity, fallback policy, and empty-state handling.
+- `frontend-v2/src/api.ts` and `frontend-v2/src/hooks/useApartments.ts` — refresh behavior and shell/map identity alignment.
 - `backend/internal/app/server.go`, `backend/internal/data/store.go`, and `backend/internal/models/models.go` — shell-scoped map-data request parsing and reconciliation metadata in the response envelope.
-- `frontend/src/components/MapTab.tsx` and `frontend/src/index.css` — replace the custom overlay portal with Leaflet-owned layers and interaction states.
-- `frontend/src/App.tsx` and drawer integration tests — preserve shared drawer behavior from the map tab.
-- `frontend/src/App.map.integration.test.tsx`, `frontend/src/components/MapTab.test.tsx`, `frontend/src/api.test.ts`, and backend server tests — add coverage for divergent cache IDs, scoped map-data responses, empty backend map data, and live interaction expectations.
+- `frontend-v2/src/components/MapTab.tsx` and `frontend-v2/src/index.css` — replace the custom overlay portal with Leaflet-owned layers and interaction states.
+- `frontend-v2/src/App.tsx` and drawer integration tests — preserve shared drawer behavior from the map tab.
+- `frontend-v2/src/App.map.integration.test.tsx`, `frontend-v2/src/components/MapTab.test.tsx`, `frontend-v2/src/api.test.ts`, and backend server tests — add coverage for divergent cache IDs, scoped map-data responses, empty backend map data, and live interaction expectations.
 
-**Local dev:** Frontend work should use `cd frontend && npm run dev` on `http://localhost:5173`. Backend work should use `docker compose up -d backend` on `http://localhost:8000`; the existing `GET /api/map-data` route stays in place but gains scoped-query and reconciliation behavior that backend tests should cover explicitly.
+**Local dev:** Frontend-v2 work should use `cd frontend-v2 && npm run dev` on `http://localhost:5173`. Backend work should use `docker compose up -d backend` on `http://localhost:8000`; the existing `GET /api/map-data` route stays in place but gains scoped-query and reconciliation behavior that backend tests should cover explicitly.

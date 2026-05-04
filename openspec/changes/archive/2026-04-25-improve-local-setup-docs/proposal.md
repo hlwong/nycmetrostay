@@ -23,4 +23,4 @@ None — this is documentation and tooling only, no spec-level behavior changes.
 - `README.md` — expanded setup section (docs only, no code changes)
 - `Makefile` — new file with ergonomic targets
 - `backend/.dockerignore` — new file to exclude `data/`
-- `frontend/.dockerignore` — new file to exclude `node_modules/`
+- `frontend-v2/.dockerignore` — new file to exclude `node_modules/`

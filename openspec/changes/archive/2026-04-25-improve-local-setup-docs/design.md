@@ -1,6 +1,6 @@
 ## Context
 
-The project has two service layers (Go backend, React/Vite frontend) that can run either in Docker Compose containers or natively on the host. The README currently documents both modes but with minimal detail — no prerequisites, no expected output, no troubleshooting, no explanation of how networking differs between modes, and no guidance on when to use which mode.
+The project has two service layers (Go backend, React/Vite frontend-v2) that can run either in Docker Compose containers or natively on the host. The README currently documents both modes but with minimal detail — no prerequisites, no expected output, no troubleshooting, no explanation of how networking differs between modes, and no guidance on when to use which mode.
 
 ## Goals / Non-Goals
 
@@ -20,7 +20,7 @@ The project has two service layers (Go backend, React/Vite frontend) that can ru
 ## Decisions
 
 **Makefile over npm scripts or shell functions**
-- npm scripts: already used by frontend, but orchestrating Docker + Go from npm is semantically wrong
+- npm scripts: already used by frontend-v2, but orchestrating Docker + Go from npm is semantically wrong
 - Shell functions: invisible to contributors, not in the repo
 - Makefile: visible in repo, universal on macOS, `make help` self-documents, tab-completion works
 
@@ -30,7 +30,7 @@ The project has two service layers (Go backend, React/Vite frontend) that can ru
 
 **`.dockerignore` for both services**
 - Backend Dockerfile `COPY . .` currently copies `data/` (SQLite DB) into the image — wasteful and masks issues
-- Frontend copies `node_modules/` even though `npm install` runs in the container — wastes cache layers
+- Frontend-v2 copies `node_modules/` even though `npm install` runs in the container — wastes cache layers
 
 ## Risks / Trade-offs
 

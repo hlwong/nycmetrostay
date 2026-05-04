@@ -46,7 +46,7 @@ The system SHALL provide a `GET /api/map-data` endpoint returning a lean `MapDat
 
 #### Scenario: Map data endpoint uses envelope format
 - **WHEN** a client calls `GET /api/map-data`
-- **THEN** the response is wrapped in `{ "data": { ...mapData } }` matching the frontend envelope convention
+- **THEN** the response is wrapped in `{ "data": { ...mapData } }` matching the frontend-v2 envelope convention
 
 ### Requirement: Backend retains canonical snapshot history
 
@@ -66,7 +66,7 @@ The system SHALL keep apartment snapshots in the backend as the canonical source
 
 ### Requirement: Staleness uses existing timestamps
 
-The system SHALL reuse existing `POIDisplayRefreshedAt` (for POI) and `CommuteRefreshedAt` (for route) to support frontend freshness indicators — no new timestamp columns.
+The system SHALL reuse existing `POIDisplayRefreshedAt` (for POI) and `CommuteRefreshedAt` (for route) to support frontend-v2 freshness indicators — no new timestamp columns.
 
 #### Scenario: POI freshness maps to existing timestamp
 - **WHEN** POI data is fetched via poiDisplay and stored
@@ -98,4 +98,4 @@ The system SHALL support re-fetching POI and route data through the existing `PO
 
 #### Scenario: Route polyline stored with encoding precision
 - **WHEN** a route polyline is stored from Google Directions
-- **THEN** the stored JSON includes the encoded string and precision level (default 1 for 5-digit) for accurate frontend decoding
+- **THEN** the stored JSON includes the encoded string and precision level (default 1 for 5-digit) for accurate frontend-v2 decoding

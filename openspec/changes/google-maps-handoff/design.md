@@ -17,7 +17,7 @@ The missing piece is an explicit handoff affordance. Users should be able to jum
 - Build handoff URLs from existing app state without adding new provider dependencies.
 
 **Non-Goals:**
-- No frontend Google Maps SDK integration.
+- No frontend-v2 Google Maps SDK integration.
 - No new backend endpoint for handoff generation.
 - No attempt to export the app's exact cached route polyline into Google Maps.
 - No public share page or persistent external snapshot in this change.
@@ -26,7 +26,7 @@ The missing piece is an explicit handoff affordance. Users should be able to jum
 
 ### 1. Handoff is an external-link feature, not a renderer choice
 - The app should construct Google Maps URLs from its existing state and let the browser open them.
-- Rationale: this solves the user need directly without introducing frontend map-vendor migration risk.
+- Rationale: this solves the user need directly without introducing frontend-v2 map-vendor migration risk.
 
 ### 2. Apartment handoff prefers coordinates, then falls back to address
 - If apartment coordinates exist, the handoff should use them for precise map targeting.
@@ -52,7 +52,7 @@ The missing piece is an explicit handoff affordance. Users should be able to jum
 
 ## Migration Plan
 
-1. Add a small frontend utility to build Google Maps handoff URLs from apartment and preference state.
+1. Add a small frontend-v2 utility to build Google Maps handoff URLs from apartment and preference state.
 2. Add apartment and commute handoff buttons to the shared drawer.
 3. Add the same actions to map-origin affordances such as pin/popover controls.
 4. Add tests for coordinates-present, coordinates-missing, and destination-missing behavior.

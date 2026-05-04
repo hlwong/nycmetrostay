@@ -2,7 +2,7 @@
 
 The current `confidence()` function in `backend/internal/scoring/scoring.go` counts how many major inputs (commute, subway, grocery/pharmacy) have non-zero values but ignores the Provider field that distinguishes route-based results from haversine fallbacks. The spec requires "High confidence SHALL mean all major scoring inputs were available without fallback" — currently impossible to verify since fallback data and real data both appear as positive numbers.
 
-On the frontend side, the workbench shows commute minutes and points but not the destination/arrive-by time that defines the commute scenario. Users must navigate away from the board to check preferences for this context. Similarly, POI categories in the collapsed section are displayed uniformly without distinguishing grocery/pharmacy (scoring-critical) from bodega/shopping/etc. (context-only).
+On the frontend-v2 side, the workbench shows commute minutes and points but not the destination/arrive-by time that defines the commute scenario. Users must navigate away from the board to check preferences for this context. Similarly, POI categories in the collapsed section are displayed uniformly without distinguishing grocery/pharmacy (scoring-critical) from bodega/shopping/etc. (context-only).
 
 ## Goals / Non-Goals
 
@@ -51,9 +51,9 @@ On the frontend side, the workbench shows commute minutes and points but not the
 ## Migration Plan
 
 1. Backend: Update `confidence()` function — zero API change, only affects the Confidence field on apartment objects
-2. Frontend: Add commute scenario row — new defaultVisibleRows entry + renderCell case
-3. Frontend: POI category styling — conditional CSS class in collapsed section rendering
-4. Frontend: Arrive-by display — add labels to PreferencesPanel inputs
+2. Frontend-v2: Add commute scenario row — new defaultVisibleRows entry + renderCell case
+3. Frontend-v2: POI category styling — conditional CSS class in collapsed section rendering
+4. Frontend-v2: Arrive-by display — add labels to PreferencesPanel inputs
 5. All changes are additive or internal — no breaking API or data model changes
 
 ## Open Questions

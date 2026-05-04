@@ -22,6 +22,6 @@ _(none)_
 ## Impact
 
 - Backend create/refresh orchestration for apartments
-- Frontend create flow and post-save feedback
+- Frontend-v2 create flow and post-save feedback
 - Map data population for newly created apartments
-- Tests covering create-time enrichment behavior across backend and frontend
+- Tests covering create-time enrichment behavior across backend and frontend-v2

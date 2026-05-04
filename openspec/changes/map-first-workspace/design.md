@@ -32,7 +32,7 @@ This change does not replace shell/map contract hardening. It assumes the shell 
 - No mobile interaction model in this iteration.
 - No card/image-heavy real-estate marketing layout.
 - No new listing-photo model.
-- No frontend map-vendor migration decision in this change.
+- No frontend-v2 map-vendor migration decision in this change.
 
 ## Decisions
 
@@ -210,7 +210,7 @@ The first version should not imply richer nearby-place metadata than the current
 V1 nearby-place rows should be derived from the existing raw POI payload and support:
 - `category`
 - `name`
-- straight-line `distanceM` or a frontend display derived from that distance
+- straight-line `distanceM` or a frontend-v2 display derived from that distance
 - coordinates for `Show on map` and `Open in Google Maps`
 
 V1 nearby-place rows should not require:
@@ -223,7 +223,7 @@ Apartment-level summary metrics such as nearest grocery/pharmacy/subway minutes 
 
 Rationale:
 - The current backend already supports apartment-level location summaries and raw POI points.
-- Pretending raw POIs carry richer semantics would create an immediate frontend/backend contract drift.
+- Pretending raw POIs carry richer semantics would create an immediate frontend-v2/backend contract drift.
 
 ### 9. Apartments without coordinates remain first-class in the results pane
 
@@ -401,6 +401,22 @@ Forbidden couplings:
 - filtering must not silently rewrite selection or compare membership
 - map source errors must not clear apartment selection
 - `Local preview` must not imply demo geometry
+
+## Pressure-test baseline (current frontend-v2)
+
+Already met in the live app:
+- search and filtering are interactive
+- row selection and pin selection stay in sync
+- compare gating works and compare opens as a separate surface
+- quick add creates a new row and selects it immediately
+- double-click opens a read-only detail drilldown
+
+Still missing or not yet aligned:
+- add/edit are modal dialogs instead of a persistent docked sheet
+- compare still reads like a dialog/table surface instead of a familiar secondary workspace pane
+- compare action wording is still too mechanical (`Compare checked`)
+- the map source-state lattice (`Local preview`, `No backend snapshot`, etc.) is not exposed yet
+- there is no explicit `Not on map yet` / location-completeness surface for missing coordinates
 
 ## Interaction Model
 

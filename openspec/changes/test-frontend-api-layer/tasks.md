@@ -1,6 +1,6 @@
 ## 1. Test scaffolding
 
-- [x] 1.1 Create `frontend/src/api.test.ts` with Vitest imports and setup
+- [x] 1.1 Create `frontend-v2/src/api.test.ts` with Vitest imports and setup
 - [x] 1.2 Implement `mockFetch(response, status)` helper for common fetch mocking
 - [x] 1.3 Implement `clearLocalStorage()` helper for test isolation
 - [x] 1.4 Implement `recentTimestamp()` helper for timestamp range assertions

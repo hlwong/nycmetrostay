@@ -1,8 +1,8 @@
-# Frontend Structure Specification
+# Frontend-v2 Structure Specification
 
 ## Purpose
 
-This change refactors frontend code organization without changing any behavioral requirements. All existing capabilities remain unchanged.
+This change refactors frontend-v2 code organization without changing any behavioral requirements. All existing capabilities remain unchanged.
 
 ## ADDED Requirements
 
@@ -12,5 +12,5 @@ This change SHALL introduce no new behavioral requirements and SHALL modify no e
 
 #### Scenario: All existing endpoints continue to work unchanged
 
-- **WHEN** a user interacts with the frontend after the refactor
+- **WHEN** a user interacts with the frontend-v2 after the refactor
 - **THEN** all existing behaviors (add, edit, refresh, review, filter, sort) work identically

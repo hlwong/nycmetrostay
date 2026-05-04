@@ -53,7 +53,7 @@ These checks are ordered: crossing is resolved first, then gap enforcement appli
 | File | Change |
 |------|--------|
 | `frontend-v2/src/components/ui/slider.tsx` | `clampRange()` — replace broken logic with two independent checks |
-| `openspec/specs/frontend-ui-controls/spec.md` | New spec — add slider behavior requirement |
+| `openspec/specs/frontend-v2-ui-controls/spec.md` | New spec — add slider behavior requirement |
 
 ## Verification
 

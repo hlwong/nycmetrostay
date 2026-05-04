@@ -24,10 +24,10 @@
 
 ## Impact
 
-- `frontend/src/App.tsx` — shrinks from 2,128 to ~200 lines
-- New files: `frontend/src/components/` directory with 6-8 focused component files
-- New files: `frontend/src/hooks/` directory with 3 custom hooks
-- `frontend/src/workbench.ts` — no changes (already well-separated)
-- `frontend/src/types.ts` — no changes
-- `frontend/src/api.ts` — no changes
+- `frontend-v2/src/App.tsx` — shrinks from 2,128 to ~200 lines
+- New files: `frontend-v2/src/components/` directory with 6-8 focused component files
+- New files: `frontend-v2/src/hooks/` directory with 3 custom hooks
+- `frontend-v2/src/workbench.ts` — no changes (already well-separated)
+- `frontend-v2/src/types.ts` — no changes
+- `frontend-v2/src/api.ts` — no changes
 - No API changes, no test changes, no build config changes

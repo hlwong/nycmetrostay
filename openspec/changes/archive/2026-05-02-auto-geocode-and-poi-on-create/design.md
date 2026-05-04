@@ -2,7 +2,7 @@
 
 New apartments are created through the shared drawer, but the current save flow stops at persistence. Geocode, POI scoring/display, and map visibility are left to manual refresh, which is easy to miss and leaves a newly added row feeling incomplete.
 
-The backend already has refresh domains for `geocode`, `poi`, and `map_data`, and the apartment model already persists the fields and timestamps needed for those refreshes. The frontend also already owns the save flow, refresh controls, and the IndexedDB-backed map snapshot cache, so this change can be implemented without introducing a new data model or queue system.
+The backend already has refresh domains for `geocode`, `poi`, and `map_data`, and the apartment model already persists the fields and timestamps needed for those refreshes. The frontend-v2 also already owns the save flow, refresh controls, and the IndexedDB-backed map snapshot cache, so this change can be implemented without introducing a new data model or queue system.
 
 ## Goals / Non-Goals
 
@@ -24,9 +24,9 @@ The backend already has refresh domains for `geocode`, `poi`, and `map_data`, an
 
 ## Decisions
 
-### 1. Orchestrate auto-enrichment from the frontend after a successful create
+### 1. Orchestrate auto-enrichment from the frontend-v2 after a successful create
 
-After the create request returns successfully, the frontend will immediately request the existing refresh domains for the new apartment.
+After the create request returns successfully, the frontend-v2 will immediately request the existing refresh domains for the new apartment.
 
 Why:
 - Keeps the create handler simple and avoids coupling persistence to external provider latency.
@@ -39,7 +39,7 @@ Alternatives considered:
 
 ### 2. Batch geocode and POI refresh for the new apartment
 
-The frontend will request `geocode` and `poi` together for the newly created apartment rather than splitting them into multiple user-visible steps.
+The frontend-v2 will request `geocode` and `poi` together for the newly created apartment rather than splitting them into multiple user-visible steps.
 
 Why:
 - The backend refresh pipeline already resolves geocode before POI work in the same request path.
@@ -57,7 +57,7 @@ No new apartment columns are needed. The change will reuse the current fields th
 - `POIScoringRefreshedAt`
 - `POIDisplayRefreshedAt`
 - `POIRefreshedAt`
-- stored POI points and any map-related cache already present in the frontend
+- stored POI points and any map-related cache already present in the frontend-v2
 
 Why:
 - The project already models location freshness through timestamps and existing payload fields.
@@ -68,7 +68,7 @@ Alternatives considered:
 
 ### 4. Invalidate the cached map snapshot after create-time enrichment
 
-Because the map view prefers the IndexedDB snapshot first, a newly enriched apartment must not leave a stale cache behind. The frontend will invalidate or refresh the map snapshot after the auto-enrichment completes so the next map open can load fresh data.
+Because the map view prefers the IndexedDB snapshot first, a newly enriched apartment must not leave a stale cache behind. The frontend-v2 will invalidate or refresh the map snapshot after the auto-enrichment completes so the next map open can load fresh data.
 
 Why:
 - Without cache invalidation, the browser can keep showing the previous snapshot even though the backend now has updated coordinates and POI data.
@@ -97,7 +97,7 @@ Alternatives considered:
 
 ## Migration Plan
 
-1. Ship the frontend post-create enrichment flow and the backend refresh sequencing together.
+1. Ship the frontend-v2 post-create enrichment flow and the backend refresh sequencing together.
 2. Verify that a newly created apartment receives geocode and POI data without user intervention.
 3. Verify that the map cache is invalidated or refreshed so the next map open reflects the new apartment.
 4. Roll back by removing the post-create enrichment hook if needed; the existing manual refresh controls continue to work.

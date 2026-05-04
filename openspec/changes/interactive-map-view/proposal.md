@@ -33,11 +33,11 @@ _(none)_
 
 ## Impact
 
-- `frontend/package.json` — add `leaflet`, `@googlemaps/polyline-codec`
-- `frontend/src/App.tsx` — tab navigation, MapTab import
-- `frontend/src/components/MapTab.tsx` — new component (map, pins, layers, controls)
-- `frontend/src/hooks/useMapData.ts` — new hook for fetching/caching map data
-- `frontend/index.html` — Leaflet CSS import
-- `frontend/src/index.css` — Leaflet map container styles
+- `frontend-v2/package.json` — add `leaflet`, `@googlemaps/polyline-codec`
+- `frontend-v2/src/App.tsx` — tab navigation, MapTab import
+- `frontend-v2/src/components/MapTab.tsx` — new component (map, pins, layers, controls)
+- `frontend-v2/src/hooks/useMapData.ts` — new hook for fetching/caching map data
+- `frontend-v2/index.html` — Leaflet CSS import
+- `frontend-v2/src/index.css` — Leaflet map container styles
 
-**Local dev:** Frontend runs in a separate terminal with `cd frontend && npm run dev` (Vite on `localhost:5173`, proxies `/api` → `localhost:8000`). Backend runs in Docker (`docker compose up -d backend`). Both backend and frontend can be developed independently with hot reload on the frontend side.
+**Local dev:** Frontend-v2 runs in a separate terminal with `cd frontend-v2 && npm run dev` (Vite on `localhost:5173`, proxies `/api` → `localhost:8000`). Backend runs in Docker (`docker compose up -d backend`). Both backend and frontend-v2 can be developed independently with hot reload on the frontend-v2 side.

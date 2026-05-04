@@ -34,7 +34,7 @@ The interactive map is a rendering-and-interaction layer only. It should not rea
 Layer 0: backend map data
   GET /api/map-data
         ↓
-Layer 1: frontend data hook
+Layer 1: frontend-v2 data hook
   useMapData()
         ↓
 Layer 2: shell contract
@@ -143,7 +143,7 @@ Fail soft, never dead-end:
 
 ### Map data contracts
 
-The map surface relies on a small set of frontend-facing shapes and should treat them as read models.
+The map surface relies on a small set of frontend-v2-facing shapes and should treat them as read models.
 
 #### `ApartmentPins` input shape
 
@@ -313,7 +313,7 @@ The map surface relies on a small set of frontend-facing shapes and should treat
 - Banner auto-dismisses after 5s
 - Alternatives considered: dead screen with retry (frustrating), silent fallback (hidden problem)
 
-**Decision: Frontend runs locally for hot reload**
+**Decision: Frontend-v2 runs locally for hot reload**
 - `npm run dev` in separate terminal, Vite proxy to Docker backend at `localhost:8080`
 - Enables instant hot reload without Docker rebuild cycle
 - Documented in proposal impact section
@@ -329,7 +329,7 @@ The map surface relies on a small set of frontend-facing shapes and should treat
 - [Risk] Large POI datasets (20 categories × 20 POIs × 20 apts = 8000 dots) could slow rendering. → Mitigated: viewport filter with 200ms debounce on `moveend`. Only 5 of 8 toggles on by default.
 - [Risk] Map tab loads slow on first visit (tiles streaming in). → Mitigated: cache hydration + Leaflet init in parallel. Tile cache (map-foundation) eliminates repeat cost.
 - [Risk] Drawer + map interaction conflicts (drawer covers map). → Mitigated: drawer slides from right, map remains visible on left. Pin remains interactive.
-- [Risk] Polyline decoder renders slightly off paths if precision mismatches. → Mitigated: backend stores precision level (store-map-data), frontend passes it to `@googlemaps/polyline-codec` decoder (dep installed in map-foundation).
+- [Risk] Polyline decoder renders slightly off paths if precision mismatches. → Mitigated: backend stores precision level (store-map-data), frontend-v2 passes it to `@googlemaps/polyline-codec` decoder (dep installed in map-foundation).
 - [Risk] Overlapping Territory circles at dense apartment clusters. → Mitigated: 15% fill keeps circles subtle. Users switch to Neighborhood/Street for detail.
 - [Risk] Color-blind users can't distinguish POI categories by color alone. → Mitigated: hover tooltip shows category name explicitly.
 
@@ -338,7 +338,7 @@ The map surface relies on a small set of frontend-facing shapes and should treat
 1. map-foundation: Leaflet deps/CSS installed, tab bar added, tile cache wired, drawer lifted
 2. store-map-data: `GET /api/map-data` endpoint live with POI points and route polylines
 3. This change: MapTab component connects to tab bar, hydrates from browser IndexedDB and refreshes the backend data on explicit user action
-4. Test with Docker backend + local frontend
+4. Test with Docker backend + local frontend-v2
 5. No rollback needed — additive feature, board tab unaffected
 
 ## Cross-change summary

@@ -1,13 +1,13 @@
 ## Context
 
-The frontend TypeScript types were written to accommodate both demo data (which uses `null` for missing values) and API data (which returns actual float64 values with defaults of 0). This dual-source approach was reasonable in isolation but creates a type contract mismatch: the backend never sends null for numeric fields, so `number | null` misrepresents the API contract.
+The frontend-v2 TypeScript types were written to accommodate both demo data (which uses `null` for missing values) and API data (which returns actual float64 values with defaults of 0). This dual-source approach was reasonable in isolation but creates a type contract mismatch: the backend never sends null for numeric fields, so `number | null` misrepresents the API contract.
 
 Similarly, the `ComputedBreakdown` interface was written before all scoring detail fields were added to the backend response. The extra fields flow through as unrecognized JSON properties — TypeScript ignores them silently since it's structurally typed.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Align frontend types with actual backend return values.
+- Align frontend-v2 types with actual backend return values.
 - Fix vendor suggestion merge bug caused by `??` not detecting 0 as "missing."
 - Fix display formatting for zero-value numeric fields.
 - Make scoring detail fields available in TypeScript for future UI features.

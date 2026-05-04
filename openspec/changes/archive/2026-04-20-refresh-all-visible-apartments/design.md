@@ -55,7 +55,7 @@ This is cumbersome when users want to re-enrich an entire board after changing p
 1. Add `handleRefreshVisible()` function in App.tsx that calls handleRefresh with sortedAndFilteredApartments IDs
 2. Add button in controls panel below "Select visible" button
 3. No backend changes required — uses existing batch refresh endpoint
-4. Verify frontend tests still pass after adding new handler/button
+4. Verify frontend-v2 tests still pass after adding new handler/button
 
 ## Open Questions
 

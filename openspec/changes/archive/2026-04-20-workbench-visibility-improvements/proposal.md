@@ -5,9 +5,9 @@ Three gaps emerged from a systematic spec-vs-implementation audit: the `confiden
 ## What Changes
 
 - **Backend**: Update `confidence()` to check Provider fields — return High only when all major inputs use route-based providers, Medium when any used fallback (haversine), Low when data is missing
-- **Frontend UI**: Add a new "Commute scenario" row showing destination address and arrive-by time on the comparison board
-- **Frontend UI**: Display commute arrive-by hour/minute in preferences panel with current values visible
-- **Frontend UI**: Distinguish scoring-critical POI categories (grocery, pharmacy) from context-only categories (bodega, shopping, parks, restaurants, etc.) in the collapsed POI context section
+- **Frontend-v2 UI**: Add a new "Commute scenario" row showing destination address and arrive-by time on the comparison board
+- **Frontend-v2 UI**: Display commute arrive-by hour/minute in preferences panel with current values visible
+- **Frontend-v2 UI**: Distinguish scoring-critical POI categories (grocery, pharmacy) from context-only categories (bodega, shopping, parks, restaurants, etc.) in the collapsed POI context section
 
 ## Capabilities
 
@@ -18,6 +18,6 @@ Three gaps emerged from a systematic spec-vs-implementation audit: the `confiden
 ## Impact
 
 - `backend/internal/scoring/scoring.go`: Modify `confidence()` function to inspect Provider fields
-- `frontend/src/App.tsx`: Add commute scenario row, POI category visual distinction
-- `frontend/src/workbench.ts`: Add new sort/display logic if needed
+- `frontend-v2/src/App.tsx`: Add commute scenario row, POI category visual distinction
+- `frontend-v2/src/workbench.ts`: Add new sort/display logic if needed
 - No API contract changes — all work is in scoring logic and UI rendering

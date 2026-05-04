@@ -9,8 +9,8 @@
 
 ## 2. Add spec requirement
 
-- [ ] Create `openspec/specs/frontend-ui-controls/spec.md` with slider crossover and minimum-gap requirements
-- [ ] Register the new spec capability (`frontend-ui-controls`) in `openspec/changes/fix-slider-clamp-crossover/proposal.md`
+- [ ] Create `openspec/specs/frontend-v2-ui-controls/spec.md` with slider crossover and minimum-gap requirements
+- [ ] Register the new spec capability (`frontend-v2-ui-controls`) in `openspec/changes/fix-slider-clamp-crossover/proposal.md`
 
 ## 3. Verify
 

@@ -4,7 +4,7 @@
 
 The workbench displays rent and square footage as separate rows. Users compare
 apartments of different sizes but must mentally compute the ratio to assess
-true affordability. This is a pure frontend computed metric — no backend
+true affordability. This is a pure frontend-v2 computed metric — no backend
 changes needed.
 
 ## Goals / Non-Goals
@@ -23,11 +23,11 @@ changes needed.
 
 ## Decisions
 
-### Decision 1: Compute in frontend, not backend
+### Decision 1: Compute in frontend-v2, not backend
 
 - Rent and square feet are already in the Apartment model
 - No need to modify the backend or add a new API field
-- Frontend can compute this trivially (rent / squareFeet)
+- Frontend-v2 can compute this trivially (rent / squareFeet)
 
 ### Decision 2: Placement in the grid
 

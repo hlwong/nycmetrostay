@@ -1,6 +1,6 @@
 ## Context
 
-`App.tsx` (2,128 lines) is the sole frontend component file. It contains:
+`App.tsx` (2,128 lines) is the sole frontend-v2 component file. It contains:
 - 8 sub-components (ApartmentDrawer, PreferencesPanel, ComparisonRow, renderCell, RatingInput, TagList, PreferenceSelect, context freshness helpers)
 - 11 `useState` hooks managing all app state
 - 2 `useEffect` hooks for data loading and keyboard handling
@@ -95,7 +95,7 @@ No mega-refactor PR. Each commit:
 
 ## Migration Plan
 
-No migration needed — this is a frontend-only refactor with no data or API changes. Each commit is independently buildable. If any commit breaks something, revert that single commit.
+No migration needed — this is a frontend-v2-only refactor with no data or API changes. Each commit is independently buildable. If any commit breaks something, revert that single commit.
 
 ## Open Questions
 

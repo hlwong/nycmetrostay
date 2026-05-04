@@ -1,18 +1,18 @@
 ## Context
 
-The frontend drawer has three modes: `'add'`, `'edit'`, and `'review'`. All three share the same `ApartmentDrawer` component. The "Save changes" button calls `onSave(draft, isNew)`, which triggers `handleSaveApartment()` — a PATCH to `/api/apartments/{id}`.
+The frontend-v2 drawer has three modes: `'add'`, `'edit'`, and `'review'`. All three share the same `ApartmentDrawer` component. The "Save changes" button calls `onSave(draft, isNew)`, which triggers `handleSaveApartment()` — a PATCH to `/api/apartments/{id}`.
 
 The backend's `handleUpdateApartment()` handler reads from `ApartmentUpdateRequest`, which only includes pointer-typed fields (`*float64`, `*FeatureValue`, etc.). Rating fields (`layoutSpaceRating`, etc.) and workflow status are NOT part of this struct, so they are silently ignored by the update handler.
 
 The backend has a separate endpoint: `PATCH /api/apartments/{id}/review` → `handleReviewApartment()`. This handler reads from `ReviewUpdateRequest` which includes ratings, workflow status, tags, and notes. However, it does NOT call `scoring.Apply()` after updating — so review adjustments are never computed server-side.
 
-Currently the frontend computes `reviewAdjustment` and `finalDecisionScore` locally in `workbench.ts`. This works for display but means scores diverge from what's stored in the database. On reload, the backend returns stale/zero values.
+Currently the frontend-v2 computes `reviewAdjustment` and `finalDecisionScore` locally in `workbench.ts`. This works for display but means scores diverge from what's stored in the database. On reload, the backend returns stale/zero values.
 
 ## Goals / Non-Goals
 
 **Goals:**
 - Persist review ratings, workflow status, tags, and notes to the backend database via the existing `PATCH /api/apartments/{id}/review` endpoint.
-- Trigger server-side re-scoring after review updates so `reviewAdjustment` and `finalDecisionScore` are consistent between backend and frontend.
+- Trigger server-side re-scoring after review updates so `reviewAdjustment` and `finalDecisionScore` are consistent between backend and frontend-v2.
 - Add api/demo fallback pattern for review saves (consistent with apartment save patterns).
 
 **Non-Goals:**
@@ -24,7 +24,7 @@ Currently the frontend computes `reviewAdjustment` and `finalDecisionScore` loca
 ## Decisions
 
 ### Decision 1: Use the existing review endpoint, do not create a new one
-The backend already has `PATCH /api/apartments/{id}/review` with `ReviewUpdateRequest`. No need to design a new API contract. The frontend just needs to call it.
+The backend already has `PATCH /api/apartments/{id}/review` with `ReviewUpdateRequest`. No need to design a new API contract. The frontend-v2 just needs to call it.
 
 **Rationale:** Minimizes surface area. Avoids duplicating request/response types. The endpoint exists and is tested (implicitly via server tests).
 
@@ -38,9 +38,9 @@ When the user clicks "Save changes" in review/ edit mode, determine which fields
 ### Decision 3: Backend re-scores after review update
 Add `scoring.Apply(apartment, prefs)` call at the end of `handleReviewApartment()`, before saving back to the database.
 
-**Rationale:** Ensures server-side scores match frontend display. Without this, `reviewAdjustment` and `finalDecisionScore` are only computed client-side and diverge from DB state on reload. The scoring algorithm already reads ratings from the apartment struct — no changes needed there.
+**Rationale:** Ensures server-side scores match frontend-v2 display. Without this, `reviewAdjustment` and `finalDecisionScore` are only computed client-side and diverge from DB state on reload. The scoring algorithm already reads ratings from the apartment struct — no changes needed there.
 
-### Decision 4: Keep frontend local preview as-is
+### Decision 4: Keep frontend-v2 local preview as-is
 The drawer's live preview (`computeReviewAdjustment`, `computeFinalDecisionScore`) stays for instant feedback before save. After a successful API response, replace local values with backend-returned values.
 
 **Rationale:** Better UX — immediate visual feedback. Backend values take precedence after save (source of truth).

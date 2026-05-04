@@ -27,10 +27,10 @@ This change is about policy and guardrails, not about removing vendor enrichment
 
 ## Decisions
 
-### 1. Vendor enrichment is governed by both backend and frontend toggles
+### 1. Vendor enrichment is governed by both backend and frontend-v2 toggles
 - The backend should expose a hard gate for live vendor enrichment, driven by configuration.
-- The frontend should expose vendor controls only when vendor enrichment is enabled for the current environment/session.
-- Rationale: the backend must prevent accidental API spend, while the frontend should make the feature visible only when usable.
+- The frontend-v2 should expose vendor controls only when vendor enrichment is enabled for the current environment/session.
+- Rationale: the backend must prevent accidental API spend, while the frontend-v2 should make the feature visible only when usable.
 
 ### 2. Vendor enrichment is never part of implicit refresh defaults
 - Empty-domain refresh behavior should no longer include `vendor`.
@@ -60,16 +60,16 @@ This change is about policy and guardrails, not about removing vendor enrichment
 
 - [Risk] Disabling or hiding vendor refresh may make some apartments look less complete. → Mitigation: keep listing URL provenance visible and preserve cached vendor suggestions when they already exist.
 - [Risk] Existing tests and docs assume `vendor` is part of standard refresh flows. → Mitigation: update them in the same change so the new contract is explicit.
-- [Risk] A frontend-only toggle could drift from backend policy. → Mitigation: backend remains the enforcement point; frontend only mirrors capability.
+- [Risk] A frontend-v2-only toggle could drift from backend policy. → Mitigation: backend remains the enforcement point; frontend-v2 only mirrors capability.
 
 ## Migration Plan
 
 1. Add backend configuration for vendor-enrichment enablement.
-2. Remove `vendor` from implicit refresh defaults in backend and frontend.
+2. Remove `vendor` from implicit refresh defaults in backend and frontend-v2.
 3. Update UI controls and copy so vendor actions appear only when enabled.
 4. Keep cached vendor payload display/apply paths working.
 5. Update confidence/docs/tests to reflect optional vendor policy.
 
 ## Open Questions
 
-- Should the frontend toggle be environment-wide only, or should a user be able to turn vendor enrichment on/off at runtime when the backend allows it?
+- Should the frontend-v2 toggle be environment-wide only, or should a user be able to turn vendor enrichment on/off at runtime when the backend allows it?

@@ -2,7 +2,7 @@
 
 Users want to hand off apartments and commute context from the comparison app into Google Maps. That is different from replacing the in-app renderer. The current app already has enough persisted map data to support this handoff, but there is no explicit capability for opening an apartment location or commute route in Google Maps.
 
-This change adds those handoff actions directly, without forcing a frontend renderer migration.
+This change adds those handoff actions directly, without forcing a frontend-v2 renderer migration.
 
 ## What Changes
 
@@ -30,8 +30,8 @@ _(none)_
 
 ## Impact
 
-- `frontend/src/components/ApartmentDrawer.tsx` — add handoff actions in the shared drawer.
-- `frontend/src/components/MapTab.tsx` and related map UI — surface handoff actions from map-origin controls/popovers.
-- `frontend/src/workbench.ts` or a dedicated utility — centralize Google Maps URL construction.
-- `frontend/src/App.test.tsx` and map interaction tests — verify handoff URLs are built from apartment/preference state correctly.
+- `frontend-v2/src/components/ApartmentDrawer.tsx` — add handoff actions in the shared drawer.
+- `frontend-v2/src/components/MapTab.tsx` and related map UI — surface handoff actions from map-origin controls/popovers.
+- `frontend-v2/src/workbench.ts` or a dedicated utility — centralize Google Maps URL construction.
+- `frontend-v2/src/App.test.tsx` and map interaction tests — verify handoff URLs are built from apartment/preference state correctly.
 - `README.md` and onboarding copy — clarify that Google Maps can be used as an external handoff target even when the in-app renderer is not Google-based.

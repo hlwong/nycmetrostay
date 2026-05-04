@@ -11,7 +11,7 @@ comparison. The gaps span three areas:
    domain defaults, deprecated API usage
 
 The backend uses a single SQLite database, Go 1.26+, and serves a
-SvelteKit frontend. Scoring is deterministic (same inputs always produce
+SvelteKit frontend-v2. Scoring is deterministic (same inputs always produce
 same scores), which means recomputing on read is safe and cheap.
 
 ## Goals / Non-Goals
@@ -26,7 +26,7 @@ same scores), which means recomputing on read is safe and cheap.
 
 **Non-Goals:**
 
-- Frontend changes (those are tracked separately)
+- Frontend-v2 changes (those are tracked separately)
 - Major refactoring of scoring or data layer
 - Adding new scoring dimensions
 - Changing the confidence model
@@ -74,7 +74,7 @@ message.
 
 **Alternatives considered:**
 
-- Return a structured error array — adds frontend parsing complexity, a
+- Return a structured error array — adds frontend-v2 parsing complexity, a
   string message is simpler
 - Use a new field on `RefreshResultItem` — adds API surface, a
   descriptive `Error` string is sufficient

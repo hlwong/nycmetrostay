@@ -1,7 +1,7 @@
 ## 1. Create .dockerignore files
 
 - [x] 1.1 Create `backend/.dockerignore` excluding `data/`
-- [x] 1.2 Create `frontend/.dockerignore` excluding `node_modules/`
+- [x] 1.2 Create `frontend-v2/.dockerignore` excluding `node_modules/`
 - [x] 1.3 Verify Docker builds still succeed with ignores in place
 
 ## 2. Create Makefile

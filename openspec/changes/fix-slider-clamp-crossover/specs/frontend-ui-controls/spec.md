@@ -1,8 +1,8 @@
-# frontend-ui-controls Specification
+# frontend-v2-ui-controls Specification
 
 ## Purpose
 
-Define expected behavior for frontend UI control components that affect filtering and display, ensuring predictable user interactions.
+Define expected behavior for frontend-v2 UI control components that affect filtering and display, ensuring predictable user interactions.
 
 ## ADDED Requirements
 

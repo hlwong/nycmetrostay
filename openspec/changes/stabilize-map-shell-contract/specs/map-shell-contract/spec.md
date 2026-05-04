@@ -23,12 +23,12 @@ The system SHALL scope map-data API reads to the current shell apartment IDs and
 #### Scenario: Backend reports missing apartments explicitly
 - **WHEN** the map requests backend map data for shell apartments and some of those apartments do not exist in the backend or do not have a current map snapshot
 - **THEN** the backend response includes those IDs in `missingApartmentIds`
-- **AND THEN** the frontend surfaces that mismatch explicitly instead of inventing replacement geometry
+- **AND THEN** the frontend-v2 surfaces that mismatch explicitly instead of inventing replacement geometry
 
 #### Scenario: Unexpected map rows are rejected
 - **WHEN** the backend response contains a map apartment ID that was not requested by the shell
-- **THEN** the frontend treats the response as a contract failure
-- **AND THEN** the frontend invalidates the map cache and does not render the unexpected apartment
+- **THEN** the frontend-v2 treats the response as a contract failure
+- **AND THEN** the frontend-v2 invalidates the map cache and does not render the unexpected apartment
 
 ### Requirement: Map viewport labels reflect filter/sort state consistently
 The system SHALL display an explicit label on the map viewport that tells the user the current state of the results filter. The label SHALL use these values:
@@ -72,7 +72,7 @@ The system SHALL distinguish between local shell preview, empty backend map stat
 - **AND THEN** the UI falls through to either local preview or explicit empty backend-map handling based on the current shell source mode
 
 #### Scenario: Cached map snapshot records its shell identity set
-- **WHEN** the frontend persists a map snapshot for later reuse
+- **WHEN** the frontend-v2 persists a map snapshot for later reuse
 - **THEN** it stores the shell apartment IDs that produced that snapshot
 - **AND THEN** future loads validate that metadata before trusting the cached rows
 
@@ -89,24 +89,24 @@ The system SHALL render apartment pins, POIs, routes, and territory shapes throu
 - **AND THEN** only the rendered marker or popup targets capture pointer events
 
 ### Requirement: Provider boundaries for map rendering and map enrichment are explicit
-The system SHALL distinguish frontend map rendering providers from backend enrichment providers so API keys and external dependencies are attributable to the correct layer.
+The system SHALL distinguish frontend-v2 map rendering providers from backend enrichment providers so API keys and external dependencies are attributable to the correct layer.
 
-#### Scenario: Frontend map rendering does not depend on Google Maps
+#### Scenario: Frontend-v2 map rendering does not depend on Google Maps
 - **WHEN** the user opens the map tab
-- **THEN** the frontend renders the map with Leaflet-managed layers and OpenStreetMap tiles
-- **AND THEN** no frontend Google Maps SDK or Google map widget is required for that render path
+- **THEN** the frontend-v2 renders the map with Leaflet-managed layers and OpenStreetMap tiles
+- **AND THEN** no frontend-v2 Google Maps SDK or Google map widget is required for that render path
 
 #### Scenario: Google Maps key is backend-only for commute enrichment
 - **WHEN** a backend refresh requests `commute` or `map_data`
 - **THEN** any configured `GOOGLE_MAPS_API_KEY` is used only by backend commute-routing logic
-- **AND THEN** the resulting commute duration and route polyline are exposed to the frontend only through persisted API DTOs
+- **AND THEN** the resulting commute duration and route polyline are exposed to the frontend-v2 only through persisted API DTOs
 
 ### Requirement: Map refresh surfaces backend mismatch instead of silently masking it
 The system SHALL surface backend map-data mismatch and refresh failures explicitly.
 
 #### Scenario: Map-origin drawer refresh uses map_data only
 - **WHEN** the shared apartment drawer is opened from the map tab and the user clicks `Refresh map data`
-- **THEN** the frontend requests only the `map_data` refresh domain for that apartment
+- **THEN** the frontend-v2 requests only the `map_data` refresh domain for that apartment
 - **AND THEN** the action does not inherit broader board refresh domains such as `vendor`, `geocode`, `subway`, or `poi`
 
 #### Scenario: Refresh reports missing backend apartments
@@ -120,6 +120,6 @@ The system SHALL surface backend map-data mismatch and refresh failures explicit
 - **AND THEN** the map does not silently swap to unrelated demo apartments
 
 #### Scenario: Runtime payload validation rejects malformed map data
-- **WHEN** the frontend receives a map-data payload with missing envelope fields, malformed nested objects, or POI rows whose `apartmentId` does not match the parent apartment
-- **THEN** the frontend treats the payload as a contract failure
+- **WHEN** the frontend-v2 receives a map-data payload with missing envelope fields, malformed nested objects, or POI rows whose `apartmentId` does not match the parent apartment
+- **THEN** the frontend-v2 treats the payload as a contract failure
 - **AND THEN** the UI shows an explicit error state instead of rendering partial or fallback geometry
