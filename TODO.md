@@ -9,6 +9,7 @@ Sorted by effort and impact. See commit log for already-shipped fixes.
 
 | # | Description | Commit | Status |
 |---|-------------|--------|--------|
+| F1 | Slider `clampRange` crossover bug — swapped thumbs + no minimum gap enforcement | — | Fixed (uncommitted) |
 | 1 | Frontend review clamp `[-20, +20]` per spec | `ccb927a` | Done |
 | 3 | Sort dimension dropdown (score/price/commute/subway/status) | `05702fd` | Done |
 | 4 | POI scoring/display timestamp fields in frontend types & blank apartment | `effd9d0` | Done |
@@ -22,6 +23,14 @@ Sorted by effort and impact. See commit log for already-shipped fixes.
 ---
 
 ## Open Gaps
+
+### Quick UI / Display Fixes (low effort)
+
+| ID | Spec Requirement | Current State | Effort |
+|----|------------------|---------------|--------|
+| **F1** | Slider thumbs: first ≤ second always, minimum gap = step | `clampRange()` had two bugs: (1) when first crossed past second, the return expression swapped both thumbs instead of just preventing the cross; (2) no minimum gap enforcement when thumbs were within step but not yet crossed. **Fixed** — split into two independent checks: swap on cross, push second forward on gap violation. | Low — fixed in `frontend-v2/src/components/ui/slider.tsx` |
+
+---
 
 ### Quick UI / Display Fixes (low effort)
 
@@ -67,6 +76,7 @@ Sorted by effort and impact. See commit log for already-shipped fixes.
 ## Priority Summary
 
 ### Now (blocking spec compliance)
+- **F1**: Slider `clampRange` crossover bug — thumbs swap on drag-past, no minimum gap enforcement
 - **A1**: Soft POI collapse — user-visible feature gap
 - **B5**: Sort tiebreaker verification with demo data  
 - **C2**: Subway line diversity distance gate — scoring math bug
