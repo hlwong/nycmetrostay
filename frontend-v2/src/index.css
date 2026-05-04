@@ -176,3 +176,18 @@
     @apply font-[inherit];
     }
 }
+/* Apartment card fade-out animation (task 5.1) */
+@keyframes card-fade-out {
+  from { opacity: 1; transform: translateY(0); }
+  to   { opacity: 0; transform: translateY(8px); }
+}
+
+.apartment-card--faded {
+  animation: card-fade-out 200ms ease-out forwards;
+}
+
+/* POI legend fixed positioning (task 10.2) */
+.poi-legend-fixed {
+  @apply absolute bottom-4 left-4 z-20 bg-card/95 backdrop-blur-sm border rounded-md px-3 py-2 text-xs shadow-sm;
+}
+

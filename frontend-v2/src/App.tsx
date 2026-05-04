@@ -9,7 +9,12 @@ import { SectionCards } from "@/components/section-cards";
 import { SiteHeader } from "@/components/site-header";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { ArrowsInSimpleIcon, ArrowsOutSimpleIcon, PencilSimpleIcon, PlusIcon } from "@phosphor-icons/react";
+import {
+	ArrowsInSimpleIcon,
+	ArrowsOutSimpleIcon,
+	PencilSimpleIcon,
+	PlusIcon,
+} from "@phosphor-icons/react";
 import {
 	Card,
 	CardAction,
@@ -26,7 +31,7 @@ import {
 	CollapsibleTrigger,
 } from "@/components/ui/collapsible";
 import { ScrollArea } from "@/components/ui/scroll-area";
-import { Separator } from "@/components/ui/separator";
+
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import {
 	Table,
@@ -36,10 +41,11 @@ import {
 	TableHeader,
 	TableRow,
 } from "@/components/ui/table";
+import { MapViewport } from "@/components/map/MapViewport";
 import { AddApartmentSheet } from "@/components/workspace/AddApartmentSheet";
 import { ApartmentDetailsDialog } from "@/components/workspace/ApartmentDetailsDialog";
 import { CompareSheet } from "@/components/workspace/CompareSheet";
-import { PropertyStatsBar } from "@/components/workspace/PropertyStatsBar";
+
 import { cn } from "@/lib/utils";
 
 type Apartment = {
@@ -55,8 +61,8 @@ type Apartment = {
 	transit: string;
 	note: string;
 	amenities: string[];
-	markerX: string;
-	markerY: string;
+	lat: number;
+	lng: number;
 	selected?: boolean;
 };
 
@@ -74,8 +80,8 @@ const initialApartments: Apartment[] = [
 		transit: "4 min to 72 St",
 		note: "Doorman line with fast daylight and a clean one-bedroom layout.",
 		amenities: ["Doorman", "Laundry", "Pets", "Elevator"],
-		markerX: "35%",
-		markerY: "26%",
+		lat: 40.7789,
+		lng: -73.9815,
 	},
 	{
 		id: "bk-118",
@@ -90,8 +96,8 @@ const initialApartments: Apartment[] = [
 		transit: "7 min to Bedford Ave",
 		note: "Compact but well-finished loft-style studio with skyline exposure.",
 		amenities: ["Gym", "Roof deck", "Pets", "Package room"],
-		markerX: "68%",
-		markerY: "44%",
+		lat: 40.7215,
+		lng: -73.9633,
 	},
 	{
 		id: "ast-44",
@@ -106,8 +112,8 @@ const initialApartments: Apartment[] = [
 		transit: "6 min to N/W",
 		note: "A calmer outer-borough option with more space and lower monthly burn.",
 		amenities: ["Dishwasher", "Laundry", "Elevator", "Bike room"],
-		markerX: "46%",
-		markerY: "58%",
+		lat: 40.7531,
+		lng: -73.9296,
 	},
 	{
 		id: "lic-27",
@@ -122,8 +128,8 @@ const initialApartments: Apartment[] = [
 		transit: "8 min to Court Sq",
 		note: "Best for comparing a two-bedroom share against a higher-rent solo plan.",
 		amenities: ["Concierge", "Laundry", "Terrace", "Storage"],
-		markerX: "58%",
-		markerY: "36%",
+		lat: 40.7512,
+		lng: -73.9402,
 	},
 	{
 		id: "ev-92",
@@ -138,8 +144,8 @@ const initialApartments: Apartment[] = [
 		transit: "5 min to Astor Pl",
 		note: "Good walk-up alternative with better street texture and nightlife access.",
 		amenities: ["Laundry", "Pets", "Virtual doorman", "Storage"],
-		markerX: "41%",
-		markerY: "72%",
+		lat: 40.7265,
+		lng: -73.9841,
 	},
 ];
 
@@ -385,157 +391,6 @@ function saveWorkspaceFilters(filters: SavedWorkspaceFilters) {
 	window.localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(filters));
 }
 
-function MapViewport({
-	apartment,
-	apartments,
-	onSelectApartment,
-	pinsVisible,
-	onTogglePins,
-	onRecenter,
-	mapFocusLabel,
-}: {
-	apartment: Apartment;
-	apartments: Apartment[];
-	onSelectApartment: (id: string) => void;
-	pinsVisible: boolean;
-	onTogglePins: () => void;
-	onRecenter: () => void;
-	mapFocusLabel: string;
-}) {
-	const [selectedCardOpen, setSelectedCardOpen] = useState(false);
-
-	return (
-		<Card className="flex h-full flex-col overflow-hidden">
-			<CardHeader className="flex-row items-start justify-between gap-3 border-b">
-				<div className="space-y-1">
-					<CardTitle className="text-base">Map viewport</CardTitle>
-					<CardDescription>
-						Quiet context surface. Keep it wide and low-noise.
-					</CardDescription>
-				</div>
-				<div className="flex items-center gap-2">
-					<Badge variant="secondary">{apartment.score} score</Badge>
-				</div>
-			</CardHeader>
-
-			<CardContent className="relative min-h-0 flex-1 p-0">
-				<div className="absolute inset-0 bg-[radial-gradient(circle_at_top_left,_hsl(var(--muted)),_transparent_34%),linear-gradient(135deg,_hsl(var(--background))_0%,_hsl(var(--background))_100%)]" />
-				<div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(0,0,0,0.035)_1px,transparent_1px),linear-gradient(to_bottom,rgba(0,0,0,0.035)_1px,transparent_1px)] bg-[size:3.5rem_3.5rem] opacity-35" />
-
-				<div className="absolute top-4 left-4 z-10 flex flex-wrap gap-2">
-					<Badge variant="secondary">Heat map</Badge>
-					<Badge variant="outline">Transit layer</Badge>
-					<Badge variant="outline">
-						{pinsVisible ? "Pins" : "Pins hidden"}
-					</Badge>
-					<Badge variant="outline">{mapFocusLabel}</Badge>
-				</div>
-
-				<div className="absolute top-4 right-4 z-10 flex gap-2">
-					<Button variant="outline" size="sm" onClick={onRecenter}>
-						Recenter
-					</Button>
-					<Button variant="outline" size="sm" onClick={onTogglePins}>
-						{pinsVisible ? "Hide pins" : "Show pins"}
-					</Button>
-				</div>
-
-				<Card
-					className="absolute bottom-4 left-4 z-10 w-[min(100%,18rem)] sm:w-[min(20rem,calc(100%-2rem))] lg:w-[min(24rem,calc(100%-2rem))] border-border/80 bg-card shadow-md"
-					size="sm"
-				>
-					<CardHeader className="space-y-1.5 p-3">
-						<div className="flex items-start justify-between gap-2">
-							<div className="space-y-0.5">
-								<CardTitle className="text-sm">Selected apartment</CardTitle>
-								<CardDescription className="text-xs">
-									{apartment.address}
-								</CardDescription>
-								<div className="flex items-center gap-2 text-xs text-muted-foreground">
-									<Badge variant="outline" className="px-2 py-0.5 text-[11px]">
-										Transit
-									</Badge>
-									<span>{apartment.transit}</span>
-								</div>
-							</div>
-							<div className="flex items-center gap-2">
-								<Badge variant="secondary" className="shrink-0">
-									{apartment.status}
-								</Badge>
-								<Button
-									variant="ghost"
-									size="icon-sm"
-									className="shrink-0"
-									aria-label={selectedCardOpen ? "Collapse selected apartment card" : "Expand selected apartment card"}
-									title={selectedCardOpen ? "Collapse selected apartment card" : "Expand selected apartment card"}
-									onClick={() => setSelectedCardOpen((value) => !value)}
-								>
-									{selectedCardOpen ? (
-										<ArrowsInSimpleIcon data-icon="inline-start" />
-									) : (
-										<ArrowsOutSimpleIcon data-icon="inline-start" />
-									)}
-								</Button>
-							</div>
-						</div>
-					</CardHeader>
-					<Collapsible
-						open={selectedCardOpen}
-						onOpenChange={setSelectedCardOpen}
-					>
-						<CollapsibleContent>
-							<CardContent className="grid gap-2.5 p-3 pt-0">
-								<PropertyStatsBar
-									variant="bare"
-									rent={formatRent(apartment.rent)}
-									beds={apartment.beds}
-									sqft={apartment.sqft}
-								/>
-								<Separator />
-								<div className="flex flex-wrap gap-1.5">
-									{apartment.amenities.map((amenity) => (
-										<Badge
-											key={amenity}
-											variant="outline"
-											className="px-2 py-0.5 text-[11px]"
-										>
-											{amenity}
-										</Badge>
-									))}
-								</div>
-							</CardContent>
-						</CollapsibleContent>
-					</Collapsible>
-				</Card>
-
-				{pinsVisible
-					? apartments.map((item, index) => {
-							const selected = item.id === apartment.id;
-
-							return (
-								<button
-									key={item.id}
-									type="button"
-									aria-label={`Select ${item.address}`}
-									onClick={() => onSelectApartment(item.id)}
-									className={cn(
-										"absolute -translate-x-1/2 -translate-y-1/2 rounded-full border px-3 py-1.5 text-xs font-medium shadow-lg transition-all",
-										selected
-											? "border-primary bg-primary text-primary-foreground scale-110"
-											: "border-border bg-card hover:bg-muted",
-									)}
-									style={{ left: item.markerX, top: item.markerY }}
-								>
-									{index + 1}
-								</button>
-							);
-						})
-					: null}
-			</CardContent>
-		</Card>
-	);
-}
-
 function ApartmentTable({
 	data,
 	selectedId,
@@ -551,7 +406,7 @@ function ApartmentTable({
 	dockOpen,
 }: {
 	data: Apartment[];
-	selectedId: string;
+	selectedId: string | null;
 	compareSelectedIds: string[];
 	canCompare: boolean;
 	onCompareSelectedIdsChange: (ids: string[]) => void;
@@ -667,7 +522,7 @@ function ApartmentTable({
 												</span>
 											)}
 										</TableHead>
-									<TableHead>Apartment</TableHead>
+										<TableHead>Apartment</TableHead>
 										<TableHead>Rent</TableHead>
 										<TableHead>Beds</TableHead>
 										<TableHead>Baths</TableHead>
@@ -745,7 +600,10 @@ function ApartmentTable({
 				<CardFooter className="border-t px-4 py-3">
 					<div className="flex w-full items-center justify-between gap-3 text-sm text-muted-foreground">
 						<div className="flex items-center gap-2">
-							<span>Add/Edit live in the datatable header. Checkboxes build the compare set.</span>
+							<span>
+								Add/Edit live in the datatable header. Checkboxes build the
+								compare set.
+							</span>
 							<span>Double-click opens read-only details.</span>
 							<Badge variant="outline">
 								{compareSelectedIds.length}/3 checked
@@ -783,7 +641,9 @@ function App() {
 	);
 
 	const [apartments, setApartments] = useState(initialApartments);
-	const [selectedId, setSelectedId] = useState(initialApartments[0].id);
+	const [selectedId, setSelectedId] = useState<string | null>(
+		initialApartments[0].id,
+	);
 	const [compareOpen, setCompareOpen] = useState(false);
 	const [detailsOpen, setDetailsOpen] = useState(false);
 	const [detailsApartmentId, setDetailsApartmentId] = useState<string | null>(
@@ -927,8 +787,8 @@ function App() {
 			note: apartment.note,
 			amenities: apartment.amenities,
 			selected: apartment.selected,
-			markerX: baseApartment?.markerX ?? "50%",
-			markerY: baseApartment?.markerY ?? "50%",
+			lat: baseApartment?.lat ?? 40.7306,
+			lng: baseApartment?.lng ?? -73.9967,
 		};
 
 		setApartments((current) => {
