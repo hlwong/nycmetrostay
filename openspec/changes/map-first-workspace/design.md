@@ -114,7 +114,7 @@ Rationale:
 
 ### 4a. The property sheet is persistent but not modal
 
-Because the property sheet is a docked workspace pane rather than a modal drawer, it should not use the current focus-trap model as its default interaction contract.
+Because the property sheet is a persistent slide-over / docked workspace pane rather than a modal drawer, it should not use the current focus-trap model as its default interaction contract.
 
 The first version should assume:
 - the results pane, map, and property sheet are all reachable without modal focus trapping
@@ -165,18 +165,18 @@ Rationale:
 - Quick add is useful only if partially known apartments can be treated honestly as first-class inventory.
 - Silent background enrichment is too unreliable to be the user's primary mental model.
 
-### 6. Compare remains, but becomes an explicit task mode
+### 6. Compare remains a familiar secondary surface
 
-The current board's strongest behavior is side-by-side comparison. That should survive as `Compare selected`, entered from the workspace selection state.
+The current board's strongest behavior is side-by-side comparison. That should survive as a separate compare surface that users can enter explicitly from the workspace selection state.
 
 In the first version:
-- compare mode replaces the right sheet in-place
-- the map remains visible
-- the default compare set is curated, with an option to reveal the full board attribute set
+- compare keeps its current interaction shape rather than being redesigned alongside browse/detail
+- browse selection and compare membership remain separate
+- the map remains visible while compare is shown
 
 Rationale:
-- Compare is still critical, but it is not the right home screen.
-- This preserves the evaluation depth without forcing every browse session into matrix mode.
+- Compare is still critical, but the browse/detail rewrite should not force a second compare redesign.
+- Preserving the existing compare surface reduces risk while the new persistent slide-over establishes the primary browsing flow.
 
 ### 7. Routes and POIs are contextual, not globally on by default
 
@@ -373,6 +373,35 @@ Only surface the minimum state vocabulary needed for decision-making:
 
 Anything that sounds like backend plumbing should remain implementation detail unless it is directly required to resolve an error state.
 
+### Delivery phases
+1. **Browse/detail shell** — persistent slide-over, selection lattice, quick add, and location completeness
+2. **Map contract** — shell-scoped map data, source-state labels, Leaflet-owned rendering, and refresh scoping
+3. **Compare/POI polish** — keep the current compare surface familiar and refine nearby places / handoff actions
+
+### Workspace state lattice
+The workspace should keep five axes mostly independent:
+
+```text
+1) Selection
+2) Compare set
+3) Mode
+4) Map source state
+5) Location completeness
+```
+
+Allowed couplings:
+- selection drives the property sheet and the highlighted pin
+- compare membership does not replace selection
+- mode may replace the right pane but should preserve selection and compare membership
+- map source state may change with filters or backend sync without mutating selection
+- location completeness may say `Not on map yet` without changing map source state
+
+Forbidden couplings:
+- compare selection must not replace the selected apartment
+- filtering must not silently rewrite selection or compare membership
+- map source errors must not clear apartment selection
+- `Local preview` must not imply demo geometry
+
 ## Interaction Model
 
 ### Browse and select
@@ -543,5 +572,5 @@ Provider/domain refresh toggles should move out of the main browse shell.
 ## Open Questions
 
 - None for the current proposal scope. The key product choices for desktop v1 are now fixed:
-  - persistent right-side property sheet
-  - compare mode replaces the right sheet in-place while keeping the map visible
+  - persistent right-side property sheet / slide-over for browse and edit
+  - compare remains a separate familiar surface that users can enter explicitly from the browse shell

@@ -2,9 +2,14 @@
 
 The current frontend behaves like two competing primary products: a dense comparison board and a separate map tab. That split makes the experience feel operational and admin-heavy instead of spatial and decision-oriented. Users have to move between a spreadsheet-style board for apartment facts and a separate map surface for geography, even though the real workflow is one continuous loop: browse area, inspect a property, decide whether to keep it, then compare a small set of finalists.
 
-The next iteration should make the map the home surface, keep the apartment inventory visible in a dense left-side results pane, and use a read-first docked property sheet for drill-down. The current full board remains valuable, but only as an explicit compare mode rather than the default landing surface.
+The next iteration should make the map the home surface, keep the apartment inventory visible in a dense left-side results pane, and use a read-first slide-over / docked property sheet for drill-down. The current full board remains valuable, but only as an explicit compare surface rather than the default landing surface.
 
-Scope note: the workspace should keep user-facing language intent-based and lightweight; internal cache, reconciliation, and shell/map plumbing concepts should stay hidden unless they are needed to explain an error or stale state. The map state labels should stay aligned with the shell contract: `Active`, `Filtered view`, `Local preview`, and `No backend snapshot`.
+Scope note: the workspace should keep user-facing language intent-based and lightweight; internal cache, reconciliation, and shell/map plumbing concepts should stay hidden unless they are needed to explain an error or stale state. Add/edit should live in a persistent slide-over or docked sheet. Compare should remain a familiar secondary surface for now rather than being redesigned alongside browse/detail. The map state labels should stay aligned with the shell contract: `Active`, `Filtered view`, `Local preview`, and `No backend snapshot`.
+
+Recommended delivery order:
+1. Freeze the browse/detail slide-over and selection lattice.
+2. Land the map contract and source-state labels.
+3. Polish compare and POI details on top of the stable shell.
 
 ## What Changes
 
@@ -13,12 +18,12 @@ Scope note: the workspace should keep user-facing language intent-based and ligh
 - Introduce a persistent right-side docked property sheet for the selected apartment.
 - Treat the current shared apartment dataset as the canonical source for results rows, property sheets, compare state, and map selection.
 - Treat map DTO data as enrichment only for pins, routes, POIs, and location context.
-- Make apartment drill-down read-first, with edit as an explicit mode switch instead of the default interaction.
+- Make apartment drill-down read-first in a persistent slide-over, with edit as an explicit mode switch instead of the default interaction.
 - Make quick-added apartments first-class immediately, with explicit pending states for missing map, commute, and nearby-place context instead of implying enrichment is already complete.
 - Add a compact nearby-places table inside the property sheet's `Location` section for the selected apartment.
 - Define nearby-place rows in v1 from the existing raw POI contract instead of implying richer provider semantics such as ratings or routed walk times.
 - Reduce the default results-row payload so address, workflow, rent, beds/baths, commute, and best score stay primary while source/provenance and confidence remain secondary.
-- Replace the current full-board home screen with an explicit `Compare selected` mode that keeps the map visible and reuses the board's strongest side-by-side evaluation logic.
+- Keep the current compare workflow largely intact while preserving the option to enter it explicitly from the browse shell.
 - Add a lightweight quick-add flow with `address` required and `listingUrl`, `rent`, `bedrooms`, and `bathrooms` optional.
 - Keep route and POI overlays contextual to the selected apartment instead of always-on global clutter.
 - Make POI surfaces support Google Maps handoff for selected nearby places.

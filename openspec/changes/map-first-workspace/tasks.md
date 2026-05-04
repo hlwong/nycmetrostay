@@ -1,3 +1,9 @@
+## 0. Delivery gates
+
+- [ ] 0.1 Freeze the browse/detail slide-over and selection lattice before compare or POI polish work starts.
+- [ ] 0.2 Land the map contract and source-state labels before compare redesign or map polish expands further.
+- [ ] 0.3 Keep the current compare surface familiar while the browse/detail and map-contract phases land.
+
 ## 1. Shell and state model
 
 - [x] 1.1 Replace the top-level board/map tab split with a three-pane desktop workspace shell.
@@ -44,20 +50,21 @@
 ## 6. Compare mode
 
 - [x] 6.1 Add an explicit `Compare selected` entry point for small selected sets.
-- [x] 6.2 Replace the right-side property sheet with compare mode in-place while keeping the map visible.
-- [ ] 6.3 Start compare mode with a curated subset of rows and allow expansion to the full comparison attribute set.
+- [x] 6.2 Keep the current compare surface separate from the browse/property-sheet slide-over.
+- [ ] 6.3 Start compare mode with a curated subset of rows and allow expansion to the full comparison attribute set within the existing compare surface.
 
 ## 7. Regression coverage
 
 - [ ] 7.1 Add tests for row/pin/property-sheet synchronization.
 - [x] 7.2 Add tests for quick-add with partial apartment data.
 - [ ] 7.3 Add tests for apartments without coordinates remaining visible in the results pane.
-- [ ] 7.4 Add tests for compare-mode entry, in-place replacement of the property sheet, and exit behavior.
+- [ ] 7.4 Add tests for compare entry, the existing compare surface, and exit behavior without collapsing the browse/property-sheet slide-over.
 - [ ] 7.5 Add tests for property-sheet nearby-place rows, `Show on map`, and Google Maps POI handoff behavior.
 - [ ] 7.6 Add tests that browse rows keep primary and secondary metadata separated, and that quick-add unknown values remain explicit rather than rendering as false precision.
 - [ ] 7.7 Add tests that focused apartment state and compare-set state remain distinct.
 - [x] 7.8 Add tests for non-modal property-sheet keyboard behavior and transient overlay dismissal order.
 - [ ] 7.9 Add tests for the explicit compare affordance and for supported desktop-width layout behavior.
+- [ ] 7.10 Add tests that selection, compare membership, mode, map source state, and location completeness stay distinct across browse, filter, preview, and compare flows.
 
 ## 8. Verify
 
@@ -76,6 +83,7 @@
 [x] 9.4 Compare selection keeps the most recent 3 checked apartments; checking a 4th drops the oldest selection (FIFO queue).
 [x] 9.5 Add and edit use one sheet with an explicit mode switch, exposed from the selected apartment sheet header.
 [x] 9.5a Row-menu `Edit` shortcuts are removed in v1 so the sheet header remains the only edit entry point.
+[x] 9.10 Selection, compare membership, mode, map source state, and location completeness remain separate axes and do not silently rewrite one another.
 
 ### Can defer
 

@@ -23,6 +23,24 @@ The system SHALL present the primary desktop apartment workspace as a three-pane
 - **THEN** the focused apartment continues to drive the property sheet and contextual map overlays
 - **AND THEN** compare-set membership remains a separate state from focused browsing context
 
+### Requirement: The workspace keeps selection, compare, mode, map source, and location state distinct
+The system SHALL keep apartment selection, compare-set membership, UI mode, map source state, and location completeness as separate user-facing concepts.
+
+#### Scenario: Compare selection does not replace browse selection
+- **WHEN** the user adds apartments to the compare set
+- **THEN** the currently selected apartment remains selected for browsing
+- **AND THEN** compare membership changes only the compare set
+
+#### Scenario: Filtering does not silently rewrite selection
+- **WHEN** the user applies or clears filters
+- **THEN** the workspace updates the results pane and map labels
+- **AND THEN** it does not silently mutate compare membership or swap the selected apartment unless the selection is no longer renderable
+
+#### Scenario: Location completeness remains separate from map source state
+- **WHEN** an apartment lacks coordinates
+- **THEN** the workspace shows that apartment as `Not on map yet`
+- **AND THEN** the map source label still reflects the current source state such as `Active`, `Filtered view`, `Local preview`, or `No backend snapshot`
+
 ### Requirement: The results pane shows dense apartment browse rows
 The system SHALL render apartments in a dense results pane using compact browse rows rather than the full comparison matrix.
 
@@ -172,25 +190,25 @@ The system SHALL provide a compact nearby-places table inside the selected apart
 - **THEN** nearby places are presented as part of the selected apartment's property sheet
 - **AND THEN** the workspace does not add a separate persistent POI pane or global POI table for all apartments
 
-### Requirement: Compare mode is explicit and secondary to browsing
-The system SHALL preserve side-by-side comparison as an explicit compare workflow instead of the default home screen.
+### Requirement: Compare workflow remains explicit and familiar
+The system SHALL preserve side-by-side comparison as a separate workflow that users can enter explicitly from the browse shell without folding it into the property-sheet slide-over.
 
-#### Scenario: Compare mode is entered from selected apartments
+#### Scenario: Compare can be entered from selected apartments
 - **WHEN** the user selects a small set of apartments and activates `Compare selected`
-- **THEN** the workspace enters compare mode for that selected set
-- **AND THEN** compare mode does not require returning to a separate board home screen
+- **THEN** the workspace opens the existing compare surface for that set
+- **AND THEN** the browse/property-sheet slide-over remains a separate concern
 
-#### Scenario: Compare selection does not replace focused browsing context
-- **WHEN** the user adds or removes apartments from the compare set before entering compare mode
-- **THEN** that action does not implicitly replace the currently focused apartment
-- **AND THEN** the property sheet and contextual map overlays continue to reflect the focused apartment until compare mode is entered
+#### Scenario: Compare selection does not replace browse selection
+- **WHEN** the user adds or removes apartments from the compare set before entering compare
+- **THEN** that action does not replace the currently selected apartment
+- **AND THEN** browse context remains intact until compare is explicitly opened
 
-#### Scenario: Compare mode replaces the property sheet in-place
-- **WHEN** compare mode is active
-- **THEN** it replaces the right-side property sheet in-place
-- **AND THEN** the map remains visible while the user compares apartments
+#### Scenario: Compare surface stays close to the current workflow
+- **WHEN** compare is active
+- **THEN** it uses the current compare interaction pattern instead of introducing a new compare-specific redesign in this change
+- **AND THEN** the map remains visible when the compare surface is shown
 
-#### Scenario: Compare mode begins with a curated subset of rows
-- **WHEN** compare mode opens
-- **THEN** it starts with a curated subset of the most decision-relevant rows
-- **AND THEN** the user can expand to the full attribute set if needed
+#### Scenario: Compare can still start with a curated subset
+- **WHEN** compare opens
+- **THEN** it may start with a curated subset of the most decision-relevant rows
+- **AND THEN** the user can expand as needed without changing browse selection
