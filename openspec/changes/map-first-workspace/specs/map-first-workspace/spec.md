@@ -100,6 +100,27 @@ The system SHALL synchronize results selection, map selection, and property-shee
 - **THEN** it still appears in the results pane and property sheet
 - **AND THEN** the workspace explains that the apartment is not yet shown on the map rather than omitting it from the inventory
 
+### Requirement: The sidebar search text field filters results locally
+The system SHALL provide a text-based search field in the sidebar that filters the results pane against apartment address, neighborhood, and building name. The search SHALL be local-only (no backend API call) and SHALL apply in addition to all other active filters (bedrooms, cost range, amenities, transit, exclusions).
+
+When the search field is empty, the application SHALL remove the text filter and restore all apartments that match the remaining active filters.
+
+#### Scenario: Typing a neighborhood narrows results
+- **WHEN** a user types a neighborhood name (e.g. "Williamsburg") into the sidebar search field
+- **THEN** the application filters the results pane to only those apartments whose address, neighborhood, or building name contains the search string
+
+#### Scenario: Clearing the search field restores the full filtered list
+- **WHEN** a user has typed text into the search field and then clears it (empty string)
+- **THEN** the application removes the text filter and restores all apartments that match the remaining active filters
+
+#### Scenario: Search applies alongside all other filters
+- **WHEN** a user has active filters (e.g. 1BR, $3,300–$5,200) and also types a search string
+- **THEN** the application intersects the search results with the filter results, showing only apartments that satisfy both
+
+#### Scenario: Search does not affect map-source state labels
+- **WHEN** the user applies a text search filter
+- **THEN** the map viewport label reflects the filtered view (e.g. "Filtered view") consistently with other filter types
+
 ### Requirement: Routes and POIs are contextual overlays
 The system SHALL keep route and POI overlays contextual to apartment selection instead of rendering them as always-on global map clutter.
 

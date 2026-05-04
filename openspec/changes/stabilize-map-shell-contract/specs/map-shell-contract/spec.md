@@ -30,18 +30,40 @@ The system SHALL scope map-data API reads to the current shell apartment IDs and
 - **THEN** the frontend treats the response as a contract failure
 - **AND THEN** the frontend invalidates the map cache and does not render the unexpected apartment
 
+### Requirement: Map viewport labels reflect filter/sort state consistently
+The system SHALL display an explicit label on the map viewport that tells the user the current state of the results filter. The label SHALL use these values:
+
+- **"Active"** — no filters or search applied, all shell apartments visible
+- **"Filtered view"** — one or more filters active (bedrooms, cost range, amenities, transit, exclusions, or search text)
+- **"Local preview"** — map is rendering from local shell data without backend sync (defined in the three-state policy)
+- **"No backend snapshot"** — backend returned empty map data for the current apartment set (defined in the three-state policy)
+
+The label SHALL update whenever any filter, search, or sort state changes.
+
+#### Scenario: Applying a filter updates the viewport label
+- **WHEN** a user applies any filter (bedrooms, cost, amenities, transit, exclusions, or search text)
+- **THEN** the map viewport label changes from "Active" to "Filtered view"
+
+#### Scenario: Clearing all filters restores the Active label
+- **WHEN** a user clears all active filters and search text
+- **THEN** the map viewport label returns to "Active"
+
+#### Scenario: Sorting does not change the filter label
+- **WHEN** a user changes sort order (featured, price, score) without applying filters
+- **THEN** the map viewport label remains "Active" (sorting is not filtering)
+
 ### Requirement: Map source state follows a three-state policy
 The system SHALL distinguish between local shell preview, empty backend map state, and invalid divergent cache state.
 
 #### Scenario: Local-only shell apartments appear as a preview map
 - **WHEN** the board is running from cached or demo shell apartments and some of those apartments have coordinates
 - **THEN** the map renders only those current shell apartments as a local preview
-- **AND THEN** the UI labels the map as a local or disconnected preview
+- **AND THEN** the UI labels the map as `Local preview`
 - **AND THEN** backend map refresh actions are disabled or explained as unavailable for that state
 
 #### Scenario: Empty backend map response stays explicit for API-backed shell state
 - **WHEN** the shell apartment set is API-backed and `GET /api/map-data` returns an empty list for the current session
-- **THEN** the UI shows an explicit "no backend map snapshot" state
+- **THEN** the UI shows an explicit `No backend snapshot` state
 - **AND THEN** the UI does not replace that state with shell-derived preview geometry or unrelated hard-coded apartment geometry
 
 #### Scenario: Divergent cached map state is invalidated
@@ -94,7 +116,7 @@ The system SHALL surface backend map-data mismatch and refresh failures explicit
 
 #### Scenario: Empty backend map data after refresh does not promote unrelated demo geometry
 - **WHEN** a successful refresh is followed by `GET /api/map-data` returning an empty list
-- **THEN** the UI reports that no backend map snapshot exists for the current apartment set
+- **THEN** the UI reports that `No backend snapshot` exists for the current apartment set
 - **AND THEN** the map does not silently swap to unrelated demo apartments
 
 #### Scenario: Runtime payload validation rejects malformed map data

@@ -36,12 +36,12 @@ In the live repro, those layers diverged: the board shell contained apartments `
 
 **Decision: Use a three-state map policy instead of one generic fallback**
 - When the shell is running from cached/demo apartments, the map may render a local preview from those same shell apartments if they have coordinates.
-- When the shell is API-backed and `GET /api/map-data` returns an empty list, the frontend should show an explicit "no backend map snapshot" state rather than any synthetic fallback geometry.
+- When the shell is API-backed and `GET /api/map-data` returns an empty list, the frontend should show an explicit `No backend snapshot` state rather than any synthetic fallback geometry.
 - When cached map IDs diverge from shell apartment IDs, the map cache is invalid and must be dropped before render.
 - Alternatives considered:
   - Keep the current hard-coded map demo set: rejected because it creates foreign IDs and fake geometry.
   - Disable the map whenever backend map data is empty: rejected because local-only shell sessions can still have valid coordinates worth previewing.
-  - Always derive fallback from the shell regardless of source mode: rejected because it hides the distinction between "local preview" and "no backend map snapshot."
+  - Always derive fallback from the shell regardless of source mode: rejected because it hides the distinction between `Local preview` and `No backend snapshot`.
 
 **Decision: Replace the custom overlay portal with Leaflet-owned layers**
 - Apartment pins should use Leaflet markers or `divIcon` markers.
@@ -97,6 +97,23 @@ In the live repro, those layers diverged: the board shell contained apartments `
 - Alternatives considered:
   - Rely on duplicated TypeScript interfaces alone: rejected because compile-time types do not protect runtime JSON.
   - Accept partially malformed payloads and render what survives: rejected because silent partial acceptance hides contract drift.
+
+## UX guardrails
+
+The frontend should use plain-language states for normal users and reserve implementation detail for error/debug paths.
+
+Preferred user-facing terms:
+- `Active`
+- `Filtered view`
+- `Local preview`
+- `No backend snapshot`
+- `Showing previous radius`
+
+Avoid surfacing these directly unless a failure state requires it:
+- cache identity sets
+- reconciliation metadata
+- requested / missing apartment IDs
+- shell/map contract language
 
 ## Risks / Trade-offs
 

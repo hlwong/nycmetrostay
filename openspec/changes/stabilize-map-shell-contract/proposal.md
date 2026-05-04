@@ -2,6 +2,8 @@
 
 The current map tab can drift away from the board's canonical apartment state. In the live repro, the board loaded a fallback snapshot with apartment IDs `1` and `2`, while the map tab reused cached/demo geometry for IDs `101` through `104`, causing drawer opens to fail, refresh calls to hit nonexistent backend rows, and POIs/routes to appear detached from the current workbench.
 
+Scope note: keep the user-facing map vocabulary intent-based and lightweight. Terms like `Active`, `Filtered view`, `Local preview`, and `No backend snapshot` are fine for the UI, but cache identity, reconciliation, and shell/map plumbing should stay internal unless needed to explain an error or stale state.
+
 ## What Changes
 
 - Treat the App shell apartment list as the canonical identity set for board, map, and drawer interactions.
@@ -12,6 +14,7 @@ The current map tab can drift away from the board's canonical apartment state. I
 - Surface explicit empty-map and backend-mismatch states instead of silently replacing them with unrelated demo geometry.
 - Clarify the provider boundary explicitly: the frontend map surface remains Leaflet/OSM, while any Google Maps API key is backend-only and currently limited to commute Directions calls rather than frontend map rendering.
 - Add regression coverage for stale map cache divergence, shell-scoped `GET /api/map-data` responses, reconciliation failures, and map-to-drawer interaction paths.
+- Keep provider and state terminology hidden from end users unless it is required to explain an error, stale preview, or missing snapshot.
 
 **Non-goals:**
 - No Google Maps migration in this change.

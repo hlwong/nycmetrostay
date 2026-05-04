@@ -3,6 +3,7 @@
 - [ ] 1.1 Update `backend/internal/models/models.go`, `backend/internal/data/store.go`, and `backend/internal/app/server.go` so `GET /api/map-data` accepts the current shell apartment IDs, returns only requested apartments, and reports reconciliation metadata such as `requestedApartmentIds` and `missingApartmentIds`.
 - [ ] 1.2 Update `frontend/src/api.ts`, `frontend/src/hooks/useMapData.ts`, and `frontend/src/map/map-data-cache.ts` so map-data payloads are runtime-validated, cached snapshots store their shell apartment identity set, and the map follows the three-state policy: local shell preview, explicit empty backend map state, or invalidated divergent cache.
 - [ ] 1.3 Update `frontend/src/hooks/useApartments.ts`, `frontend/src/App.tsx`, and `frontend/src/components/ApartmentDrawer.tsx` so map-origin refresh actions target only canonical shell apartment IDs with the `map_data` domain, are disabled or relabeled in local-only shell mode, and surface reconciliation failures or `not found` responses explicitly.
+- [ ] 1.4 Update the map viewport label component so it reflects filter/sort state: "Active" when no filters, "Filtered view" when any filter/search is applied, and "Local preview" or "No backend snapshot" per the three-state policy.
 
 ## 2. Leaflet-owned rendering
 

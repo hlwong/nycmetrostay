@@ -324,6 +324,55 @@ Rationale:
 - This preserves honesty in the location contract.
 - Raw POI rows and apartment-level location summaries should not be conflated.
 
+## UX pressure test and terminology guardrails
+
+The workspace should stay legible to users by favoring intent-based language over internal model language.
+
+### Keep
+- sidebar filters
+- results pane
+- row click selects apartment
+- map pin click selects apartment
+- read-first property sheet
+- explicit edit mode
+- quick-add flow
+- compare mode for a small set
+- "Focus this apartment"
+- "Show on map"
+
+### Rename
+- `Commute scenario` -> `Commute`
+- `Not configured` -> `Not set`
+- `Display-only POI context` -> `Nearby places`
+- `Context-only POIs` -> `Nearby places`
+- `Scoring-critical POIs` -> `Counts toward score`
+- `Cached context` -> `Showing previous radius`
+- `Compare selected` can remain the explicit action name; `Compare` is acceptable as the compact button label
+
+### Stable state labels
+- `Active`
+- `Filtered view`
+- `Local preview`
+- `No backend snapshot`
+
+### Hide
+- cache identity sets
+- reconciliation metadata
+- requested / missing apartment IDs
+- legacy payload fallback language
+- shell / map contract language
+- scoring-vs-display cache mechanics
+
+### Principle
+Only surface the minimum state vocabulary needed for decision-making:
+- selected
+- compared
+- editing
+- previewing
+- showing previous radius
+
+Anything that sounds like backend plumbing should remain implementation detail unless it is directly required to resolve an error state.
+
 ## Interaction Model
 
 ### Browse and select
@@ -445,18 +494,21 @@ Advanced filters:
 
 ### Must decide before backend
 
-- Sidebar search remains local-only unless the browse shell explicitly opts into cached search or backend search.
-- Cost uses a 100-step range slider, with typed input allowed only if it does not create a second control grammar.
-- Secondary filters must be either real or removed; no decorative controls remain in the sidebar.
-- Compare selection keeps the last 3 rows at most, and overflow behavior must be explicit.
-- Add and edit should be resolved as either one sheet or two separate flows before backend coupling.
+These decisions are now frozen:
 
-### Can defer
-
-- Quick-add required fields and duplicate-handling behavior can be finalized after the core add/edit shape is locked.
-- Map utility actions (`Recenter`, `Toggle pins`, map click, hover) can be tightened after the primary search and compare paths are frozen.
-- `Save filter set` needs a persistence decision before it can become a contract, but it can wait behind the higher-priority browse decisions.
-- Export should remain deferred unless the first pass can define a stable format and destination.
+- Sidebar search is local-only against the current cached apartment list.
+- Cost is a 100-step slider with no typed input in v1.
+- Bedrooms, cost, sort, and the secondary filter groups are all real controls; nothing decorative remains in the sidebar.
+- Compare selection keeps the most recent 3 checked apartments. Checking a 4th drops the oldest selection.
+- Add and edit use one sheet with an explicit mode switch, exposed from the selected apartment sheet header.
+- Row-menu `Edit` shortcuts are not part of v1; they create a second competing entry point and should be removed.
+- Add apartment requires only `address`; duplicate addresses are rejected before save.
+- `Recenter` centers the selected apartment when one exists, otherwise it fits the filtered set.
+- `Toggle pins` hides unselected pins and leaves the selected apartment visible.
+- Clicking the blank map clears selection.
+- Hovering a pin shows only a lightweight preview.
+- `Save filter set` persists locally in the browser for now.
+- Export remains deferred in v1.
 
 ## Data Contract Notes
 

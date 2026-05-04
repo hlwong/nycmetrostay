@@ -11,6 +11,7 @@
 - [x] 2.3 Keep apartments without coordinates visible and selectable in the results pane.
 - [ ] 2.4 Add resizable or collapsible desktop behavior for the results pane without removing it from the default layout.
 - [x] 2.5 Use an explicit compare toggle affordance in rows instead of a generic checkbox selection pattern.
+- [ ] 2.6 Apply the agreed keep / rename / hide terminology to the results pane, property sheet, compare mode, and POI labels so the UI stays intent-based rather than implementation-based.
 
 ## 3. Property sheet and edit mode
 
@@ -68,15 +69,17 @@
 
 ### Must decide before backend
 
-- [ ] 9.1 Decide whether sidebar search is local-only, cached search, or backend search.
-- [ ] 9.2 Decide whether cost stays a 100-step slider with typed input or slider-only.
-- [ ] 9.3 Decide which secondary filters are real, which are decorative, and whether they persist.
-- [ ] 9.4 Decide the compare overflow rule when a 4th apartment is checked.
-- [ ] 9.5 Decide whether add and edit share one sheet or remain separate flows.
+[x] 9.1 Sidebar search is local-only against the current cached apartment list.
+[x] 9.1a Clearing the search field (empty string) SHALL restore all apartments matching remaining active filters.
+[x] 9.2 Cost is a 100-step slider with no typed input in v1.
+[x] 9.3 Bedrooms, cost, sort, and secondary filter groups are all real controls.
+[x] 9.4 Compare selection keeps the most recent 3 checked apartments; checking a 4th drops the oldest selection (FIFO queue).
+[x] 9.5 Add and edit use one sheet with an explicit mode switch, exposed from the selected apartment sheet header.
+[x] 9.5a Row-menu `Edit` shortcuts are removed in v1 so the sheet header remains the only edit entry point.
 
 ### Can defer
 
-- [ ] 9.6 Decide the required field set and duplicate-handling rule for add apartment.
-- [ ] 9.7 Decide what `Recenter`, `Toggle pins`, map click, and hover each do.
-- [ ] 9.8 Decide whether `Save filter set` is local-only or persisted.
-- [ ] 9.9 Decide whether export belongs in v1 and, if so, what format it emits.
+[x] 9.6 Add apartment requires only `address`; duplicate addresses are rejected before save.
+[x] 9.7 `Recenter` centers the selected apartment when one exists, otherwise it fits the filtered set; `Toggle pins` hides unselected pins; blank-map click clears selection; pin hover shows only a lightweight preview.
+[x] 9.8 `Save filter set` persists locally in the browser for now.
+[x] 9.9 Export remains deferred in v1.

@@ -4,6 +4,8 @@ The current frontend behaves like two competing primary products: a dense compar
 
 The next iteration should make the map the home surface, keep the apartment inventory visible in a dense left-side results pane, and use a read-first docked property sheet for drill-down. The current full board remains valuable, but only as an explicit compare mode rather than the default landing surface.
 
+Scope note: the workspace should keep user-facing language intent-based and lightweight; internal cache, reconciliation, and shell/map plumbing concepts should stay hidden unless they are needed to explain an error or stale state. The map state labels should stay aligned with the shell contract: `Active`, `Filtered view`, `Local preview`, and `No backend snapshot`.
+
 ## What Changes
 
 - Replace the top-level board/map tab split with a map-first desktop workspace.
@@ -20,6 +22,7 @@ The next iteration should make the map the home surface, keep the apartment inve
 - Add a lightweight quick-add flow with `address` required and `listingUrl`, `rent`, `bedrooms`, and `bathrooms` optional.
 - Keep route and POI overlays contextual to the selected apartment instead of always-on global clutter.
 - Make POI surfaces support Google Maps handoff for selected nearby places.
+- Pressure-test the UX wording so the workspace uses plain-language labels like `Commute`, `Nearby places`, `Compare selected`, and `Local preview` instead of surfacing implementation details.
 
 ## Non-goals
 
