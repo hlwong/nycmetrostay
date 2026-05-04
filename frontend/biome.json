@@ -42,6 +42,11 @@
             "arrowParentheses": "asNeeded"
         }
     },
+    "css": {
+        "parser": {
+            "tailwindDirectives": true
+        }
+    },
     "files": {
         "ignoreUnknown": true
     }
