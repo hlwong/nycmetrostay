@@ -63,5 +63,5 @@
 
 ## 7. Commit
 
-- [ ] 7.1 Commit all artifacts and QA report with `test(frontend): backfill QA coverage for sidebar, workspace, compare sheet, and cross-cutting surfaces`
-- [ ] 7.2 Update `TODO.md` with shipped reference
+- [x] 7.1 Commit all artifacts and QA report with `test(frontend): backfill QA coverage for sidebar, workspace, compare sheet, and cross-cutting surfaces`
+- [x] 7.2 Update `TODO.md` with shipped reference
