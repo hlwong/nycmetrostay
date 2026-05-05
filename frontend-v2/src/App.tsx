@@ -3,8 +3,8 @@ import { toast } from "sonner"
 
 import { ApartmentDataTable } from "@/components/apartment-data-table"
 import { AppSidebar } from "@/components/app-sidebar"
-import { SectionCards } from "@/components/section-cards"
 import { MapViewport } from "@/components/map/MapViewport"
+import { SectionCards } from "@/components/section-cards"
 import { SiteHeader } from "@/components/site-header"
 import { Collapsible } from "@/components/ui/collapsible"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
@@ -207,7 +207,8 @@ function App() {
 
     // --- Apartment CRUD handlers (T4.1: now using hook's saveApartment) ---
 
-    function handleSaveApartment(apartment: ApartmentInput) {
+    // G6/G7: Async save with rollback — toasts reflect actual API outcome
+    async function handleSaveApartment(apartment: ApartmentInput) {
         const normalizedAddress = apartment.address.trim().toLowerCase()
         const duplicate = apartmentList.some(current => {
             if (current.id === apartment.id) return false
@@ -219,7 +220,7 @@ function App() {
             return
         }
 
-        workspace.actions.saveApartment({
+        const result = await workspace.actions.saveApartment({
             id: apartment.id,
             address: apartment.address,
             neighborhood: apartment.neighborhood,
@@ -234,6 +235,11 @@ function App() {
             amenities: apartment.amenities,
             selected: apartment.selected
         })
+
+        if (!result.success) {
+            toast.error(result.error ?? "Failed to save apartment.")
+            return
+        }
 
         // If the saved apartment was marked as selected, switch to it
         if (apartment.selected) {

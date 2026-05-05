@@ -1,5 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { loadApartments, saveApartmentWithResult } from "@/api/client"
 import type { Apartment, BedroomFilter, SortFilter } from "@/types"
+import type {
+    ApartmentCreateRequest,
+    ApartmentUpdateRequest
+} from "@/types/backend"
 
 const FILTER_STORAGE_KEY = "frontend-v2:workspace-filters"
 
@@ -266,10 +271,6 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
         fallbackData.length > 0 ? fallbackData : []
     )
 
-    useEffect(() => {
-        if (allApartments && allApartments.length > 0) return
-    }, [])
-
     const priceRangeBounds = useMemo(
         () => getPriceBounds(apartments),
         [apartments]
@@ -300,30 +301,47 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
     >(savedFilters.selectedExclusionFilters)
 
     // T3.1: Lifecycle state (idle → loading → loaded + optional error)
-    const [status, setStatus] = useState<HookStatus>(
-        apartments.length > 0 ? "loaded" : "loading"
-    )
+    const [status, setStatus] = useState<HookStatus>("idle")
     const [error, setError] = useState<string>()
 
+    // G2: API loading — attempt real data on mount, fall back to provided mock data
     useEffect(() => {
-        if (allApartments && allApartments.length > 0) return // already provided, skip fetch
-        if (status === "loaded") return // already fetched
+        if (status !== "idle") return
 
+        let cancelled = false
         setStatus("loading")
 
-        // In a later phase this would call loadApartments() from api/client.ts
-        if (apartments.length > 0) {
-            setStatus("loaded")
-        } else {
-            setError(
-                "No apartments available — both API and fallback returned empty."
-            )
-            setStatus("loaded")
-        }
-    }, [allApartments, status]) // eslint-disable-line react-hooks/exhaustive-deps
+        loadApartments()
+            .then(result => {
+                if (cancelled) return
+                if (result.source === "api") {
+                    setApartments(result.apartments as unknown as Apartment[])
+                } else if (apartments.length === 0 && allApartments?.length) {
+                    // API returned demo data — use provided fallback
+                    setApartments(allApartments)
+                }
+                setStatus("loaded")
+            })
+            .catch(() => {
+                if (cancelled) return
+                // Network unreachable — keep whichever data we already have
+                if (apartments.length === 0 && allApartments?.length) {
+                    setApartments(allApartments)
+                } else if (apartments.length === 0) {
+                    setError("Failed to load apartments.")
+                }
+                setStatus("loaded")
+            })
 
+        return () => {
+            cancelled = true
+        }
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [status, allApartments, apartments.length])
+
+    // Show apartments during loading if we already have seed data (avoids flash of empty state)
     const effectiveApartments =
-        status === "idle" || status === "loading" ? [] : apartments
+        status === "loaded" || apartments.length > 0 ? apartments : []
 
     // T3.3: Return empty arrays during idle/loading; real data only in loaded state
     const filteredApartments = useMemo(() => {
@@ -362,19 +380,28 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
 
     const medianRent = getMedianRent(filteredApartments)
 
+    // Snapshot ref for rollback on save failure (G7)
+    const apartmentsSnapshotRef = useRef<Apartment[]>([])
+
     // T4.1: Mutation actions (moved from App.tsx)
+    // G6/G7: isNew-aware with optimistic rollback — calls API, reverts on failure
     const saveApartment = useCallback(
-        (newApt: Omit<Apartment, "lat" | "lng" | "id"> & { id?: string }) => {
+        async (
+            newApt: Omit<Apartment, "lat" | "lng" | "id"> & { id?: string }
+        ): Promise<{ success: boolean; error?: string }> => {
+            // Snapshot current state for rollback
+            apartmentsSnapshotRef.current = apartments
+            const isNew = !newApt.id
+
+            // Optimistic update
             setApartments(current => {
                 if (newApt.id) {
-                    // Update existing apartment by ID
                     return current.map(item =>
                         item.id === newApt.id
                             ? ({ ...item, ...newApt } as Apartment)
                             : item
                     )
                 }
-                // Create new apartment — generate ID and add defaults for lat/lng
                 const nextApartment: Apartment = {
                     ...(newApt as Record<string, unknown>),
                     id: `${String(newApt.address)
@@ -387,8 +414,83 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
                 } as Apartment
                 return [nextApartment, ...current]
             })
+
+            // G6: Attempt API save with isNew routing (POST vs PATCH)
+            // G8 (type drift) blocks full wiring — map legacy fields → backend fields
+            try {
+                const apiBody: ApartmentCreateRequest | ApartmentUpdateRequest =
+                    {
+                        addressInput: newApt.address,
+                        listingUrl: "",
+                        rent: newApt.rent || undefined,
+                        shortNote: newApt.note || undefined
+                    }
+                const result = await saveApartmentWithResult(apiBody, isNew)
+
+                if (result.source === "api") {
+                    // Server responded — replace optimistic data with server version
+                    setApartments(current => {
+                        const serverApt = result.apartment as Record<
+                            string,
+                            unknown
+                        >
+                        if (isNew) {
+                            // New apartment: find by generated ID and replace
+                            // (Server ID is numeric; keep legacy string ID for now — see G8)
+                            const generatedId =
+                                newApt.id ??
+                                `${String(newApt.address)
+                                    .toLowerCase()
+                                    .replace(/[^a-z0-9]+/g, "-")
+                                    .replace(
+                                        /^-+|-+$/g,
+                                        ""
+                                    )}-${Date.now().toString(36)}`
+                            return current.map(item =>
+                                item.id === generatedId
+                                    ? ({
+                                          ...item,
+                                          address:
+                                              (serverApt.addressInput as string) ??
+                                              item.address,
+                                          rent:
+                                              (serverApt.rent as number) ??
+                                              item.rent
+                                      } as Apartment)
+                                    : item
+                            )
+                        }
+                        // Update: find by address (legacy string ID won't match numeric backend ID)
+                        return current.map(item =>
+                            item.id === newApt.id ||
+                            item.address.trim().toLowerCase() ===
+                                newApt.address.trim().toLowerCase()
+                                ? ({
+                                      ...item,
+                                      address:
+                                          (serverApt.addressInput as string) ??
+                                          item.address,
+                                      rent:
+                                          (serverApt.rent as number) ??
+                                          item.rent
+                                  } as Apartment)
+                                : item
+                        )
+                    })
+                    return { success: true }
+                }
+
+                // API returned demo data (backend unreachable) — keep optimistic update
+                return { success: true }
+            } catch (err) {
+                // G7: Rollback on failure — revert to snapshot
+                const message =
+                    err instanceof Error ? err.message : "Save failed"
+                setApartments(apartmentsSnapshotRef.current)
+                return { success: false, error: message }
+            }
         },
-        []
+        [apartments]
     )
 
     const openAddApartment = useCallback(() => {
