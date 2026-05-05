@@ -1,4 +1,4 @@
-import { useMemo, useRef } from "react"
+import { useEffect, useMemo, useRef } from "react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -156,9 +156,47 @@ export function MapViewport({
         onSelectApartment(null)
     }
 
+    // Click-timing refs for single/double-click detection
+    const lastClickTimeRef = useRef<Record<string, number>>({})
+    const pendingTimerRef = useRef<
+        Record<string, ReturnType<typeof setTimeout>>
+    >({})
+
     function handlePinClick(apartmentId: string) {
-        onSelectApartment(apartmentId)
+        const now = Date.now()
+        const lastTime = lastClickTimeRef.current[apartmentId] ?? 0
+        const gap = now - lastTime
+
+        if (gap > 300) {
+            // Single click — select the apartment
+            onSelectApartment(apartmentId)
+            lastClickTimeRef.current[apartmentId] = now
+
+            // Schedule cleanup to reset after gap window closes
+            const timer = window.setTimeout(() => {
+                delete lastClickTimeRef.current[apartmentId]
+            }, 320)
+            pendingTimerRef.current[apartmentId] = timer
+        } else if (gap <= 300) {
+            // Double click — open view mode
+            if (pendingTimerRef.current[apartmentId]) {
+                clearTimeout(pendingTimerRef.current[apartmentId])
+                delete pendingTimerRef.current[apartmentId]
+            }
+            onOpenViewMode?.(apartmentId)
+            lastClickTimeRef.current[apartmentId] = now
+            window.setTimeout(() => {
+                delete lastClickTimeRef.current[apartmentId]
+            }, 320)
+        }
     }
+
+    // Clean up pending timers on unmount
+    useEffect(() => {
+        return () => {
+            Object.values(pendingTimerRef.current).forEach(clearTimeout)
+        }
+    }, [])
 
     function handleRecenter() {
         onRecenter()
@@ -203,10 +241,7 @@ export function MapViewport({
                                         }
                                         eventHandlers={{
                                             click: () =>
-                                                handlePinClick(item.id),
-                                            dblclick: () => {
-                                                onOpenViewMode?.(item.id)
-                                            }
+                                                handlePinClick(item.id)
                                         }}
                                     />
                                 )
