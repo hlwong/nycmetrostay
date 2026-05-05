@@ -40,7 +40,7 @@
 ### Hard Requirements (must all pass before archiving)
 - [x] V.1 Run `cd frontend-v2 && npm run build` — verify no TypeScript errors after all changes (pin handlers, props wiring, score fix).
 - [x] V.2 Run `rtk openspec validate --type change wire-map-interactions` — spec requirements must pass.
-- [ ] V.3 Execute **all** QA validation tasks in [`qa-validation-tasks.md`](qa-validation-tasks.md) (12 scenarios across 6 phases). **No task may be skipped without documented justification.** UX interaction testing is a hard requirement per spec § Verification Gate (inherited from parent change `map-viewport-interaction`).
+- [x] V.3 Execute **all** QA validation tasks in [`qa-validation-tasks.md`](qa-validation-tasks.md) (12 scenarios across 6 phases). **No task may be skipped without documented justification.** UX interaction testing is a hard requirement per spec § Verification Gate (inherited from parent change `map-viewport-interaction`).
 
 ### QA Validation Tasks
 Full Chrome DevTools MCP-based test suite defined in [`qa-validation-tasks.md`](qa-validation-tasks.md):
