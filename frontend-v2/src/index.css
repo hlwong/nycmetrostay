@@ -211,7 +211,7 @@
 }
 
 .leaflet-overlay-pane {
-    transition: opacity 200ms ease-out;
+    transition: opacity 400ms ease-out;
 }
 
 .leaflet-overlay-pane.poi-zone-exit {

@@ -214,7 +214,7 @@ export function MapViewport({
             pane?.classList.remove("poi-zone-exit")
         } else {
             pane?.classList.add("poi-zone-exit")
-            const timer = setTimeout(() => setShowPOIZone(false), 200)
+            const timer = setTimeout(() => setShowPOIZone(false), 400)
             return () => clearTimeout(timer)
         }
     }, [hasEnteredZone])
