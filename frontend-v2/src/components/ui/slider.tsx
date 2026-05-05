@@ -31,22 +31,17 @@ function Slider({
 		const [first, second] = nextValue;
 
 		// Clamp each thumb to the overall bounds
-		const clampedFirst = Math.min(Math.max(first, min), max);
-		const clampedSecond = Math.min(Math.max(second, min), max);
+		let clampedFirst = Math.min(Math.max(first, min), max);
+		let clampedSecond = Math.min(Math.max(second, min), max);
 
-		// Prevent crossing: first must always be ≤ second
+		// 1. Prevent crossover: if first > second, swap so first ≤ second
 		if (clampedFirst > clampedSecond) {
-			// Swap thumbs, then enforce gap on the swapped result
-			const result: [number, number] = [clampedSecond, clampedFirst];
-			if (result[1] - result[0] < step) {
-				result[1] = Math.min(result[0] + step, max);
-			}
-			return result;
+			[clampedFirst, clampedSecond] = [clampedSecond, clampedFirst];
 		}
 
-		// Enforce minimum gap between thumbs
+		// 2. Enforce minimum gap: if gap < step, push second forward
 		if (clampedSecond - clampedFirst < step) {
-			return [clampedFirst, Math.min(clampedFirst + step, max)];
+			clampedSecond = Math.min(clampedFirst + step, max);
 		}
 
 		return [clampedFirst, clampedSecond];
