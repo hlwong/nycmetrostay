@@ -230,6 +230,49 @@ export function MapViewport({
         return { transitPOIs: transit, otherPOIs: other }
     }, [apartment.nearbyPOIs, poiRadiusTier])
 
+    // Memoized POI markers — only re-create when crossing zoom-13 threshold or POI data changes
+    const poizone = currentZoom >= 13
+    const poiShowLabels = currentZoom >= 14
+
+    const poiMarkersMemo = useMemo(() => {
+        if (!pinsVisible || !poizone) return null
+
+        return (
+            <>
+                {transitPOIs.length > 0 && (
+                    <MapMarkerClusterGroup
+                        polygonOptions={{
+                            className:
+                                "fill-foreground/20 stroke-foreground/40 stroke-1"
+                        }}
+                        icon={count => (
+                            <div className="flex size-5 items-center justify-center rounded-full bg-muted-foreground/40 text-[10px] font-semibold text-white shadow-sm ring-1 ring-white/20">
+                                {count}
+                            </div>
+                        )}
+                    >
+                        {transitPOIs.map(poi => (
+                            <POICircleMarker
+                                key={`transit-${poi.name}`}
+                                poi={poi}
+                                color={POI_COLORS.transit}
+                                showLabel={poiShowLabels}
+                            />
+                        ))}
+                    </MapMarkerClusterGroup>
+                )}
+
+                {otherPOIs.map(poi => (
+                    <POICircleMarker
+                        key={`${poi.category}-${poi.name}`}
+                        poi={poi}
+                        color={POI_COLORS[poi.category]}
+                    />
+                ))}
+            </>
+        )
+    }, [pinsVisible, poizone, poiShowLabels, transitPOIs, otherPOIs])
+
     // Click-timing refs for single/double-click detection
     const lastClickTimeRef = useRef<Record<string, number>>({})
     const pendingTimerRef = useRef<
@@ -420,42 +463,8 @@ export function MapViewport({
                             </MapPopup>
                         )}
 
-                        {/* Clustered transit POI markers — only at zoom ≥ 13 */}
-                        {pinsVisible &&
-                            currentZoom >= 13 &&
-                            transitPOIs.length > 0 && (
-                            <MapMarkerClusterGroup
-                                polygonOptions={{
-                                    className:
-                                        "fill-foreground/20 stroke-foreground/40 stroke-1"
-                                }}
-                                icon={count => (
-                                    <div className="flex size-5 items-center justify-center rounded-full bg-muted-foreground/40 text-[10px] font-semibold text-white shadow-sm ring-1 ring-white/20">
-                                        {count}
-                                    </div>
-                                )}
-                            >
-                                {transitPOIs.map(poi => (
-                                    <POICircleMarker
-                                        key={`transit-${poi.name}`}
-                                        poi={poi}
-                                        color={POI_COLORS.transit}
-                                        showLabel={currentZoom >= 14}
-                                    />
-                                ))}
-                            </MapMarkerClusterGroup>
-                        )}
-
-                        {/* Individual non-transit POI markers — only at zoom ≥ 13 */}
-                        {pinsVisible &&
-                            currentZoom >= 13 &&
-                            otherPOIs.map(poi => (
-                                <POICircleMarker
-                                    key={`${poi.category}-${poi.name}`}
-                                    poi={poi}
-                                    color={POI_COLORS[poi.category]}
-                                />
-                            ))}
+                        {/* Memoized POI markers — only re-create on threshold crossing */}
+                        {poiMarkersMemo}
                     </Map>
                 </div>
 
