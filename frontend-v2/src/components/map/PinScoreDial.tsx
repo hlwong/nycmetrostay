@@ -1,4 +1,4 @@
-import { AnimatedCircularProgressBar } from "@/components/ui/animated-circular-progress-bar"
+import { Badge } from "@/components/ui/badge"
 import { cn } from "@/lib/utils"
 
 interface PinScoreDialProps {
@@ -19,26 +19,24 @@ export function PinScoreDial({
     onPlusClick
 }: PinScoreDialProps) {
     const hue = Math.round((score / 100) * 120)
-    const gaugeColor = `hsl(${hue}, 70%, 55%)`
+    const bgColor = `hsl(${hue}, 70%, 45%)`
 
     const showAddress = zoom > 12
     const isHighZoom = zoom >= 13
 
     return (
-        <div className="relative">
-            <AnimatedCircularProgressBar
-                max={100}
-                min={0}
-                value={score}
-                gaugePrimaryColor={gaugeColor}
-                gaugeSecondaryColor="rgba(128, 128, 128, 0.15)"
+        <div className="relative flex flex-col items-center">
+            <Badge
                 className={cn(
-                    "size-7 -m-[9px]",
+                    "size-8 rounded-full p-0 font-mono text-sm font-bold text-white shadow-md ring-1 ring-white/30",
                     selected && "ring-2 ring-offset-1 ring-primary"
                 )}
-            />
+                style={{ backgroundColor: bgColor }}
+            >
+                {score}
+            </Badge>
             {showAddress && address ? (
-                <span className="block text-[9px] mt-0.5 truncate max-w-[80px] text-center whitespace-nowrap overflow-hidden text-foreground/70">
+                <span className="mt-0.5 block max-w-[80px] truncate text-center text-[9px] text-foreground/70">
                     {address}
                 </span>
             ) : null}

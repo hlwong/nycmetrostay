@@ -23,6 +23,13 @@
   },
   "registries": {
     "@magicui": "https://magicui.design/r/{name}",
-    "@shadcn-map": "http://shadcn-map.vercel.app/r/{name}.json"
+    "@shadcn-map": "http://shadcn-map.vercel.app/r/{name}.json",
+    "@lucide-animated": "https://lucide-animated.com/r/{name}.json",
+    "@ai-elements": "https://ai-sdk.dev/elements/api/registry/{name}.json",
+    "@blocks-so": "https://blocks.so/r/{name}.json",
+    "@cardcn": "https://cardcn.dev/r/{name}.json",
+    "@chamaac": "https://chamaac.com/r/{name}.json",
+    "@eldoraui": "https://eldoraui.site/r/{name}.json",
+    "@terrae": "https://www.terrae.dev/{name}.json"
   }
 }

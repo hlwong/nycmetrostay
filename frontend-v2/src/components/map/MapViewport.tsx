@@ -228,6 +228,7 @@ export function MapViewport({
                                     <MapMarker
                                         key={item.id}
                                         position={[item.lat, item.lng]}
+                                        iconAnchor={[16, 16]}
                                         icon={
                                             <PinScoreDial score={item.score} />
                                         }
