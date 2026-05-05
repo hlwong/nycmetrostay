@@ -93,47 +93,13 @@ See `openspec/QA-validation-template.md` for task generation patterns and tool m
 
 ## Memory Systems — Two Complementary Tools
 
-This project uses two parallel memory systems, each serving a different purpose:
+### `MEMORY.md` (scratchpad) → deferred items, approach comparisons, rationale
+Human-readable markdown at repo root. Use for: deferred enhancements with status/rationale, trade-off discussions, enhancement direction tables.
+See inline format spec in the file itself.
 
-### `MEMORY.md` — Lightweight Scratchpad (Git-tracked)
-**Location:** `MEMORY.md` at repo root  
-**When to use:** Human-readable project journal for decisions and deferred items that survive session boundaries. Think of it as "thinking space" or a lightweight backlog.
-- Deferred enhancements with rationale (e.g., workbench blind spots, future scale considerations)
-- Trade-off discussions worth remembering across sessions
-- Enhancement directions with approach comparisons
-- Items explicitly deferred but not yet closed out
+### MuninnDB (knowledge graph) → error patterns, architectural decisions, constraints
+Semantic search + entity relationships via `muninn_*` tools. Use for: bug fixes, OpenSpec rules discovered, QA workflow notes, any fact where recall accuracy matters more than human readability.
 
-**Format:** Markdown sections with `## Topic`, **Discussed**, **Status** fields. See inline format spec in the file itself.
-
-### MuninnDB — Structured Knowledge Graph (Embeddings + Entity Relationships)
-**When to use:** Technical decisions, error patterns, architectural choices that benefit from vector similarity search and entity-based retrieval.
-- Error patterns and fixes (e.g., "Leaflet canvas not in a11y tree")
-- Architectural decisions with rationale
-- OpenSpec constraints discovered during implementation
-- QA workflow patterns and MCP tool usage notes
-- Any fact/decision where semantic recall matters more than human readability
-
-**Key operations:**
-- `muninn_remember` — single atomic concept (one claim per memory)
-- `muninn_remember_batch` — multiple distinct concepts from same session (max 50/batch)
-- `muninn_recall(context=["..."])` — semantic search by topic
-- `mununn_where_left_off()` — resume context at session start
-- `muninn_evolve(id, new_content)` — update existing memory without breaking associations
-
-**Quick decision:** If you can split the info into two sentences with "and," it belongs in two separate memories. Full guide: `docs/memory-creation-guide.md`.
-
-### When to Use Which
-| Scenario | MEMORY.md | MuninnDB |
-|----------|-----------|----------|
-| Deferred enhancement rationale | ✅ primary | — |
-| Approach comparison (A vs B vs C) | ✅ primary | — |
-| Error pattern + fix | — | ✅ semantic recall |
-| Architectural decision with evidence | — | ✅ entity relationships |
-| OpenSpec validation rules discovered | — | ✅ constraint tracking |
-| Project journal / thinking space | ✅ primary | — |
-| QA workflow patterns | — | ✅ procedural knowledge |
-| Commit events + verification results | — | ✅ temporal recall |
-
-Both systems are used concurrently. MEMORY.md is for human-readable project context; MuninnDB is for AI-powered semantic retrieval.
+**Quick rule:** Split if it can be two sentences joined by "and." Full guide: `docs/memory-creation-guide.md`.
 
 @RTK.md
