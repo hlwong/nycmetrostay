@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react"
+import { useMemo, useRef } from "react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -46,6 +46,7 @@ type MapViewportProps = {
         neighborhood: string
         rent: number
         beds: string
+        baths: string
         sqft: number
         score: number
         status: string
@@ -155,49 +156,9 @@ export function MapViewport({
         onSelectApartment(null)
     }
 
-    // Click-timing refs for single/double-click detection (task 1.2)
-    const lastClickTimeRef = useRef<Record<string, number>>({})
-    const pendingTimerRef = useRef<
-        Record<string, ReturnType<typeof setTimeout>>
-    >({})
-
     function handlePinClick(apartmentId: string) {
-        const now = Date.now()
-        const lastTime = lastClickTimeRef.current[apartmentId] ?? 0
-        const gap = now - lastTime
-
-        if (gap > 300) {
-            // Single click — select the apartment
-            onSelectApartment(apartmentId)
-            lastClickTimeRef.current[apartmentId] = now
-
-            // Schedule cleanup to reset after gap window closes
-            const timer = window.setTimeout(() => {
-                delete lastClickTimeRef.current[apartmentId]
-            }, 320)
-            pendingTimerRef.current[apartmentId] = timer
-        } else if (gap <= 300) {
-            // Double click — deselect and open view mode
-            if (pendingTimerRef.current[apartmentId]) {
-                clearTimeout(pendingTimerRef.current[apartmentId])
-                delete pendingTimerRef.current[apartmentId]
-            }
-            onSelectApartment(null)
-            onOpenViewMode?.(apartmentId)
-            // Reset timing for next double-click sequence
-            lastClickTimeRef.current[apartmentId] = now
-            window.setTimeout(() => {
-                delete lastClickTimeRef.current[apartmentId]
-            }, 320)
-        }
+        onSelectApartment(apartmentId)
     }
-
-    // Clean up pending timers on unmount
-    useEffect(() => {
-        return () => {
-            Object.values(pendingTimerRef.current).forEach(clearTimeout)
-        }
-    }, [])
 
     function handleRecenter() {
         onRecenter()
@@ -241,105 +202,100 @@ export function MapViewport({
                                             <PinScoreDial score={item.score} />
                                         }
                                         eventHandlers={{
-                                            click: (e) => {
-                                                handlePinClick(
-                                                    item.id
-                                                )
-                                                // Re-open popup after
-                                                // state change that might
-                                                // close it
-                                                setTimeout(() => {
-                                                    try {
-                                                        e.target.openPopup()
-                                                    } catch {
-                                                        // marker may have
-                                                        // moved
-                                                    }
-                                                }, 50)
+                                            click: () =>
+                                                handlePinClick(item.id),
+                                            dblclick: () => {
+                                                onOpenViewMode?.(item.id)
                                             }
                                         }}
-                                    >
-                                        <MapPopup>
-                                            <div className="space-y-3">
-                                                <div>
-                                                    <div className="font-semibold text-sm">
-                                                        {item.address}
-                                                    </div>
-                                                    <div className="text-xs text-muted-foreground">
-                                                        {item.neighborhood}
-                                                    </div>
-                                                </div>
-                                                <div className="flex items-center gap-3 text-sm">
-                                                    <span className="font-medium">
-                                                        {formatRent(
-                                                            item.rent
-                                                        )}
-                                                    </span>
-                                                    <span className="text-muted-foreground">
-                                                        {item.beds}
-                                                    </span>
-                                                    <span className="text-muted-foreground">
-                                                        {item.baths}
-                                                    </span>
-                                                </div>
-                                                <div className="flex items-center justify-between">
-                                                    <div className="flex items-center gap-2">
-                                                        <Badge
-                                                            variant="secondary"
-                                                            className="text-[11px] px-2 py-0.5"
-                                                        >
-                                                            {item.score}
-                                                        </Badge>
-                                                        <span className="text-xs text-muted-foreground">
-                                                            {item.transit}
-                                                        </span>
-                                                    </div>
-                                                    <Button
-                                                        variant={
-                                                            compareIds.includes(
-                                                                item.id
-                                                            )
-                                                                ? "default"
-                                                                : "outline"
-                                                        }
-                                                        size="xs"
-                                                        className="h-6 px-2 text-[11px]"
-                                                        disabled={compareIds.includes(
-                                                            item.id
-                                                        )}
-                                                        onClick={() => {
-                                                            if (
-                                                                onCompareAdd &&
-                                                                !compareIds.includes(
-                                                                    item.id
-                                                                )
-                                                            ) {
-                                                                if (
-                                                                    compareIds.length >=
-                                                                    3
-                                                                ) {
-                                                                    toast.error(
-                                                                        "Comparison set is full (max 3)."
-                                                                    )
-                                                                } else {
-                                                                    onCompareAdd(
-                                                                        item.id
-                                                                    )
-                                                                    toast.success(
-                                                                        "Added to comparison."
-                                                                    )
-                                                                }
-                                                            }
-                                                        }}
-                                                    >
-                                                        + Compare
-                                                    </Button>
-                                                </div>
-                                            </div>
-                                        </MapPopup>
-                                    </MapMarker>
+                                    />
                                 )
                             })}
+
+                        {/* Popup for selected apartment */}
+                        {apartment && (
+                            <MapPopup
+                                key={apartment.id}
+                                position={[
+                                    apartment.lat,
+                                    apartment.lng
+                                ]}
+                            >
+                                <div className="space-y-3">
+                                    <div>
+                                        <div className="font-semibold text-sm">
+                                            {apartment.address}
+                                        </div>
+                                        <div className="text-xs text-muted-foreground">
+                                            {apartment.neighborhood}
+                                        </div>
+                                    </div>
+                                    <div className="flex items-center gap-3 text-sm">
+                                        <span className="font-medium">
+                                            {formatRent(apartment.rent)}
+                                        </span>
+                                        <span className="text-muted-foreground">
+                                            {apartment.beds}
+                                        </span>
+                                        <span className="text-muted-foreground">
+                                            {apartment.baths}
+                                        </span>
+                                    </div>
+                                    <div className="flex items-center justify-between">
+                                        <div className="flex items-center gap-2">
+                                            <Badge
+                                                variant="secondary"
+                                                className="text-[11px] px-2 py-0.5"
+                                            >
+                                                {apartment.score}
+                                            </Badge>
+                                            <span className="text-xs text-muted-foreground">
+                                                {apartment.transit}
+                                            </span>
+                                        </div>
+                                        <Button
+                                            variant={
+                                                compareIds.includes(
+                                                    apartment.id
+                                                )
+                                                    ? "default"
+                                                    : "outline"
+                                            }
+                                            size="xs"
+                                            className="h-6 px-2 text-[11px]"
+                                            disabled={compareIds.includes(
+                                                apartment.id
+                                            )}
+                                            onClick={() => {
+                                                if (
+                                                    onCompareAdd &&
+                                                    !compareIds.includes(
+                                                        apartment.id
+                                                    )
+                                                ) {
+                                                    if (
+                                                        compareIds.length >= 3
+                                                    ) {
+                                                        toast.error(
+                                                            "Comparison set is full (max 3)."
+                                                        )
+                                                    } else {
+                                                        onCompareAdd(
+                                                            apartment.id
+                                                        )
+                                                        toast.success(
+                                                            "Added to comparison."
+                                                        )
+                                                    }
+                                                }
+                                            }}
+                                        >
+                                            + Compare
+                                        </Button>
+                                    </div>
+                                </div>
+                            </MapPopup>
+                        )}
 
                         {/* POI dots for selected apartment */}
                         {nearbyPOIs.map(poi => (
