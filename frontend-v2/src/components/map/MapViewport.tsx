@@ -391,6 +391,11 @@ export function MapViewport({
                                     className:
                                         "fill-foreground/20 stroke-foreground/40 stroke-1"
                                 }}
+                                icon={count => (
+                                    <div className="flex size-5 items-center justify-center rounded-full bg-muted-foreground/40 text-[10px] font-semibold text-white shadow-sm ring-1 ring-white/20">
+                                        {count}
+                                    </div>
+                                )}
                             >
                                 {transitPOIs.map(poi => (
                                     <POICircleMarker
