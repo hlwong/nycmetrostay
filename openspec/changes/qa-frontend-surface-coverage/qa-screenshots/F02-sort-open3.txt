@@ -1,0 +1,7 @@
+uid=4_0 RootWebArea "vite-app" url="http://localhost:5173/"
+  uid=4_140 region "Notifications alt+T" live="polite" relevant="additions text"
+  uid=8_0 listbox orientation="vertical"
+    uid=8_1 option "Featured first" selectable value="Featured first"
+    uid=8_2 option "Price: low to high" focusable focused selectable selected value="Price: low to high"
+    uid=8_3 option "Price: high to low" selectable value="Price: high to low"
+    uid=8_4 option "Match score" selectable value="Match score"
