@@ -1,3 +1,4 @@
+import { MapPin } from "@phosphor-icons/react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -20,6 +21,7 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import { PropertyStatsBar } from "@/components/workspace/PropertyStatsBar"
 import type { Apartment } from "@/types"
+import { buildApartmentMapsUrl } from "@/utils/google-maps-url"
 
 type ApartmentDetailsDialogProps = {
     open: boolean
@@ -146,6 +148,25 @@ export function ApartmentDetailsDialog({
                                                 }
                                             >
                                                 Focus this apartment
+                                            </Button>
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => {
+                                                    const url =
+                                                        buildApartmentMapsUrl(
+                                                            apartment
+                                                        )
+                                                    if (url)
+                                                        window.open(
+                                                            url,
+                                                            "_blank",
+                                                            "noopener,noreferrer"
+                                                        )
+                                                }}
+                                            >
+                                                <MapPin className="mr-1.5 size-3.5" />
+                                                Open in Google Maps
                                             </Button>
                                         </div>
                                     </CardFooter>
