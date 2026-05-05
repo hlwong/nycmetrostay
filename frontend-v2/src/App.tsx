@@ -10,7 +10,12 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { AddApartmentSheet } from "@/components/workspace/AddApartmentSheet"
 import { ApartmentDetailsDialog } from "@/components/workspace/ApartmentDetailsDialog"
 import { CompareSheet } from "@/components/workspace/CompareSheet"
-import type { Apartment, BedroomFilter, SortFilter } from "@/types"
+import type {
+    Apartment,
+    ApartmentInput,
+    BedroomFilter,
+    SortFilter
+} from "@/types"
 
 const initialApartments: Apartment[] = [
     {
@@ -457,21 +462,7 @@ function App() {
 
     const medianRent = getMedianRent(filteredApartments)
 
-    function handleSaveApartment(apartment: {
-        id?: string
-        address: string
-        neighborhood: string
-        rent: number
-        beds: string
-        baths: string
-        sqft: number
-        score: number
-        status: string
-        transit: string
-        note: string
-        amenities: string[]
-        selected: boolean
-    }) {
+    function handleSaveApartment(apartment: ApartmentInput) {
         const normalizedAddress = normalizeText(apartment.address)
         const duplicate = apartments.some(current => {
             if (current.id === apartment.id) {

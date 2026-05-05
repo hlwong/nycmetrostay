@@ -18,3 +18,7 @@ export type Apartment = {
     lng: number
     selected?: boolean
 }
+
+export type ApartmentInput = Omit<Apartment, "lat" | "lng" | "id"> & {
+    id?: string
+}

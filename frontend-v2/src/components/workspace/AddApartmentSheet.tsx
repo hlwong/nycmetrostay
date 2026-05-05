@@ -25,7 +25,7 @@ import {
 } from "@/components/ui/sheet"
 import { Textarea } from "@/components/ui/textarea"
 
-import type { Apartment } from "@/types"
+import type { Apartment, ApartmentInput } from "@/types"
 
 type ApartmentDraft = {
     address: string
@@ -48,21 +48,7 @@ type AddApartmentSheetProps = {
     apartment: Apartment | null
     existingAddresses: Array<{ id: string; address: string }>
     onOpenChange: (open: boolean) => void
-    onSaveApartment: (apartment: {
-        id?: string
-        address: string
-        neighborhood: string
-        rent: number
-        beds: string
-        baths: string
-        sqft: number
-        score: number
-        status: string
-        transit: string
-        note: string
-        amenities: string[]
-        selected: boolean
-    }) => void
+    onSaveApartment: (apartment: ApartmentInput) => void
 }
 
 function splitAmenities(raw: string) {
@@ -632,8 +618,10 @@ function ApartmentEditorForm(props: AddApartmentSheetProps) {
                     onClick={() => {
                         if (duplicateAddress) return
 
-                        const nextApartment = {
-                            id: mode === "edit" ? apartment?.id : undefined,
+                        const nextApartment: ApartmentInput = {
+                            ...(mode === "edit" && apartment?.id
+                                ? { id: apartment.id }
+                                : {}),
                             address: draft.address.trim(),
                             neighborhood:
                                 draft.neighborhood.trim() || "Unassigned",
