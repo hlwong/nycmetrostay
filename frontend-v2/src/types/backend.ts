@@ -4,7 +4,12 @@
 
 // --- Enums ---
 
-export type WorkflowStatus = "new" | "maybe" | "toured" | "shortlist" | "rejected"
+export type WorkflowStatus =
+    | "new"
+    | "maybe"
+    | "toured"
+    | "shortlist"
+    | "rejected"
 
 export type MustHaveState = "matches" | "unresolved" | "fails"
 
@@ -49,8 +54,8 @@ export interface Apartment {
     geocodePayloadJSON: string
     commutePayloadJSON: string
     routePolylineJSON: string
-    subwayPayloadJSON: string          // Deprecated combined field kept for transition
-    poiPayloadJSON: string             // Deprecated combined field kept for transition
+    subwayPayloadJSON: string // Deprecated combined field kept for transition
+    poiPayloadJSON: string // Deprecated combined field kept for transition
     subwayScoringPayloadJSON: string
     poiScoringPayloadJSON: string
     poiDisplayPayloadJSON: string
@@ -76,7 +81,7 @@ export interface Apartment {
     reviewAdjustment?: number
     finalDecisionScore?: number
 
-    vendorRefreshedAt?: string         // ISO 8601 time (Go *time.Time → JSON string)
+    vendorRefreshedAt?: string // ISO 8601 time (Go *time.Time → JSON string)
     geocodedAt?: string
     commuteRefreshedAt?: string
     subwayRefreshedAt?: string
@@ -242,9 +247,9 @@ export interface MapDataResponse {
     missingApartmentIds: number[]
 }
 
-// --- Preferences ---
+// --- Scoring ---
 
-export interface Preferences {
+export interface Scoring {
     budgetMin: number
     budgetMax: number
     squareFeetMin: number

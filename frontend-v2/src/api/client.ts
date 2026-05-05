@@ -14,9 +14,9 @@ import type {
     ApartmentCreateRequest,
     ApartmentUpdateRequest,
     MapDataResponse,
-    Preferences,
     RefreshRequest,
-    RefreshResultItem
+    RefreshResultItem,
+    Scoring
 } from "@/types/backend"
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000"
@@ -179,25 +179,25 @@ export async function fetchMapData(
 }
 
 // =============================================================================
-// Preferences endpoints
+// Scoring endpoints
 // =============================================================================
 
-/** Load saved preferences from the backend. */
-export async function loadPreferences(
+/** Load saved scoring config from the backend. */
+export async function loadScoring(
     signal?: AbortSignal
-): Promise<APIEnvelope<Preferences>> {
-    return fetchJSON<APIEnvelope<Preferences>>(`${BASE_URL}/api/preferences`, {
+): Promise<APIEnvelope<Scoring>> {
+    return fetchJSON<APIEnvelope<Scoring>>(`${BASE_URL}/api/scoring`, {
         method: "GET",
         signal
     })
 }
 
-/** Save preferences to the backend. */
-export async function savePreferences(
-    prefs: Preferences,
+/** Save scoring config to the backend. */
+export async function saveScoring(
+    prefs: Scoring,
     signal?: AbortSignal
 ): Promise<void> {
-    await fetchJSON<unknown>(`${BASE_URL}/api/preferences`, {
+    await fetchJSON<unknown>(`${BASE_URL}/api/scoring`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(prefs),
@@ -242,15 +242,15 @@ export async function loadApartments(
     }
 }
 
-/** Load preferences with merge-defaults + localStorage fallback. */
-export async function loadPreferencesWithFallback(
+/** Load scoring config with merge-defaults + localStorage fallback. */
+export async function loadScoringWithFallback(
     signal?: AbortSignal
-): Promise<{ preferences: Preferences; source: "api" | "local" }> {
+): Promise<{ scoring: Scoring; source: "api" | "local" }> {
     try {
-        const result = await loadPreferences(signal)
-        return { preferences: result.data, source: "api" }
+        const result = await loadScoring(signal)
+        return { scoring: result.data, source: "api" }
     } catch {
-        return { preferences: getDefaultPreferences(), source: "local" }
+        return { scoring: getDefaultScoring(), source: "local" }
     }
 }
 
@@ -269,8 +269,8 @@ export async function saveApartmentWithResult(
     }
 }
 
-/** Default preferences matching Go's DefaultPreferences(). */
-export function getDefaultPreferences(): Preferences {
+/** Default scoring config matching Go's DefaultScoring(). */
+export function getDefaultScoring(): Scoring {
     return {
         budgetMin: 2500,
         budgetMax: 4000,

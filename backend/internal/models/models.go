@@ -278,7 +278,7 @@ type MapDataResponse struct {
 	MissingApartmentIDs   []int64            `json:"missingApartmentIds"`
 }
 
-type Preferences struct {
+type Scoring struct {
 	BudgetMin       float64 `json:"budgetMin"`
 	BudgetMax       float64 `json:"budgetMax"`
 	SquareFeetMin   float64 `json:"squareFeetMin"`
@@ -301,8 +301,8 @@ type Preferences struct {
 	CommuteArriveByMinute int     `json:"commuteArriveByMinute"`
 }
 
-func DefaultPreferences() Preferences {
-	return Preferences{
+func DefaultScoring() Scoring {
+	return Scoring{
 		BudgetMin:              2500,
 		BudgetMax:              4000,
 		SquareFeetMin:          600,

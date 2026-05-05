@@ -87,7 +87,7 @@ func NewClientsWithVendorPolicy(geoapifyKey, googleMapsKey, openRouteServiceKey,
 	}
 }
 
-func (c *Clients) Refresh(ctx context.Context, store *data.Store, apartment *models.Apartment, prefs models.Preferences, domains []models.RefreshDomain) (error, []string) {
+func (c *Clients) Refresh(ctx context.Context, store *data.Store, apartment *models.Apartment, prefs models.Scoring, domains []models.RefreshDomain) (error, []string) {
 	if len(domains) == 0 {
 		domains = []models.RefreshDomain{
 			models.RefreshGeocode,
@@ -335,7 +335,7 @@ func (c *Clients) geocode(ctx context.Context, address string) (models.GeocodeRe
 	return models.GeocodeResult{Provider: "nominatim", NormalizedAddress: payload[0].DisplayName, Latitude: asFloat(payload[0].Lat), Longitude: asFloat(payload[0].Lon)}, nil
 }
 
-func (c *Clients) commute(ctx context.Context, store *data.Store, apartment *models.Apartment, prefs models.Preferences) (models.CommuteResult, error) {
+func (c *Clients) commute(ctx context.Context, store *data.Store, apartment *models.Apartment, prefs models.Scoring) (models.CommuteResult, error) {
 	start := time.Now()
 	var err error
 	defer func() { observeProvider(ctx, "google_directions", "commute", start, err) }()

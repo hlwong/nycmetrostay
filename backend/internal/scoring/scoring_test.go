@@ -12,7 +12,7 @@ func TestLocationFitBands(t *testing.T) {
 	apartment.SubwayScoringPayloadJSON = `{"nearestMinutes":7,"nearbyLines":2}`
 	apartment.POIScoringPayloadJSON = `{"nearestMinutes":{"grocery":6,"pharmacy":11},"essentialsNearbyCount":3}`
 	apartment.POIDisplayPayloadJSON = `{"radiusMiles":1,"counts":{"grocery":2,"pharmacy":1},"nearestMinutes":{"grocery":6,"pharmacy":11}}`
-	Apply(apartment, models.DefaultPreferences())
+	Apply(apartment, models.DefaultScoring())
 
 	if apartment.LocationFit != 36 {
 		t.Fatalf("expected location fit 36, got %d", apartment.LocationFit)
@@ -20,7 +20,7 @@ func TestLocationFitBands(t *testing.T) {
 }
 
 func TestApartmentSpecFitUnknownMustHave(t *testing.T) {
-	prefs := models.DefaultPreferences()
+	prefs := models.DefaultScoring()
 	apartment := &models.Apartment{
 		Rent:        3800,
 		Bedrooms:    2,
@@ -43,7 +43,7 @@ func TestApartmentSpecFitUnknownMustHave(t *testing.T) {
 
 func TestReviewAdjustment(t *testing.T) {
 	apartment := &models.Apartment{LayoutSpaceRating: 2, BuildingCommonRating: 4, StreetNoiseRating: 1, ValueAfterSeeingRating: 3}
-	Apply(apartment, models.DefaultPreferences())
+	Apply(apartment, models.DefaultScoring())
 	if apartment.ReviewAdjustment == nil || *apartment.ReviewAdjustment != -6 {
 		t.Fatalf("expected review adjustment -6, got %v", apartment.ReviewAdjustment)
 	}
@@ -51,7 +51,7 @@ func TestReviewAdjustment(t *testing.T) {
 
 func TestNoReviewLeavesFinalDecisionNil(t *testing.T) {
 	apartment := &models.Apartment{Rent: 3600, Bedrooms: 2, Bathrooms: 1.5, SquareFeet: 850, Elevator: models.FeatureYes, Laundry: models.LaundryInBuilding, Doorman: models.FeatureUnknown, LiveInSuper: models.FeatureUnknown, Dishwasher: models.FeatureYes}
-	Apply(apartment, models.DefaultPreferences())
+	Apply(apartment, models.DefaultScoring())
 	if apartment.ReviewAdjustment != nil {
 		t.Fatalf("expected nil review adjustment without review data, got %v", apartment.ReviewAdjustment)
 	}
@@ -62,21 +62,21 @@ func TestNoReviewLeavesFinalDecisionNil(t *testing.T) {
 
 func TestConfidenceFallsWhenMajorInputsMissing(t *testing.T) {
 	apartment := &models.Apartment{}
-	Apply(apartment, models.DefaultPreferences())
+	Apply(apartment, models.DefaultScoring())
 	if apartment.Confidence != models.ConfidenceLow {
 		t.Fatalf("expected low confidence, got %s", apartment.Confidence)
 	}
 
 	apartment.SubwayScoringPayloadJSON = `{"nearestMinutes":9,"nearbyLines":2}`
 	apartment.POIScoringPayloadJSON = `{"nearestMinutes":{"grocery":7},"essentialsNearbyCount":1}`
-	Apply(apartment, models.DefaultPreferences())
+	Apply(apartment, models.DefaultScoring())
 	if apartment.Confidence != models.ConfidenceMedium {
 		t.Fatalf("expected medium confidence, got %s", apartment.Confidence)
 	}
 }
 
 func TestScoringIgnoresLegacyPayloadWhenDedicatedExists(t *testing.T) {
-	prefs := models.DefaultPreferences()
+	prefs := models.DefaultScoring()
 	apartment := &models.Apartment{}
 
 	// Legacy shared payloads contain different values.
@@ -107,7 +107,7 @@ func TestScoringIgnoresLegacyPayloadWhenDedicatedExists(t *testing.T) {
 }
 
 func TestLegacyPayloadUsedWhenDedicatedIsAbsent(t *testing.T) {
-	prefs := models.DefaultPreferences()
+	prefs := models.DefaultScoring()
 	apartment := &models.Apartment{}
 
 	// Only legacy shared payloads are populated.
@@ -137,7 +137,7 @@ func TestLocationFitNormalizesWhenCommuteMissing(t *testing.T) {
 	apartment.SubwayScoringPayloadJSON = `{"nearestMinutes":7,"nearbyLines":2}`
 	apartment.POIScoringPayloadJSON = `{"nearestMinutes":{"grocery":6,"pharmacy":11},"essentialsNearbyCount":3}`
 	apartment.POIDisplayPayloadJSON = `{"radiusMiles":1,"counts":{},"nearestMinutes":{}}`
-	Apply(apartment, models.DefaultPreferences())
+	Apply(apartment, models.DefaultScoring())
 
 	if apartment.LocationFit != 36 {
 		t.Fatalf("expected location fit 36 with all inputs, got %d", apartment.LocationFit)
@@ -148,7 +148,7 @@ func TestLocationFitNormalizesWhenCommuteMissing(t *testing.T) {
 	apartment2.SubwayScoringPayloadJSON = `{"nearestMinutes":7,"nearbyLines":2}`
 	apartment2.POIScoringPayloadJSON = `{"nearestMinutes":{"grocery":6,"pharmacy":11},"essentialsNearbyCount":3}`
 	apartment2.POIDisplayPayloadJSON = `{"radiusMiles":1,"counts":{},"nearestMinutes":{}}`
-	Apply(apartment2, models.DefaultPreferences())
+	Apply(apartment2, models.DefaultScoring())
 
 	// subwayPoints=10 (8+2), essentialsPoints=10 (6+2+2)
 	// earned=20, available=30 → 50*20/30 = 33.33 → rounds to 33
@@ -159,7 +159,7 @@ func TestLocationFitNormalizesWhenCommuteMissing(t *testing.T) {
 	// All inputs missing: should be 0
 	apartment3 := &models.Apartment{}
 	apartment3.POIDisplayPayloadJSON = `{"radiusMiles":1,"counts":{},"nearestMinutes":{}}`
-	Apply(apartment3, models.DefaultPreferences())
+	Apply(apartment3, models.DefaultScoring())
 
 	if apartment3.LocationFit != 0 {
 		t.Fatalf("expected location fit 0 with no inputs, got %d", apartment3.LocationFit)

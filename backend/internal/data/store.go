@@ -70,7 +70,7 @@ func Open(path string) (*Store, error) {
 	if err = store.migrate(context.Background()); err != nil {
 		return nil, err
 	}
-	if err = store.ensurePreferences(context.Background()); err != nil {
+	if err = store.ensureScoring(context.Background()); err != nil {
 		return nil, err
 	}
 	return store, nil
@@ -216,11 +216,11 @@ func (s *Store) execIfMissingColumn(ctx context.Context, tableName, stmt string)
 	return err
 }
 
-func (s *Store) ensurePreferences(ctx context.Context) error {
+func (s *Store) ensureScoring(ctx context.Context) error {
 	start := time.Now()
 	var err error
 	defer func() {
-		observeDB(ctx, "ensure_preferences", start, err)
+		observeDB(ctx, "ensure_scoring", start, err)
 	}()
 	var count int
 	if err = s.db.QueryRowContext(ctx, `select count(*) from preferences where id = 1`).Scan(&count); err != nil {
@@ -229,15 +229,15 @@ func (s *Store) ensurePreferences(ctx context.Context) error {
 	if count > 0 {
 		return nil
 	}
-	prefs := models.DefaultPreferences()
-	return s.SavePreferences(ctx, prefs)
+	prefs := models.DefaultScoring()
+	return s.SaveScoring(ctx, prefs)
 }
 
-func (s *Store) SavePreferences(ctx context.Context, prefs models.Preferences) error {
+func (s *Store) SaveScoring(ctx context.Context, prefs models.Scoring) error {
 	start := time.Now()
 	var err error
 	defer func() {
-		observeDB(ctx, "save_preferences", start, err)
+		observeDB(ctx, "save_scoring", start, err)
 	}()
 	_, err = s.db.ExecContext(ctx, `insert into preferences (
 		id, budget_min, budget_max, square_feet_min, square_feet_ideal, bedrooms_min, bedrooms_max, bathrooms_min, bathrooms_max,
@@ -270,16 +270,16 @@ func (s *Store) SavePreferences(ctx context.Context, prefs models.Preferences) e
 	return err
 }
 
-func (s *Store) GetPreferences(ctx context.Context) (models.Preferences, error) {
+func (s *Store) GetScoring(ctx context.Context) (models.Scoring, error) {
 	start := time.Now()
 	var err error
 	defer func() {
-		observeDB(ctx, "get_preferences", start, err)
+		observeDB(ctx, "get_scoring", start, err)
 	}()
 	row := s.db.QueryRowContext(ctx, `select budget_min, budget_max, square_feet_min, square_feet_ideal, bedrooms_min, bedrooms_max, bathrooms_min, bathrooms_max,
 		elevator_importance, laundry_importance, laundry_in_unit_preferred, doorman_importance, live_in_super_importance, dishwasher_importance,
 		poi_radius_miles, commute_destination, commute_arrive_by_hour, commute_arrive_by_minute from preferences where id = 1`)
-	prefs := models.Preferences{}
+	prefs := models.Scoring{}
 	var laundryPref int
 	err = row.Scan(&prefs.BudgetMin, &prefs.BudgetMax, &prefs.SquareFeetMin, &prefs.SquareFeetIdeal, &prefs.BedroomsMin, &prefs.BedroomsMax,
 		&prefs.BathroomsMin, &prefs.BathroomsMax, &prefs.ElevatorImportance, &prefs.LaundryImportance, &laundryPref,

@@ -140,13 +140,13 @@ func assertNotNil(t *testing.T, name string, val any) {
 
 // ── Task 2: Open and migration tests ──
 
-func TestOpenCreatesTablesAndSeedsPreferences(t *testing.T) {
+func TestOpenCreatesTablesAndSeedsScoring(t *testing.T) {
 	store := newTestStore(t)
 
-	// Verify preferences table has a seeded row.
-	prefs, err := store.GetPreferences(t.Context())
+	// Verify scoring table has a seeded row.
+	prefs, err := store.GetScoring(t.Context())
 	if err != nil {
-		t.Fatalf("get preferences: %v", err)
+		t.Fatalf("get scoring: %v", err)
 	}
 	assertEqual(t, "budget_min", prefs.BudgetMin, 2500)
 	assertEqual(t, "budget_max", prefs.BudgetMax, 4000)
@@ -154,15 +154,15 @@ func TestOpenCreatesTablesAndSeedsPreferences(t *testing.T) {
 	assertEqual(t, "poi_radius_miles", prefs.POIRadiusMiles, float64(1))
 }
 
-func TestOpenSkipsSeedingWhenPreferencesExist(t *testing.T) {
+func TestOpenSkipsSeedingWhenScoringExist(t *testing.T) {
 	store, path := newTestStoreWithPath(t)
 
 	// Overwrite defaults.
-	err := store.SavePreferences(t.Context(), models.Preferences{
+	err := store.SaveScoring(t.Context(), models.Scoring{
 		BudgetMin: 9999, BudgetMax: 99999,
 	})
 	if err != nil {
-		t.Fatalf("save preferences: %v", err)
+		t.Fatalf("save scoring: %v", err)
 	}
 
 	// Open a fresh store pointing to the same file.
@@ -172,19 +172,19 @@ func TestOpenSkipsSeedingWhenPreferencesExist(t *testing.T) {
 	}
 	defer freshStore.Close()
 
-	prefs, err := freshStore.GetPreferences(t.Context())
+	prefs, err := freshStore.GetScoring(t.Context())
 	if err != nil {
-		t.Fatalf("get preferences: %v", err)
+		t.Fatalf("get scoring: %v", err)
 	}
 	assertEqual(t, "budget_min preserved", prefs.BudgetMin, 9999)
 }
 
-// ── Task 3: Preferences CRUD tests ──
+// ── Task 3: Scoring CRUD tests ──
 
-func TestPreferencesRoundTrip(t *testing.T) {
+func TestScoringRoundTrip(t *testing.T) {
 	store := newTestStore(t)
 
-	prefs := models.Preferences{
+	prefs := models.Scoring{
 		BudgetMin: 3000, BudgetMax: 5000,
 		SquareFeetMin: 700, SquareFeetIdeal: 1100,
 		BedroomsMin: 1, BedroomsMax: 2,
@@ -201,14 +201,14 @@ func TestPreferencesRoundTrip(t *testing.T) {
 		CommuteArriveByMinute:  30,
 	}
 
-	err := store.SavePreferences(t.Context(), prefs)
+	err := store.SaveScoring(t.Context(), prefs)
 	if err != nil {
-		t.Fatalf("save preferences: %v", err)
+		t.Fatalf("save scoring: %v", err)
 	}
 
-	got, err := store.GetPreferences(t.Context())
+	got, err := store.GetScoring(t.Context())
 	if err != nil {
-		t.Fatalf("get preferences: %v", err)
+		t.Fatalf("get scoring: %v", err)
 	}
 
 	assertEqual(t, "BudgetMin", got.BudgetMin, prefs.BudgetMin)
@@ -231,48 +231,48 @@ func TestPreferencesRoundTrip(t *testing.T) {
 	assertEqual(t, "CommuteArriveByMinute", got.CommuteArriveByMinute, prefs.CommuteArriveByMinute)
 }
 
-func TestPreferencesBooleanRoundTrip(t *testing.T) {
+func TestScoringBooleanRoundTrip(t *testing.T) {
 	store := newTestStore(t)
 
 	// Save with true.
-	err := store.SavePreferences(t.Context(), models.Preferences{LaundryInUnitPreferred: true})
+	err := store.SaveScoring(t.Context(), models.Scoring{LaundryInUnitPreferred: true})
 	if err != nil {
-		t.Fatalf("save preferences: %v", err)
+		t.Fatalf("save scoring: %v", err)
 	}
-	got, err := store.GetPreferences(t.Context())
+	got, err := store.GetScoring(t.Context())
 	if err != nil {
-		t.Fatalf("get preferences: %v", err)
+		t.Fatalf("get scoring: %v", err)
 	}
 	assertEqual(t, "LaundryInUnitPreferred=true", got.LaundryInUnitPreferred, true)
 
 	// Save with false.
-	err = store.SavePreferences(t.Context(), models.Preferences{LaundryInUnitPreferred: false})
+	err = store.SaveScoring(t.Context(), models.Scoring{LaundryInUnitPreferred: false})
 	if err != nil {
-		t.Fatalf("save preferences: %v", err)
+		t.Fatalf("save scoring: %v", err)
 	}
-	got, err = store.GetPreferences(t.Context())
+	got, err = store.GetScoring(t.Context())
 	if err != nil {
-		t.Fatalf("get preferences: %v", err)
+		t.Fatalf("get scoring: %v", err)
 	}
 	assertEqual(t, "LaundryInUnitPreferred=false", got.LaundryInUnitPreferred, false)
 }
 
-func TestPreferencesUpsert(t *testing.T) {
+func TestScoringUpsert(t *testing.T) {
 	store := newTestStore(t)
 
-	err := store.SavePreferences(t.Context(), models.Preferences{BudgetMin: 2000})
+	err := store.SaveScoring(t.Context(), models.Scoring{BudgetMin: 2000})
 	if err != nil {
-		t.Fatalf("save preferences: %v", err)
+		t.Fatalf("save scoring: %v", err)
 	}
 
-	err = store.SavePreferences(t.Context(), models.Preferences{BudgetMin: 3000, BudgetMax: 5000})
+	err = store.SaveScoring(t.Context(), models.Scoring{BudgetMin: 3000, BudgetMax: 5000})
 	if err != nil {
-		t.Fatalf("save preferences: %v", err)
+		t.Fatalf("save scoring: %v", err)
 	}
 
-	got, err := store.GetPreferences(t.Context())
+	got, err := store.GetScoring(t.Context())
 	if err != nil {
-		t.Fatalf("get preferences: %v", err)
+		t.Fatalf("get scoring: %v", err)
 	}
 	assertEqual(t, "BudgetMin updated", got.BudgetMin, 3000)
 	assertEqual(t, "BudgetMax updated", got.BudgetMax, 5000)

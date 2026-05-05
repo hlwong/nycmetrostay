@@ -54,8 +54,8 @@ func NewServer(cfg Config) (*http.Server, error) {
 	mux.HandleFunc("PATCH /api/apartments/{id}", srv.handleUpdateApartment)
 	mux.HandleFunc("POST /api/apartments/{id}/refresh", srv.handleRefreshApartment)
 	mux.HandleFunc("PATCH /api/apartments/{id}/review", srv.handleReviewApartment)
-	mux.HandleFunc("GET /api/preferences", srv.handleGetPreferences)
-	mux.HandleFunc("PUT /api/preferences", srv.handlePutPreferences)
+	mux.HandleFunc("GET /api/scoring", srv.handleGetScoring)
+	mux.HandleFunc("PUT /api/scoring", srv.handlePutScoring)
 	mux.HandleFunc("POST /api/telemetry", srv.handleTelemetry)
 	mux.HandleFunc("GET /metrics", srv.handleMetrics)
 	mux.HandleFunc("GET /api/healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -112,8 +112,8 @@ func (s *Server) withCORS(next http.Handler) http.Handler {
 	})
 }
 
-func (s *Server) handleGetPreferences(w http.ResponseWriter, r *http.Request) {
-	prefs, err := s.store.GetPreferences(r.Context())
+func (s *Server) handleGetScoring(w http.ResponseWriter, r *http.Request) {
+	prefs, err := s.store.GetScoring(r.Context())
 	if err != nil {
 		internalError(w, err)
 		return
@@ -121,18 +121,18 @@ func (s *Server) handleGetPreferences(w http.ResponseWriter, r *http.Request) {
 	jsonResponse(w, http.StatusOK, prefs)
 }
 
-func (s *Server) handlePutPreferences(w http.ResponseWriter, r *http.Request) {
-	previousPrefs, err := s.store.GetPreferences(r.Context())
+func (s *Server) handlePutScoring(w http.ResponseWriter, r *http.Request) {
+	previousPrefs, err := s.store.GetScoring(r.Context())
 	if err != nil {
 		internalError(w, err)
 		return
 	}
-	prefs := models.DefaultPreferences()
+	prefs := models.DefaultScoring()
 	if err := json.NewDecoder(r.Body).Decode(&prefs); err != nil {
 		badRequest(w, err)
 		return
 	}
-	if err := s.store.SavePreferences(r.Context(), prefs); err != nil {
+	if err := s.store.SaveScoring(r.Context(), prefs); err != nil {
 		internalError(w, err)
 		return
 	}
@@ -202,7 +202,7 @@ func (s *Server) handleCreateApartment(w http.ResponseWriter, r *http.Request) {
 		badRequest(w, errors.New("addressInput is required"))
 		return
 	}
-	prefs, err := s.store.GetPreferences(r.Context())
+	prefs, err := s.store.GetScoring(r.Context())
 	if err != nil {
 		internalError(w, err)
 		return
@@ -268,7 +268,7 @@ func (s *Server) handleListApartments(w http.ResponseWriter, r *http.Request) {
 		internalError(w, err)
 		return
 	}
-	prefs, err := s.store.GetPreferences(r.Context())
+	prefs, err := s.store.GetScoring(r.Context())
 	if err != nil {
 		internalError(w, err)
 		return
@@ -285,7 +285,7 @@ func (s *Server) handleGetApartment(w http.ResponseWriter, r *http.Request) {
 		respondLookupError(w, err)
 		return
 	}
-	prefs, err := s.store.GetPreferences(r.Context())
+	prefs, err := s.store.GetScoring(r.Context())
 	if err != nil {
 		internalError(w, err)
 		return
@@ -311,7 +311,7 @@ func (s *Server) handleUpdateApartment(w http.ResponseWriter, r *http.Request) {
 		invalidateAddressDerivedData(apartment)
 	}
 	applyListingSourceFromURL(apartment)
-	prefs, err := s.store.GetPreferences(r.Context())
+	prefs, err := s.store.GetScoring(r.Context())
 	if err != nil {
 		internalError(w, err)
 		return
@@ -350,7 +350,7 @@ func (s *Server) handleReviewApartment(w http.ResponseWriter, r *http.Request) {
 	apartment.DetailedNote = req.DetailedNote
 	now := time.Now().UTC()
 	apartment.ReviewedAt = &now
-	prefs, err := s.store.GetPreferences(r.Context())
+	prefs, err := s.store.GetScoring(r.Context())
 	if err != nil {
 		internalError(w, err)
 		return
@@ -398,7 +398,7 @@ func (s *Server) handleRefreshBatch(w http.ResponseWriter, r *http.Request) {
 			models.RefreshPOI,
 		}
 	}
-	prefs, err := s.store.GetPreferences(r.Context())
+	prefs, err := s.store.GetScoring(r.Context())
 	if err != nil {
 		internalError(w, err)
 		return
@@ -432,7 +432,7 @@ func (s *Server) handleRefreshBatch(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) refreshApartment(ctx context.Context, apartment *models.Apartment, domains []models.RefreshDomain) (*models.Apartment, error) {
-	prefs, err := s.store.GetPreferences(ctx)
+	prefs, err := s.store.GetScoring(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -447,7 +447,7 @@ func (s *Server) refreshApartment(ctx context.Context, apartment *models.Apartme
 	return apartment, nil
 }
 
-func (s *Server) recomputeAll(ctx context.Context, previousPrefs, prefs models.Preferences) error {
+func (s *Server) recomputeAll(ctx context.Context, previousPrefs, prefs models.Scoring) error {
 	items, err := s.store.ListApartments(ctx)
 	if err != nil {
 		return err
@@ -486,7 +486,7 @@ func invalidateAddressDerivedData(apartment *models.Apartment) {
 	apartment.POIRefreshedAt = nil
 }
 
-func invalidateForPreferenceChanges(apartment *models.Apartment, previousPrefs, nextPrefs models.Preferences) {
+func invalidateForPreferenceChanges(apartment *models.Apartment, previousPrefs, nextPrefs models.Scoring) {
 	if previousPrefs.CommuteDestination != nextPrefs.CommuteDestination || previousPrefs.CommuteArriveByHour != nextPrefs.CommuteArriveByHour || previousPrefs.CommuteArriveByMinute != nextPrefs.CommuteArriveByMinute {
 		apartment.CommutePayloadJSON = ""
 		apartment.CommuteRefreshedAt = nil
@@ -623,8 +623,8 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("PATCH /api/apartments/{id}", s.handleUpdateApartment)
 	mux.HandleFunc("POST /api/apartments/{id}/refresh", s.handleRefreshApartment)
 	mux.HandleFunc("PATCH /api/apartments/{id}/review", s.handleReviewApartment)
-	mux.HandleFunc("GET /api/preferences", s.handleGetPreferences)
-	mux.HandleFunc("PUT /api/preferences", s.handlePutPreferences)
+	mux.HandleFunc("GET /api/scoring", s.handleGetScoring)
+	mux.HandleFunc("PUT /api/scoring", s.handlePutScoring)
 	mux.HandleFunc("POST /api/telemetry", s.handleTelemetry)
 	mux.HandleFunc("GET /metrics", s.handleMetrics)
 	mux.HandleFunc("GET /api/healthz", func(w http.ResponseWriter, _ *http.Request) {
@@ -701,7 +701,7 @@ func isAllowedTelemetryOutcome(value string) bool {
 
 func isAllowedTelemetryFlow(value string) bool {
 	switch strings.TrimSpace(value) {
-	case "apartment_load", "apartment_save", "refresh", "preferences_save", "map_refresh", "runtime_error", "fallback_cache", "fallback_demo":
+	case "apartment_load", "apartment_save", "refresh", "scoring_save", "map_refresh", "runtime_error", "fallback_cache", "fallback_demo":
 		return true
 	default:
 		return false

@@ -9,7 +9,7 @@ import (
 	"nycmetrostay/backend/internal/models"
 )
 
-func Apply(apartment *models.Apartment, prefs models.Preferences) {
+func Apply(apartment *models.Apartment, prefs models.Scoring) {
 	vendor := parseVendor(apartment.VendorPayloadJSON)
 	commute := parseCommute(apartment.CommutePayloadJSON)
 	subway := parseSubwayScoring(scoringPayloadOrLegacy(apartment.SubwayScoringPayloadJSON, apartment.SubwayPayloadJSON))
@@ -98,7 +98,7 @@ func locationFit(c models.ComputedBreakdown) (total, commutePoints, subwayPoints
 	return
 }
 
-func apartmentSpecFit(apartment *models.Apartment, prefs models.Preferences) int {
+func apartmentSpecFit(apartment *models.Apartment, prefs models.Scoring) int {
 	budget, bedrooms, bathrooms, sqft, elevator, laundry, dishwasher, doorman, super := apartmentSpecBreakdown(apartment, prefs)
 	weights := []struct {
 		active bool
@@ -129,7 +129,7 @@ func apartmentSpecFit(apartment *models.Apartment, prefs models.Preferences) int
 	return clampInt(int(math.Round(50*earned/active)), 0, 50)
 }
 
-func apartmentSpecBreakdown(apartment *models.Apartment, prefs models.Preferences) (budget, bedrooms, bathrooms, sqft, elevator, laundry, dishwasher, doorman, super float64) {
+func apartmentSpecBreakdown(apartment *models.Apartment, prefs models.Scoring) (budget, bedrooms, bathrooms, sqft, elevator, laundry, dishwasher, doorman, super float64) {
 	budget = 12 * budgetSatisfaction(apartment.Rent, prefs.BudgetMax)
 	bedrooms = 8 * rangeSatisfaction(apartment.Bedrooms, float64(prefs.BedroomsMin), float64(prefs.BedroomsMax), 1, 0.75, 0.2)
 	bathrooms = 7 * rangeSatisfaction(apartment.Bathrooms, prefs.BathroomsMin, prefs.BathroomsMax, 0.5, 0.85, 0.4)
@@ -295,7 +295,7 @@ func ratingFactor(rating int) float64 {
 	}
 }
 
-func mustHaveState(apartment *models.Apartment, prefs models.Preferences) models.MustHaveState {
+func mustHaveState(apartment *models.Apartment, prefs models.Scoring) models.MustHaveState {
 	state := models.MustHaveMatches
 	checks := []struct {
 		importance models.Importance

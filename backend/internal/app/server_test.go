@@ -41,7 +41,7 @@ func TestCreateApartmentDoesNotAutoRefresh(t *testing.T) {
 
 func TestAPIRoutesExposeRequestIDHeader(t *testing.T) {
 	server := newTestServer(t)
-	req := httptest.NewRequest(http.MethodGet, "/api/preferences", nil)
+	req := httptest.NewRequest(http.MethodGet, "/api/scoring", nil)
 	rec := httptest.NewRecorder()
 
 	server.Handler().ServeHTTP(rec, req)
@@ -53,7 +53,7 @@ func TestAPIRoutesExposeRequestIDHeader(t *testing.T) {
 		t.Fatalf("expected X-Request-Id response header")
 	}
 	var payload struct {
-		Data models.Preferences `json:"data"`
+		Data models.Scoring `json:"data"`
 	}
 	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("decode response: %v", err)
@@ -207,7 +207,7 @@ func TestGetMapDataReturnsEnvelope(t *testing.T) {
 		Distance:   5400,
 		StepsCount: 6,
 	}
-	apt := seededApartment(models.DefaultPreferences())
+	apt := seededApartment(models.DefaultScoring())
 	apt.CommutePayloadJSON = mustJSONServer(models.CommuteResult{Minutes: 31})
 	apt.RoutePolylineJSON = mustJSONServer(polyline)
 	id, err := server.store.CreateApartment(ctx, apt)
@@ -249,7 +249,7 @@ func TestGetMapDataReturnsEnvelope(t *testing.T) {
 }
 
 func TestDisplayRadiusChangeDoesNotChangeLocationFit(t *testing.T) {
-	prefs := models.DefaultPreferences()
+	prefs := models.DefaultScoring()
 	apartment := seededApartment(prefs)
 	scoring.Apply(apartment, prefs)
 	before := apartment.LocationFit
@@ -275,7 +275,7 @@ func TestDisplayRadiusChangeDoesNotChangeLocationFit(t *testing.T) {
 
 func TestAddressAndCommuteChangesInvalidateTargetedCaches(t *testing.T) {
 	now := time.Now().UTC()
-	apartment := seededApartment(models.DefaultPreferences())
+	apartment := seededApartment(models.DefaultScoring())
 	apartment.VendorPayloadJSON = mustJSONServer(models.VendorResult{
 		Provider:   "rentcast",
 		SourceName: "RentCast",
@@ -308,7 +308,7 @@ func TestAddressAndCommuteChangesInvalidateTargetedCaches(t *testing.T) {
 		t.Fatalf("expected address invalidation to clear location caches")
 	}
 
-	basePrefs := models.DefaultPreferences()
+	basePrefs := models.DefaultScoring()
 	nextPrefs := basePrefs
 	nextPrefs.CommuteDestination = "350 5th Ave, New York, NY"
 	apartment = seededApartment(basePrefs)
@@ -327,7 +327,7 @@ func TestAddressAndCommuteChangesInvalidateTargetedCaches(t *testing.T) {
 	}
 }
 
-func seededApartment(prefs models.Preferences) *models.Apartment {
+func seededApartment(prefs models.Scoring) *models.Apartment {
 	apt := &models.Apartment{
 		AddressInput:             "123 Example St, Brooklyn, NY",
 		AddressNormalized:        "123 Example St, Brooklyn, NY",
@@ -386,7 +386,7 @@ func TestValidateReviewRatings(t *testing.T) {
 // HTTP-level review validation is covered by the handler calling validateReviewRatings.
 
 func TestScoringApplyIsIdempotent(t *testing.T) {
-	prefs := models.DefaultPreferences()
+	prefs := models.DefaultScoring()
 	apt := seededApartment(prefs)
 
 	scoring.Apply(apt, prefs)
@@ -403,7 +403,7 @@ func TestScoringApplyIsIdempotent(t *testing.T) {
 func TestScoresRecomputedFromStoredData(t *testing.T) {
 	// Simulate reading a stored apartment and recomputing scores.
 	// This tests that scoring.Apply correctly derives scores from payloads.
-	prefs := models.DefaultPreferences()
+	prefs := models.DefaultScoring()
 	apt := &models.Apartment{
 		Rent:                     3800,
 		Bedrooms:                 2,

@@ -163,7 +163,7 @@ func TestRefreshUsesCachedRentCastSuggestionWithoutRefetchWhenVendorPolicyDisabl
 		}),
 	}
 
-	err, failedDomains := clients.Refresh(context.Background(), nil, apartment, models.DefaultPreferences(), []models.RefreshDomain{models.RefreshVendor})
+	err, failedDomains := clients.Refresh(context.Background(), nil, apartment, models.DefaultScoring(), []models.RefreshDomain{models.RefreshVendor})
 	if err != nil {
 		t.Fatalf("refresh returned error: %v", err)
 	}
@@ -199,7 +199,7 @@ func TestRefreshBlocksLiveRentCastWhenVendorPolicyDisabled(t *testing.T) {
 		context.Background(),
 		nil,
 		apartment,
-		models.DefaultPreferences(),
+		models.DefaultScoring(),
 		[]models.RefreshDomain{models.RefreshVendor},
 	)
 
@@ -228,7 +228,7 @@ func TestRefreshDefaultDomainsExcludeVendor(t *testing.T) {
 		context.Background(),
 		nil,
 		apartment,
-		models.DefaultPreferences(),
+		models.DefaultScoring(),
 		nil,
 	)
 
