@@ -84,7 +84,7 @@ flowchart TD
 | Geoapify | Geocoding | Nominatim |
 | Google Maps | Commute routing | None |
 | OpenRouteService | Walking routes | Public OSRM |
-| RentCast | Listing enrichment | None |
+| RentCast | Listing enrichment (optional, toggleable) | None |
 
 ## Map Architecture Docs
 

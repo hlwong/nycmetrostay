@@ -184,7 +184,7 @@ For local development and testing, the Developer plan ($0/mo, 50 free calls) cov
 
 ### Fallback Behavior
 
-RentCast has **no fallback**. If `RENTCAST_API_KEY` is empty or the API returns an error:
+RentCast is **toggleable and optional**. When disabled (default), vendor enrichment calls are blocked at the policy level. Cached vendor data from previous fetches remains available. If `RENTCAST_API_KEY` is empty or the API returns an error:
 
 ```go
 if c.rentCastKey == "" || strings.TrimSpace(address) == "" {
@@ -192,7 +192,7 @@ if c.rentCastKey == "" || strings.TrimSpace(address) == "" {
 }
 ```
 
-The vendor/suggestion fields remain empty but the rest of the app continues working without any errors or crashes.
+The vendor/suggestion fields remain empty but the rest of the app continues working without any errors or crashes. To enable RentCast enrichment, toggle the `vendor` refresh domain in the frontend UI.
 
 ### Sign-up Links
 

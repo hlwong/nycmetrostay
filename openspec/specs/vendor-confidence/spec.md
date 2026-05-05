@@ -12,6 +12,12 @@ threshold counts only the three location-based inputs (commute, subway,
 grocery/pharmacy). This keeps Low tied to whether there's enough routing data
 for a meaningful score, while vendor gates High based on factual verification.
 
+When vendor enrichment is disabled by policy (the `vendor` refresh domain is
+toggled off), cached vendor data from previous fetches continues to serve.
+An empty `vendor.Provider` can mean: (1) manual apartment entry with no
+enrichment, or (2) vendor enrichment is disabled AND no cached data exists.
+Both cases correctly result in Medium confidence.
+
 ## Requirements
 
 ### Requirement: Vendor provider reliability in confidence
@@ -37,7 +43,8 @@ values, regardless of provider status or vendor data.
 #### Scenario: Manual-only apartment gets Medium confidence
 
 - **WHEN** commute, subway, and grocery/pharmacy all have route-based providers
-  AND non-zero values, but vendor.Provider is empty (no RentCast enrichment)
+  AND non-zero values, but vendor.Provider is empty (no RentCast enrichment —
+  either manual entry or vendor enrichment disabled by policy)
 - **THEN** the system returns `Medium` confidence (not High)
 
 #### Scenario: RentCast-enriched apartment gets High confidence
