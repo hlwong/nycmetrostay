@@ -105,7 +105,7 @@ function POICircleMarker({
 }) {
     return (
         <MapMarker
-            pane="overlay"
+            pane="overlayPane"
             position={[poi.lat, poi.lng]}
             icon={
                 <div className="flex items-center gap-1">
