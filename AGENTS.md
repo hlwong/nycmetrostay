@@ -80,12 +80,12 @@ Frontend-facing OpenSpec changes MUST use Chrome DevTools MCP tools (25 tools, d
 
 ## Memory Systems — Two Complementary Tools
 
-### `MEMORY.md` (scratchpad) → deferred items, approach comparisons, rationale
-Human-readable markdown at repo root. Use for: deferred enhancements with status/rationale, trade-off discussions, enhancement direction tables.
+### `MEMORY.md` → key decisions requiring *immediate recall* (read first)
+Critical project context that an agent should surface without searching: deferred enhancements with rationale, approach comparisons, trade-off decisions. Read the file directly at session start.
 See inline format spec in the file itself.
 
-### MuninnDB (knowledge graph) → error patterns, architectural decisions, constraints
-Semantic search + entity relationships via `muninn_*` tools. Use for: bug fixes, OpenSpec rules discovered, QA workflow notes, any fact where recall accuracy matters more than human readability.
+### MuninnDB → longer-term semantic retrieval (search when needed)
+Error patterns, architectural details, QA workflow notes discovered over time. Stored as embeddings + entity relationships; retrieved via `muninn_recall(context=[...])` or `muninn_where_left_off()`. Use for accumulated knowledge that benefits from vector similarity search.
 
 **Quick rule:** Split if it can be two sentences joined by "and." Full guide: `docs/memory-creation-guide.md`.
 

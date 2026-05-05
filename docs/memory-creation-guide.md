@@ -1,4 +1,26 @@
-# Memory Creation Guide — When to Use `muninn_remember` vs `muninn_remember_batch`
+# Memory Creation Guide — Two Systems, Different Recall Patterns
+
+## System Selection: Immediate Recall vs Semantic Retrieval
+
+This project uses two parallel memory systems with fundamentally different retrieval modes:
+
+### `MEMORY.md` — Key decisions requiring *immediate recall*
+Read the file directly. Use for critical context that agents should surface without searching:
+- Deferred enhancements with rationale and trigger conditions
+- Approach comparisons (A vs B vs C)
+- Trade-off decisions worth remembering across sessions
+
+These live at `MEMORY.md` in repo root — human-readable markdown, git-tracked.
+See inline format spec in the file itself for writing new sections.
+
+### MuninnDB — Longer-term semantic retrieval
+Search via `muninn_recall(context=[...])`. Use for accumulated knowledge that benefits from vector similarity:
+- Error patterns and fixes (e.g., "Leaflet canvas not in a11y tree")
+- Architectural decisions with evidence chains
+- OpenSpec constraints discovered during implementation
+- QA workflow patterns and MCP tool usage notes
+
+These live in the embedded knowledge graph — retrieved via semantic search, entity relationships, temporal recall.
 
 ## Quick Decision Rule
 
@@ -100,4 +122,4 @@ Batch 3-5 memories: completed task, verification result, file changes, next step
 Two separate memories: (1) the error pattern and fix, (2) any design decisions that came from it. Link them with `depends_on`.
 
 ### Architectural Decision
-One memory with type=decision + rationale. Optionally link to supporting evidence memories via `evidence_ids` in muninn_decide.
+One memory with type=decision + rationale. Link to supporting evidence via `muninn_link(source_id, target_id, "supports")`. For decisions needing immediate recall at session start, add a summary to MEMORY.md instead.
