@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react"
-import { useMapEvents } from "react-leaflet"
+import { useMap, useMapEvents } from "react-leaflet"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -30,6 +30,26 @@ function MapEmptySpaceHandler({
             onEmptySpaceClick()
         }
     })
+    return null
+}
+
+function MapZoomTracker({
+    onZoomChange
+}: {
+    onZoomChange: (z: number) => void
+}) {
+    const map = useMap()
+
+    useEffect(() => {
+        onZoomChange(map.getZoom())
+    }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+    useMapEvents({
+        zoomend: () => {
+            onZoomChange(map.getZoom())
+        }
+    })
+
     return null
 }
 
@@ -148,16 +168,17 @@ export function MapViewport({
         return 400
     }
 
+    const [currentZoom, setCurrentZoom] = useState<number>(zoom)
     const [poiRadiusTier, setPoiRadiusTier] = useState<number>(
-        getZoomDefaultRadius(zoom)
+        getZoomDefaultRadius(currentZoom)
     )
 
     // Reset radius on selection change
     useEffect(() => {
-        setPoiRadiusTier(getZoomDefaultRadius(zoom))
+        setPoiRadiusTier(getZoomDefaultRadius(currentZoom))
     }, [selectedApartmentId]) // eslint-disable-line react-hooks/exhaustive-deps
 
-    const canExpandRadius = zoom >= 13 && poiRadiusTier < 1600
+    const canExpandRadius = currentZoom >= 13 && poiRadiusTier < 1600
 
     function handlePlusClick() {
         if (poiRadiusTier >= 1600) return
@@ -268,6 +289,9 @@ export function MapViewport({
                             onEmptySpaceClick={() =>
                                 onSelectApartment(null)
                             }
+                        />
+                        <MapZoomTracker
+                            onZoomChange={setCurrentZoom}
                         />
 
                         {pinsVisible &&
@@ -385,7 +409,9 @@ export function MapViewport({
                         )}
 
                         {/* Clustered transit POI markers — only at zoom ≥ 13 */}
-                        {pinsVisible && zoom >= 13 && transitPOIs.length > 0 && (
+                        {pinsVisible &&
+                            currentZoom >= 13 &&
+                            transitPOIs.length > 0 && (
                             <MapMarkerClusterGroup
                                 polygonOptions={{
                                     className:
@@ -402,7 +428,7 @@ export function MapViewport({
                                         key={`transit-${poi.name}`}
                                         poi={poi}
                                         color={POI_COLORS.transit}
-                                        showLabel={zoom >= 14}
+                                        showLabel={currentZoom >= 14}
                                     />
                                 ))}
                             </MapMarkerClusterGroup>
@@ -410,7 +436,7 @@ export function MapViewport({
 
                         {/* Individual non-transit POI markers — only at zoom ≥ 13 */}
                         {pinsVisible &&
-                            zoom >= 13 &&
+                            currentZoom >= 13 &&
                             otherPOIs.map(poi => (
                                 <POICircleMarker
                                     key={`${poi.category}-${poi.name}`}
@@ -430,7 +456,7 @@ export function MapViewport({
 
                 {/* POI legend - bottom-left — only shown when POIs are visible */}
                 {pinsVisible &&
-                    zoom >= 13 &&
+                    currentZoom >= 13 &&
                     selectedApartmentId &&
                     apartment.nearbyPOIs &&
                     apartment.nearbyPOIs.length > 0 && (
