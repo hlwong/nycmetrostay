@@ -346,6 +346,9 @@ export function ApartmentDataTable({
                                 <Badge variant="secondary">
                                     {data.length} listings
                                 </Badge>
+                                <Badge variant="outline" className="text-xs">
+                                    {compareSelectedIds.length}/3 compared
+                                </Badge>
                             </div>
                             <Button
                                 variant="ghost"
