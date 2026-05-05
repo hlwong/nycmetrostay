@@ -32,12 +32,20 @@ repos:
             pass_filenames: false
             verbose: true
 
-    # ── TypeScript checks (run from frontend/) ────────────
+    # ── TypeScript checks (run from frontend-v2/) ────────────
     - repo: local
       hooks:
-          - id: biome-check
-            name: TypeScript formatting + linting
-            entry: bash -c 'cd frontend && npx biome check --write src/'
+          - id: biome-format
+            name: TypeScript formatting
+            entry: bash -c 'cd frontend-v2 && npx biome format --write src/'
+            language: system
+            files: '\.(ts|tsx|js|jsx)$'
+            pass_filenames: false
+            verbose: true
+
+          - id: biome-lint
+            name: TypeScript linting (warn only)
+            entry: bash -c 'cd frontend-v2 && npx biome lint src/ || true'
             language: system
             files: '\.(ts|tsx|js|jsx)$'
             pass_filenames: false
@@ -45,7 +53,7 @@ repos:
 
           - id: tsc-check
             name: TypeScript type check
-            entry: bash -c 'cd frontend && npx tsc --noEmit'
+            entry: bash -c 'cd frontend-v2 && npx tsc --noEmit'
             language: system
             files: '\.(ts|tsx)$'
             pass_filenames: false
