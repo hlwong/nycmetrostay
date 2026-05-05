@@ -185,6 +185,23 @@ export function MapViewport({
         getZoomDefaultRadius(currentZoom)
     )
 
+    // Smooth POI zone transitions — CSS fades overlay pane, delayed state
+    // prevents premature DOM removal while the transition plays
+    const hasEnteredZone = currentZoom >= 13
+    const [showPOIZone, setShowPOIZone] = useState(hasEnteredZone)
+
+    useEffect(() => {
+        const pane = document.querySelector(".leaflet-overlay-pane")
+        if (hasEnteredZone) {
+            setShowPOIZone(true)
+            pane?.classList.remove("poi-zone-exit")
+        } else {
+            pane?.classList.add("poi-zone-exit")
+            const timer = setTimeout(() => setShowPOIZone(false), 200)
+            return () => clearTimeout(timer)
+        }
+    }, [hasEnteredZone])
+
     // Reset radius on selection change
     useEffect(() => {
         setPoiRadiusTier(getZoomDefaultRadius(currentZoom))
@@ -231,7 +248,7 @@ export function MapViewport({
     }, [apartment.nearbyPOIs, poiRadiusTier])
 
     // Memoized POI markers — only re-create when crossing zoom-13 threshold or POI data changes
-    const poizone = currentZoom >= 13
+    const poizone = showPOIZone
     const poiShowLabels = currentZoom >= 14
 
     const poiMarkersMemo = useMemo(() => {
@@ -274,7 +291,7 @@ export function MapViewport({
                 ))}
             </>
         )
-    }, [pinsVisible, poizone, poiShowLabels, transitPOIs, otherPOIs])
+    }, [pinsVisible, showPOIZone, poiShowLabels, transitPOIs, otherPOIs])
 
     // Click-timing refs for single/double-click detection
     const lastClickTimeRef = useRef<Record<string, number>>({})

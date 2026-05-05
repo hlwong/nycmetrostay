@@ -210,6 +210,14 @@
     }
 }
 
+.leaflet-overlay-pane {
+    transition: opacity 200ms ease-out;
+}
+
+.leaflet-overlay-pane.poi-zone-exit {
+    opacity: 0;
+}
+
 .leaflet-overlay-pane .leaflet-marker-icon {
     animation: poi-appear 200ms ease-out both;
 }
