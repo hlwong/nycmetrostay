@@ -18,8 +18,29 @@ export function PinScoreDial({
     plusIndicatorVisible = false,
     onPlusClick
 }: PinScoreDialProps) {
-    const hue = Math.round((score / 100) * 120)
-    const bgColor = `hsl(${hue}, 70%, 45%)`
+    // Interpolate color along red → orange → yellow → green based on score
+    const stops = [
+        { pos: 0, h: 0, s: 80, l: 55 },
+        { pos: 30, h: 25, s: 85, l: 55 },
+        { pos: 60, h: 50, s: 85, l: 48 },
+        { pos: 100, h: 120, s: 70, l: 42 }
+    ]
+    const clamped = Math.max(0, Math.min(100, score))
+    let lower = stops[0]
+    let upper = stops[stops.length - 1]
+    for (let i = 0; i < stops.length - 1; i++) {
+        if (clamped >= stops[i].pos && clamped <= stops[i + 1].pos) {
+            lower = stops[i]
+            upper = stops[i + 1]
+            break
+        }
+    }
+    const range = upper.pos - lower.pos
+    const t = range === 0 ? 0 : (clamped - lower.pos) / range
+    const h = Math.round(lower.h + (upper.h - lower.h) * t)
+    const s = Math.round(lower.s + (upper.s - lower.s) * t)
+    const l = Math.round(lower.l + (upper.l - lower.l) * t)
+    const bgColor = `hsl(${h}, ${s}%, ${l}%)`
 
     const showAddress = zoom > 12
     const isHighZoom = zoom >= 13
