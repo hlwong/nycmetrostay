@@ -20,7 +20,6 @@ The system SHALL provide a "Map" tab alongside the existing "Board" tab in the a
 
 Tile caching is provided by `map-foundation` and is intentionally not re-specified in this capability.
 
-## Requirements
 
 ### Requirement: Apartment pins are rendered on the map
 
@@ -34,7 +33,6 @@ The system SHALL display a pin marker for each apartment that has valid coordina
 - **WHEN** an apartment has latitude=0 or longitude=0
 - **THEN** no pin is rendered for it and a count is displayed ("X apartments not shown — no coordinates")
 
-## Requirements
 
 ### Requirement: Pin borders reflect data freshness
 
@@ -52,7 +50,6 @@ The system SHALL color the pin border based on the age of the apartment's oldest
 - **WHEN** the oldest data point is older than 3 weeks
 - **THEN** the pin border is red
 
-## Requirements
 
 ### Requirement: Pin click opens the existing apartment drawer
 
@@ -66,7 +63,6 @@ The system SHALL open the existing apartment detail drawer when a pin is clicked
 - **WHEN** the user opens the drawer from either the Board tab or the Map tab
 - **THEN** the same drawer component renders with the same apartment data (drawer state is owned by App, not by either tab)
 
-## Requirements
 
 ### Requirement: Commute routes render based on detail mode
 
@@ -92,7 +88,6 @@ The system SHALL display commute routes differently based on the selected detail
 - **WHEN** detail mode is Neighborhood or Street and commuteMinutes is 0
 - **THEN** no circle or route is rendered for that apartment (pin only, gray freshness border)
 
-## Requirements
 
 ### Requirement: POI layers are toggleable per category
 
@@ -110,7 +105,6 @@ The system SHALL provide toggle controls for at least 8 POI categories, allowing
 - **WHEN** the map loads
 - **THEN** Grocery, Pharmacy, Restaurant, Coffee, and Subway layers are checked; Gym, Park, and Bar are unchecked
 
-## Requirements
 
 ### Requirement: Detail control has three explicit modes
 
@@ -124,7 +118,6 @@ The system SHALL provide a three-option control for [Territory] [Neighborhood] [
 - **WHEN** the user switches from Territory to Neighborhood
 - **THEN** the map updates to show dashed route polylines and individual POI dots
 
-## Requirements
 
 ### Requirement: Map auto-fits to show all apartment pins on load
 
@@ -134,7 +127,6 @@ The system SHALL set the map bounds to include all apartment pins when the map t
 - **WHEN** the map tab is opened
 - **THEN** the map view is centered and zoomed to show all apartment pins within the viewport
 
-## Requirements
 
 ### Requirement: Map data is loaded from browser IndexedDB before the backend
 

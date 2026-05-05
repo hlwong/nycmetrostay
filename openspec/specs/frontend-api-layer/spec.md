@@ -17,7 +17,6 @@ When `loadFallbackApartments` is called in an environment without localStorage, 
 - **WHEN** `window` exists but `localStorage.getItem` is undefined
 - **THEN** `loadFallbackApartments` returns a deep clone of `demoApartments`
 
-## Requirements
 
 ### Requirement: loadFallbackApartments reads from localStorage
 When `loadFallbackApartments` is called and valid data exists in localStorage, it SHALL parse and return the stored apartments.
@@ -30,7 +29,6 @@ When `loadFallbackApartments` is called and valid data exists in localStorage, i
 - **WHEN** `loadFallbackApartments` returns parsed apartments
 - **THEN** modifying the returned array does not affect the localStorage value
 
-## Requirements
 
 ### Requirement: loadFallbackApartments falls back on parse errors
 When `loadFallbackApartments` is called and localStorage contains invalid JSON, it SHALL fall back to demo apartments.
@@ -39,7 +37,6 @@ When `loadFallbackApartments` is called and localStorage contains invalid JSON, 
 - **WHEN** localStorage contains malformed JSON (e.g., truncated string)
 - **THEN** `loadFallbackApartments` returns a deep clone of `demoApartments`
 
-## Requirements
 
 ### Requirement: persistFallbackApartments writes to localStorage
 When `persistFallbackApartments` is called with an apartment array, it SHALL serialize and store it in localStorage.
@@ -48,7 +45,6 @@ When `persistFallbackApartments` is called with an apartment array, it SHALL ser
 - **WHEN** `persistFallbackApartments` is called with an array of apartments
 - **THEN** localStorage contains a valid JSON string matching the apartments
 
-## Requirements
 
 ### Requirement: loadApartments returns API source on success
 When `loadApartments` is called and the API responds successfully, it SHALL return source `'api'` and persist the data.
@@ -58,7 +54,6 @@ When `loadApartments` is called and the API responds successfully, it SHALL retu
 - **THEN** `loadApartments` returns `{ apartments: data, source: 'api' }`
 - **THEN** the data is persisted to localStorage
 
-## Requirements
 
 ### Requirement: loadApartments falls back to demo on failure
 When `loadApartments` is called and the API fails, it SHALL return source `'demo'` with fallback data.
@@ -72,7 +67,6 @@ When `loadApartments` is called and the API fails, it SHALL return source `'demo
 - **WHEN** `fetch('/api/apartments')` throws a network error
 - **THEN** `loadApartments` returns `{ apartments: fallbackData, source: 'demo' }`
 
-## Requirements
 
 ### Requirement: saveApartment handles new apartment creation
 When `saveApartment` is called with `isNew=true`, it SHALL POST to `/api/apartments` and return the appropriate source.
@@ -86,7 +80,6 @@ When `saveApartment` is called with `isNew=true`, it SHALL POST to `/api/apartme
 - **THEN** `saveApartment` returns `{ apartment: apt, source: 'demo' }`
 - **THEN** the apartment is added to the persisted fallback array
 
-## Requirements
 
 ### Requirement: saveApartment handles existing apartment update
 When `saveApartment` is called with `isNew=false`, it SHALL PATCH to `/api/apartments/{id}` and return the appropriate source.
@@ -100,7 +93,6 @@ When `saveApartment` is called with `isNew=false`, it SHALL PATCH to `/api/apart
 - **THEN** `saveApartment` returns `{ apartment: apt, source: 'demo' }`
 - **THEN** the apartment replaces the existing one in the persisted fallback array
 
-## Requirements
 
 ### Requirement: refreshApartments updates timestamps on failure
 When `refreshApartments` is called and the API fails, it SHALL update only the domain-specific timestamps in the fallback data.
@@ -128,7 +120,6 @@ When `refreshApartments` is called and the API fails, it SHALL update only the d
 - **WHEN** `refreshApartments([1, 2], ['vendor'])` succeeds with an array response
 - **THEN** `refreshApartments` returns `{ apartments: data, source: 'api' }`
 
-## Requirements
 
 ### Requirement: loadFallbackPreferences handles missing storage
 When `loadFallbackPreferences` is called in an environment without localStorage, it SHALL return a deep clone of `defaultPreferences`.
@@ -137,7 +128,6 @@ When `loadFallbackPreferences` is called in an environment without localStorage,
 - **WHEN** `hasWindow()` or `hasStorage()` returns false
 - **THEN** `loadFallbackPreferences` returns a deep clone of `defaultPreferences`
 
-## Requirements
 
 ### Requirement: loadFallbackPreferences merges saved data with defaults
 When `loadFallbackPreferences` is called and valid data exists in localStorage, it SHALL merge the saved data with defaults (saved data overrides defaults).
@@ -150,7 +140,6 @@ When `loadFallbackPreferences` is called and valid data exists in localStorage, 
 - **WHEN** localStorage contains malformed JSON
 - **THEN** `loadFallbackPreferences` returns a deep clone of `defaultPreferences`
 
-## Requirements
 
 ### Requirement: persistFallbackPreferences writes to localStorage
 When `persistFallbackPreferences` is called with a preferences object, it SHALL serialize and store it in localStorage.
@@ -159,7 +148,6 @@ When `persistFallbackPreferences` is called with a preferences object, it SHALL 
 - **WHEN** `persistFallbackPreferences` is called with a preferences object
 - **THEN** localStorage contains a valid JSON string matching the preferences
 
-## Requirements
 
 ### Requirement: loadPreferences returns API source on success
 When `loadPreferences` is called and the API responds successfully, it SHALL return source `'api'` and persist the data.
@@ -169,7 +157,6 @@ When `loadPreferences` is called and the API responds successfully, it SHALL ret
 - **THEN** `loadPreferences` returns `{ preferences: data, source: 'api' }`
 - **THEN** the data is persisted to localStorage
 
-## Requirements
 
 ### Requirement: loadPreferences falls back to demo on failure
 When `loadPreferences` is called and the API fails, it SHALL return source `'demo'` with fallback data.
@@ -179,7 +166,6 @@ When `loadPreferences` is called and the API fails, it SHALL return source `'dem
 - **THEN** `loadPreferences` returns `{ preferences: fallbackData, source: 'demo' }`
 - **THEN** the fallback data is persisted to localStorage
 
-## Requirements
 
 ### Requirement: savePreferences handles save failure
 When `savePreferences` is called and the API fails, it SHALL persist the preferences to localStorage and return source `'demo'`.

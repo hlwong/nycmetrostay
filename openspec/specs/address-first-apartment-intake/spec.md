@@ -15,7 +15,6 @@ The application SHALL allow a listing URL to be attached as optional provenance.
 - **WHEN** a user enters an address without a listing URL
 - **THEN** the application creates an apartment draft that can proceed to enrichment, scoring, and comparison
 
-## Requirements
 
 ### Requirement: The application SHALL support optional enrichment of listing facts
 The application SHALL support optional enrichment of apartment listing facts from one configured external source.
@@ -33,7 +32,6 @@ The application SHALL refresh vendor enrichment only when the user explicitly re
 - **WHEN** enrichment returns rent, bed or bath, square footage, or feature facts for an apartment draft
 - **THEN** the application presents those facts for review before treating them as working truth
 
-## Requirements
 
 ### Requirement: The application SHALL capture core apartment facts when available
 The application SHALL support storing these apartment facts when available:
@@ -52,7 +50,6 @@ The application SHALL support storing these apartment facts when available:
 - **WHEN** a user saves an apartment after combining imported and manual facts
 - **THEN** the application stores the resolved apartment facts in one normalized apartment record
 
-## Requirements
 
 ### Requirement: The application SHALL store only current resolved values and refresh metadata in v1
 The application SHALL persist a normalized apartment record that includes:
@@ -73,7 +70,6 @@ The initial version SHALL NOT require:
 - **WHEN** a user saves or refreshes an apartment in the initial version
 - **THEN** the application updates the current apartment record and refresh metadata while retaining hidden backend snapshots for recovery and provenance
 
-## Requirements
 
 ### Requirement: The application SHALL remain usable when enrichment is partial or unavailable
 If enrichment returns partial data or no usable data, the application SHALL preserve the apartment draft and any attached provenance such as listing URL.
@@ -86,7 +82,6 @@ The application SHALL preserve the latest successful enrichment result until the
 - **WHEN** enrichment returns no useful listing facts for an apartment draft
 - **THEN** the apartment remains available for manual completion and later comparison
 
-## Requirements
 
 ### Requirement: The application SHALL support explicit single-apartment refresh
 The application SHALL allow a user to explicitly refresh one apartment's enrichment and derived external lookup results on demand.

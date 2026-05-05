@@ -21,7 +21,6 @@ The system SHALL display an explicit source/provenance indicator in the shared a
 - **WHEN** the user opens the apartment drawer and the current apartment data came from demo fallback data
 - **THEN** the drawer shows that the apartment data source is demo fallback data
 
-## Requirements
 
 ### Requirement: Map-originated drawer shows freshness and refresh chrome
 The system SHALL display map-specific freshness and refresh controls when the shared apartment drawer is opened from the Map tab.
@@ -41,7 +40,6 @@ The system SHALL display map-specific freshness and refresh controls when the sh
 - **THEN** the shell invokes the same map refresh action used by the Map tab
 - **THEN** the drawer updates the displayed source/provenance state after the refresh completes
 
-## Requirements
 
 ### Requirement: Drawer provenance display does not change apartment content
 The system SHALL keep the source/provenance display informational only and SHALL NOT change apartment fields, scoring, or map rendering when the displayed source changes.

@@ -21,7 +21,6 @@ When `Open` is called with a file path, it SHALL create the parent directory if 
 - **WHEN** `Open` is called and the preferences table already has a row with `id=1`
 - **THEN** the existing preferences row is preserved
 
-## Requirements
 
 ### Requirement: Preferences round-trip persistence
 The system SHALL correctly store and retrieve all 18 preferences fields with exact values preserved.
@@ -40,7 +39,6 @@ The system SHALL correctly store and retrieve all 18 preferences fields with exa
 - **WHEN** `SavePreferences` is called twice with different values
 - **THEN** the second `GetPreferences` call returns the updated values
 
-## Requirements
 
 ### Requirement: Apartment CRUD round-trip
 The system SHALL correctly create, read, update, and list apartments with all fields preserved.
@@ -65,7 +63,6 @@ The system SHALL correctly create, read, update, and list apartments with all fi
 - **WHEN** 3 or more apartments are created sequentially
 - **THEN** `ListApartments` returns them ordered by `id DESC`
 
-## Requirements
 
 ### Requirement: Apartment field defaults
 When creating an apartment with empty or zero-value fields, the system SHALL apply sensible defaults.
@@ -78,7 +75,6 @@ When creating an apartment with empty or zero-value fields, the system SHALL app
 - **WHEN** `CreateApartment` is called with empty `Elevator`, `Laundry`, `Doorman`, `LiveInSuper`, `Dishwasher`
 - **THEN** `GetApartment` returns these fields as `"unknown"`
 
-## Requirements
 
 ### Requirement: JSON field round-trip (tags and payloads)
 The system SHALL correctly marshal and unmarshal JSON fields including arrays and nested objects.
@@ -99,7 +95,6 @@ The system SHALL correctly marshal and unmarshal JSON fields including arrays an
 - **WHEN** `CreateApartment` is called with an empty `VendorPayloadJSON` string
 - **THEN** `GetApartment` returns `VendorSuggestion=nil`
 
-## Requirements
 
 ### Requirement: Null timestamp round-trip
 The system SHALL correctly store and retrieve nullable timestamps, distinguishing between set and unset values.
@@ -116,7 +111,6 @@ The system SHALL correctly store and retrieve nullable timestamps, distinguishin
 - **WHEN** a timestamp is saved and retrieved
 - **THEN** the stored string in the database is in RFC3339 format
 
-## Requirements
 
 ### Requirement: scanApartment edge cases
 The `scanApartment` function SHALL correctly handle edge cases in JSON unmarshaling, null time parsing, and score reconstruction.
@@ -133,7 +127,6 @@ The `scanApartment` function SHALL correctly handle edge cases in JSON unmarshal
 - **WHEN** `scanApartment` processes a row with empty-string `VendorPayloadJSON`
 - **THEN** `VendorSuggestion` is `nil`
 
-## Requirements
 
 ### Requirement: ParseID converts string to integer ID
 The `ParseID` function SHALL parse a string representation of an integer ID.
