@@ -306,8 +306,6 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
 
     // G2: API loading — attempt real data on mount, fall back to provided mock data
     useEffect(() => {
-        if (status !== "idle") return
-
         let cancelled = false
         setStatus("loading")
 
@@ -336,8 +334,7 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
         return () => {
             cancelled = true
         }
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [status, allApartments, apartments.length])
+    }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
     // Show apartments during loading if we already have seed data (avoids flash of empty state)
     const effectiveApartments =

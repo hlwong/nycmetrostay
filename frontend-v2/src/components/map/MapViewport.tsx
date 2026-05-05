@@ -11,7 +11,7 @@ import {
     CardTitle
 } from "@/components/ui/card"
 import {
-    MapContainer,
+    Map as MapContainer,
     MapMarker,
     MapMarkerClusterGroup,
     MapPopup,
