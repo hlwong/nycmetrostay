@@ -1,70 +1,20 @@
 import { type CSSProperties, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
+import { ApartmentDataTable } from "@/components/apartment-data-table";
 import {
 	AppSidebar,
 	type BedroomFilter,
 	type SortFilter,
 } from "@/components/app-sidebar";
+import { MapViewport } from "@/components/map/MapViewport";
 import { SectionCards } from "@/components/section-cards";
 import { SiteHeader } from "@/components/site-header";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-	ArrowsInSimpleIcon,
-	ArrowsOutSimpleIcon,
-	PencilSimpleIcon,
-	PlusIcon,
-} from "@phosphor-icons/react";
-import {
-	Card,
-	CardAction,
-	CardContent,
-	CardDescription,
-	CardFooter,
-	CardHeader,
-	CardTitle,
-} from "@/components/ui/card";
-import { Checkbox } from "@/components/ui/checkbox";
-import {
-	Collapsible,
-	CollapsibleContent,
-	CollapsibleTrigger,
-} from "@/components/ui/collapsible";
-import { ScrollArea } from "@/components/ui/scroll-area";
-
+import { Collapsible } from "@/components/ui/collapsible";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
-import {
-	Table,
-	TableBody,
-	TableCell,
-	TableHead,
-	TableHeader,
-	TableRow,
-} from "@/components/ui/table";
-import { MapViewport } from "@/components/map/MapViewport";
 import { AddApartmentSheet } from "@/components/workspace/AddApartmentSheet";
 import { ApartmentDetailsDialog } from "@/components/workspace/ApartmentDetailsDialog";
 import { CompareSheet } from "@/components/workspace/CompareSheet";
-
-import { cn } from "@/lib/utils";
-
-type Apartment = {
-	id: string;
-	address: string;
-	neighborhood: string;
-	rent: number;
-	beds: string;
-	baths: string;
-	sqft: number;
-	score: number;
-	status: string;
-	transit: string;
-	note: string;
-	amenities: string[];
-	lat: number;
-	lng: number;
-	selected?: boolean;
-};
+import type { Apartment } from "@/types";
 
 const initialApartments: Apartment[] = [
 	{
@@ -389,248 +339,6 @@ function saveWorkspaceFilters(filters: SavedWorkspaceFilters) {
 	}
 
 	window.localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(filters));
-}
-
-function ApartmentTable({
-	data,
-	selectedId,
-	compareSelectedIds,
-	canCompare,
-	onCompareSelectedIdsChange,
-	onSelect,
-	onCompare,
-	onAddApartment,
-	onEditApartment,
-	canEditApartment,
-	onOpenDetails,
-	dockOpen,
-}: {
-	data: Apartment[];
-	selectedId: string | null;
-	compareSelectedIds: string[];
-	canCompare: boolean;
-	onCompareSelectedIdsChange: (ids: string[]) => void;
-	onSelect: (id: string) => void;
-	onCompare: () => void;
-	onAddApartment: (trigger?: HTMLElement) => void;
-	onEditApartment: (trigger?: HTMLElement) => void;
-	canEditApartment: boolean;
-	onOpenDetails: (id: string) => void;
-	dockOpen: boolean;
-}) {
-	const allowSelectAll = data.length <= 3;
-	const allChecked =
-		allowSelectAll && compareSelectedIds.length === data.length;
-	const someChecked =
-		allowSelectAll && compareSelectedIds.length > 0 && !allChecked;
-
-	return (
-		<Card className="flex h-full flex-col overflow-hidden rounded-4xl border-border/80 bg-card shadow-md">
-			<CardHeader
-				className={cn(
-					"border-b",
-					dockOpen
-						? "flex-row items-start justify-between gap-3 py-3"
-						: "flex-row items-center justify-between gap-2 py-2",
-				)}
-			>
-				{dockOpen ? (
-					<>
-						<div className="space-y-1">
-							<CardTitle className="text-base">Datatable</CardTitle>
-							<CardDescription>
-								Main comparison lane for the workspace.
-							</CardDescription>
-						</div>
-						<CardAction className="flex items-center gap-2">
-							<Badge variant="secondary">{data.length} listings</Badge>
-							<Button
-								variant="outline"
-								size="sm"
-								onClick={(event) => onAddApartment(event.currentTarget)}
-							>
-								<PlusIcon data-icon="inline-start" />
-								Add
-							</Button>
-							<Button
-								variant="outline"
-								size="sm"
-								disabled={!canEditApartment}
-								onClick={(event) => onEditApartment(event.currentTarget)}
-							>
-								<PencilSimpleIcon data-icon="inline-start" />
-								Edit
-							</Button>
-							<CollapsibleTrigger asChild>
-								<Button variant="outline" size="sm">
-									<ArrowsInSimpleIcon data-icon="inline-start" />
-									Collapse
-								</Button>
-							</CollapsibleTrigger>
-						</CardAction>
-					</>
-				) : (
-					<CollapsibleTrigger asChild>
-						<button
-							type="button"
-							className="flex w-full items-center justify-between gap-2 rounded-none px-3 py-1.5 text-left hover:bg-muted/30"
-						>
-							<div className="flex items-center gap-2">
-								<CardTitle className="text-sm">Datatable</CardTitle>
-								<Badge variant="secondary">{data.length} listings</Badge>
-							</div>
-							<Button variant="ghost" size="xs" className="h-6 px-2">
-								<ArrowsOutSimpleIcon data-icon="inline-start" />
-								Expand
-							</Button>
-						</button>
-					</CollapsibleTrigger>
-				)}
-			</CardHeader>
-
-			<CollapsibleContent>
-				<CardContent className="min-h-0 flex-1 p-0">
-					<ScrollArea className="h-full">
-						<div className="p-4">
-							<Table>
-								<TableHeader>
-									<TableRow>
-										<TableHead className="w-12">
-											{allowSelectAll ? (
-												<Checkbox
-													aria-label="Select all apartments for compare"
-													checked={
-														allChecked
-															? true
-															: someChecked
-																? "indeterminate"
-																: false
-													}
-													onCheckedChange={(checked) => {
-														onCompareSelectedIdsChange(
-															checked
-																? limitCompareSelection(
-																		data.map((apartment) => apartment.id),
-																	)
-																: [],
-														);
-													}}
-												/>
-											) : (
-												<span className="text-xs uppercase tracking-wide text-muted-foreground">
-													Compare
-												</span>
-											)}
-										</TableHead>
-										<TableHead>Apartment</TableHead>
-										<TableHead>Rent</TableHead>
-										<TableHead>Beds</TableHead>
-										<TableHead>Baths</TableHead>
-										<TableHead>Sqft</TableHead>
-										<TableHead>Score</TableHead>
-										<TableHead>Status</TableHead>
-									</TableRow>
-								</TableHeader>
-								<TableBody>
-									{data.map((apartment) => {
-										const selected = apartment.id === selectedId;
-										const checked = compareSelectedIds.includes(apartment.id);
-
-										return (
-											<TableRow
-												key={apartment.id}
-												className={cn(
-													"cursor-pointer transition-colors",
-													selected
-														? "bg-muted/30 [&>td]:bg-muted/30"
-														: "hover:bg-muted/20 [&>td]:hover:bg-muted/20",
-												)}
-												onClick={() => onSelect(apartment.id)}
-												onDoubleClick={() => onOpenDetails(apartment.id)}
-											>
-												<TableCell className="w-10 align-top pr-2">
-													<Checkbox
-														aria-label={`Select ${apartment.address} for compare`}
-														checked={checked}
-														onCheckedChange={(nextChecked) => {
-															onCompareSelectedIdsChange(
-																nextChecked
-																	? limitCompareSelection([
-																			...compareSelectedIds,
-																			apartment.id,
-																		])
-																	: compareSelectedIds.filter(
-																			(id) => id !== apartment.id,
-																		),
-															);
-														}}
-													/>
-												</TableCell>
-												<TableCell className="align-top pl-2">
-													<div className="space-y-1">
-														<div className="font-medium">
-															{apartment.address}
-														</div>
-														<div className="text-xs text-muted-foreground">
-															{apartment.neighborhood}
-														</div>
-													</div>
-												</TableCell>
-												<TableCell>{formatRent(apartment.rent)}</TableCell>
-												<TableCell>{apartment.beds}</TableCell>
-												<TableCell>{apartment.baths}</TableCell>
-												<TableCell>{apartment.sqft}</TableCell>
-												<TableCell>
-													<Badge variant="secondary">{apartment.score}</Badge>
-												</TableCell>
-												<TableCell>
-													<Badge variant={selected ? "default" : "outline"}>
-														{apartment.status}
-													</Badge>
-												</TableCell>
-											</TableRow>
-										);
-									})}
-								</TableBody>
-							</Table>
-						</div>
-					</ScrollArea>
-				</CardContent>
-
-				<CardFooter className="border-t px-4 py-3">
-					<div className="flex w-full items-center justify-between gap-3 text-sm text-muted-foreground">
-						<div className="flex items-center gap-2">
-							<span>
-								Add/Edit live in the datatable header. Checkboxes build the
-								compare set.
-							</span>
-							<span>Double-click opens read-only details.</span>
-							<Badge variant="outline">
-								{compareSelectedIds.length}/3 checked
-							</Badge>
-						</div>
-						<div className="flex gap-2">
-							<Button variant="outline" size="sm">
-								Export
-							</Button>
-							<Button
-								variant="outline"
-								size="sm"
-								disabled={!canCompare}
-								onClick={() => {
-									if (canCompare) {
-										onCompare();
-									}
-								}}
-							>
-								Compare checked
-							</Button>
-						</div>
-					</div>
-				</CardFooter>
-			</CollapsibleContent>
-		</Card>
-	);
 }
 
 function App() {
@@ -984,12 +692,16 @@ function App() {
 								mapFocusMode === "selected" ? "Active" : "Filtered view"
 							}
 							compareSelectedIds={normalizedCompareSelectedIds}
-							onCompareAdd={(id) => setCompareSelectedIds(prev => prev.length < 3 && !prev.includes(id) ? [...prev, id] : prev)}
+							onCompareAdd={(id) =>
+								setCompareSelectedIds((prev) =>
+									prev.length < 3 && !prev.includes(id) ? [...prev, id] : prev,
+								)
+							}
 							onOpenViewMode={openViewMode}
 						/>
 						<div className="absolute inset-x-4 bottom-4 z-20 lg:left-auto lg:right-4 lg:w-[min(44rem,calc(100%-2rem))]">
 							<Collapsible open={tableDockOpen} onOpenChange={setTableDockOpen}>
-								<ApartmentTable
+								<ApartmentDataTable
 									data={visibleApartments}
 									selectedId={activeSelectedId}
 									compareSelectedIds={normalizedCompareSelectedIds}
