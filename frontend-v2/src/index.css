@@ -199,6 +199,21 @@
     animation: card-fade-out 200ms ease-out forwards;
 }
 
+/* POI marker appear animation — fade in when entering at zoom >= 13 */
+/* Uses opacity only — transform would conflict with Leaflet's translate() positioning */
+@keyframes poi-appear {
+    from {
+        opacity: 0;
+    }
+    to {
+        opacity: 1;
+    }
+}
+
+.leaflet-overlay-pane .leaflet-marker-icon {
+    animation: poi-appear 200ms ease-out both;
+}
+
 /* POI legend fixed positioning (task 10.2) */
 .poi-legend-fixed {
     @apply absolute bottom-4 left-4 z-20 bg-card/95 backdrop-blur-sm border rounded-md px-3 py-2 text-xs shadow-sm;
