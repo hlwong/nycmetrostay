@@ -156,3 +156,32 @@ export const initialApartments: Apartment[] = [
         nearbyPOIs: generateMockNearbyPOIs(40.7587, -73.9208)
     }
 ]
+
+// =============================================================================
+// localStorage helpers for demo/fallback apartment data
+// =============================================================================
+
+const DEMO_DATA_STORAGE_KEY = "frontend-v2:demo-apartments"
+
+/** Read saved apartments from localStorage; returns initialApartments as default. */
+export function readSavedApartments(): Apartment[] {
+    if (typeof window === "undefined") return initialApartments
+
+    try {
+        const raw = window.localStorage.getItem(DEMO_DATA_STORAGE_KEY)
+        if (!raw) return initialApartments
+        return JSON.parse(raw) as Apartment[]
+    } catch {
+        return initialApartments
+    }
+}
+
+/** Persist apartment data to localStorage for offline/fallback use. */
+export function saveAsDemoData(data: Apartment[]): void {
+    if (typeof window === "undefined") return
+    try {
+        window.localStorage.setItem(DEMO_DATA_STORAGE_KEY, JSON.stringify(data))
+    } catch {
+        /* storage full — silently ignore */
+    }
+}

@@ -1,3 +1,6 @@
+// =============================================================================
+// Legacy frontend types (simplified mock-only schema — kept for backward compat)
+// =============================================================================
 export type BedroomFilter = "all" | "studio" | "1br" | "2br"
 export type SortFilter = "featured" | "price-low" | "price-high" | "score"
 
@@ -16,6 +19,10 @@ export type NearbyPOI = {
     distanceMeters: number
 }
 
+/**
+ * Legacy Apartment type — simplified schema used by mock data and existing UI.
+ * Kept as an alias for backward compatibility during migration to backend.ts types.
+ */
 export type Apartment = {
     id: string
     address: string

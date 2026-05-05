@@ -1,9 +1,10 @@
 import { type CSSProperties, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
+
 import { ApartmentDataTable } from "@/components/apartment-data-table"
 import { AppSidebar } from "@/components/app-sidebar"
-import { MapViewport } from "@/components/map/MapViewport"
 import { SectionCards } from "@/components/section-cards"
+import { MapViewport } from "@/components/map/MapViewport"
 import { SiteHeader } from "@/components/site-header"
 import { Collapsible } from "@/components/ui/collapsible"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
@@ -30,12 +31,46 @@ function limitCompareSelection(ids: string[]) {
     return Array.from(new Set(ids)).slice(-3)
 }
 
+// --- Loading state UI ---
+
+function LoadingBanner() {
+    return (
+        <div className="flex items-center justify-center py-8 text-muted-foreground">
+            <p>Loading apartments...</p>
+        </div>
+    )
+}
+
+// --- Error banner ---
+
+interface ErrorBannerProps {
+    message: string
+    onDismiss: () => void
+}
+
+function ErrorBanner({ message, onDismiss }: ErrorBannerProps) {
+    return (
+        <div className="mx-6 mt-4 rounded-lg border border-red-200 bg-red-50 p-3">
+            <div className="flex items-center justify-between">
+                <p className="text-sm text-red-800">{message}</p>
+                <button
+                    type="button"
+                    onClick={onDismiss}
+                    className="rounded px-2 py-1 text-xs text-red-600 hover:bg-red-100"
+                >
+                    Dismiss
+                </button>
+            </div>
+        </div>
+    )
+}
+
 function App() {
+    // T5.1: Direct hook invocation — no pre-loaded argument (hook fetches itself)
     const workspace = useWorkspaceFilters(initialApartments)
 
-    const [apartments, setApartments] = useState(initialApartments)
     const [selectedId, setSelectedId] = useState<string | null>(
-        initialApartments[0].id
+        initialApartments[0]?.id ?? null
     )
     const [compareOpen, setCompareOpen] = useState(false)
     const [detailsOpen, setDetailsOpen] = useState(false)
@@ -60,6 +95,9 @@ function App() {
         pageSize: 5
     })
 
+    // Use apartments from hook's internal state (T4.2)
+    const apartmentList = workspace.apartments
+
     // Clamp pagination page index to available pages when data changes
     const clampedPagination = useMemo(() => {
         const pageIdx = tablePagination.pageIndex
@@ -72,16 +110,17 @@ function App() {
         }
     }, [tablePagination, workspace.derived.visibleApartments.length])
 
+    // Determine selected apartment from visible data (fallback to first available)
     const selectedApartment =
         workspace.derived.visibleApartments.find(a => a.id === selectedId) ??
         workspace.derived.visibleApartments[0] ??
-        apartments[0]
+        apartmentList[0]
 
     const activeSelectedId = workspace.derived.visibleApartments.some(
         a => a.id === selectedId
     )
         ? selectedId
-        : selectedApartment.id
+        : (selectedApartment?.id ?? null)
 
     const normalizedCompareSelectedIds = useMemo(
         () => limitCompareSelection(compareSelectedIds),
@@ -96,7 +135,8 @@ function App() {
     ]).slice(0, 3)
     const canCompare = normalizedCompareSelectedIds.length >= 2
     const detailsApartment =
-        apartments.find(a => a.id === detailsApartmentId) ?? selectedApartment
+        apartmentList.find(a => a.id === detailsApartmentId) ??
+        selectedApartment
 
     // --- UI handler wrappers (dispatch + map focus mode) ---
 
@@ -165,11 +205,11 @@ function App() {
         setCompareSelectedIds(limitCompareSelection(ids))
     }
 
-    // --- Apartment CRUD handlers ---
+    // --- Apartment CRUD handlers (T4.1: now using hook's saveApartment) ---
 
     function handleSaveApartment(apartment: ApartmentInput) {
         const normalizedAddress = apartment.address.trim().toLowerCase()
-        const duplicate = apartments.some(current => {
+        const duplicate = apartmentList.some(current => {
             if (current.id === apartment.id) return false
             return current.address.trim().toLowerCase() === normalizedAddress
         })
@@ -179,15 +219,8 @@ function App() {
             return
         }
 
-        const baseApartment =
-            apartmentSheetMode === "edit" ? apartmentSheetTarget : null
-        const nextApartment: Apartment = {
-            id:
-                apartment.id ??
-                `${apartment.address
-                    .toLowerCase()
-                    .replace(/[^a-z0-9]+/g, "-")
-                    .replace(/^-+|-+$/g, "")}-${Date.now().toString(36)}`,
+        workspace.actions.saveApartment({
+            id: apartment.id,
             address: apartment.address,
             neighborhood: apartment.neighborhood,
             rent: apartment.rent,
@@ -199,22 +232,18 @@ function App() {
             transit: apartment.transit,
             note: apartment.note,
             amenities: apartment.amenities,
-            selected: apartment.selected,
-            lat: baseApartment?.lat ?? 40.7306,
-            lng: baseApartment?.lng ?? -73.9967
-        }
-
-        setApartments(current => {
-            if (apartment.id) {
-                return current.map(item =>
-                    item.id === apartment.id ? nextApartment : item
-                )
-            }
-            return [nextApartment, ...current]
+            selected: apartment.selected
         })
 
+        // If the saved apartment was marked as selected, switch to it
         if (apartment.selected) {
-            setSelectedId(nextApartment.id)
+            const newId =
+                apartment.id ??
+                `${apartment.address
+                    .toLowerCase()
+                    .replace(/[^a-z0-9]+/g, "-")
+                    .replace(/^-+|-+$/g, "")}-${Date.now().toString(36)}`
+            setSelectedId(newId)
         }
 
         toast.success(apartment.id ? "Apartment updated." : "Apartment added.")
@@ -250,7 +279,7 @@ function App() {
     }
 
     function openViewMode(apartmentId: string) {
-        const apartment = apartments.find(a => a.id === apartmentId)
+        const apartment = apartmentList.find(a => a.id === apartmentId)
         if (!apartment) return
         setApartmentSheetTarget(apartment)
         setApartmentSheetMode("view")
@@ -264,13 +293,20 @@ function App() {
 
     function handleRecenter() {
         setMapFocusMode("selected")
-        toast.success(`Centered on ${selectedApartment.address}`)
+        toast.success(`Centered on ${selectedApartment?.address}`)
     }
 
     function handleTogglePins() {
         setPinsVisible(current => !current)
         toast.success(pinsVisible ? "Pins hidden." : "Pins shown.")
     }
+
+    // --- Loading / Error state UI (T5.2, T5.3) ---
+
+    const isLoading =
+        workspace.status === "idle" || workspace.status === "loading"
+    const showError =
+        workspace.error !== undefined && workspace.error.length > 0
 
     return (
         <SidebarProvider
@@ -306,81 +342,114 @@ function App() {
                 <SiteHeader
                     totalListings={workspace.derived.filteredApartments.length}
                 />
-                <div className="flex flex-1 flex-col gap-6 p-6 pt-6 @container/main">
-                    <SectionCards
-                        totalListings={
-                            workspace.derived.filteredApartments.length
-                        }
-                        medianRent={
-                            workspace.derived.filteredApartments.length > 0
-                                ? formatRent(workspace.derived.medianRent)
-                                : "—"
-                        }
-                        bestScore={
-                            workspace.derived.filteredApartments.length > 0
-                                ? Math.max(
-                                      ...workspace.derived.filteredApartments.map(
-                                          a => a.score
-                                      )
-                                  )
-                                : 0
-                        }
-                        selectedApartment={selectedApartment.address}
+
+                {/* T5.3: Error banner */}
+                {showError && (
+                    <ErrorBanner
+                        message={workspace.error}
+                        onDismiss={() => {}}
                     />
+                )}
+
+                <div className="flex flex-1 flex-col gap-6 p-6 pt-6 @container/main">
+                    {/* T5.2: Loading state for SectionCards */}
+                    {isLoading ? (
+                        <LoadingBanner />
+                    ) : (
+                        <SectionCards
+                            totalListings={
+                                workspace.derived.filteredApartments.length
+                            }
+                            medianRent={
+                                workspace.derived.filteredApartments.length > 0
+                                    ? formatRent(workspace.derived.medianRent)
+                                    : "—"
+                            }
+                            bestScore={
+                                workspace.derived.filteredApartments.length > 0
+                                    ? Math.max(
+                                          ...workspace.derived.filteredApartments.map(
+                                              a =>
+                                                  (a as Record<string, unknown>)
+                                                      .score ?? 0
+                                          )
+                                      )
+                                    : 0
+                            }
+                            selectedApartment={selectedApartment?.address}
+                        />
+                    )}
 
                     <div className="relative flex-1 min-h-[46rem]">
-                        <MapViewport
-                            apartment={selectedApartment}
-                            apartments={workspace.derived.visibleApartments}
-                            onSelectApartment={setSelectedId}
-                            pinsVisible={pinsVisible}
-                            onTogglePins={handleTogglePins}
-                            onRecenter={handleRecenter}
-                            mapFocusLabel={
-                                mapFocusMode === "selected"
-                                    ? "Active"
-                                    : "Filtered view"
-                            }
-                            compareSelectedIds={normalizedCompareSelectedIds}
-                            onCompareAdd={id =>
-                                setCompareSelectedIds(prev =>
-                                    prev.length < 3 && !prev.includes(id)
-                                        ? [...prev, id]
-                                        : prev
-                                )
-                            }
-                            onOpenViewMode={openViewMode}
-                            selectedApartmentId={selectedId}
-                        />
-                        <div className="absolute inset-x-4 bottom-4 z-20 lg:left-auto lg:right-4 lg:w-[min(44rem,calc(100%-2rem))]">
-                            <Collapsible
-                                open={tableDockOpen}
-                                onOpenChange={setTableDockOpen}
-                            >
-                                <ApartmentDataTable
-                                    data={workspace.derived.visibleApartments}
-                                    selectedId={activeSelectedId}
-                                    compareSelectedIds={
-                                        normalizedCompareSelectedIds
-                                    }
-                                    canCompare={canCompare}
-                                    onCompareSelectedIdsChange={
-                                        handleCompareSelectedIdsChange
-                                    }
-                                    onSelect={setSelectedId}
-                                    onCompare={() => setCompareOpen(true)}
-                                    onAddApartment={openAddApartment}
-                                    onEditApartment={openEditApartment}
-                                    canEditApartment={Boolean(
-                                        selectedApartment
-                                    )}
-                                    onOpenDetails={openDetails}
-                                    dockOpen={tableDockOpen}
-                                    pagination={clampedPagination}
-                                    onPaginationChange={setTablePagination}
-                                />
-                            </Collapsible>
-                        </div>
+                        {/* Map viewport — hide during loading */}
+                        {!isLoading && (
+                            <MapViewport
+                                apartment={selectedApartment}
+                                apartments={workspace.derived.visibleApartments}
+                                onSelectApartment={setSelectedId}
+                                pinsVisible={pinsVisible}
+                                onTogglePins={handleTogglePins}
+                                onRecenter={handleRecenter}
+                                mapFocusLabel={
+                                    mapFocusMode === "selected"
+                                        ? "Active"
+                                        : "Filtered view"
+                                }
+                                compareSelectedIds={
+                                    normalizedCompareSelectedIds
+                                }
+                                onCompareAdd={id =>
+                                    setCompareSelectedIds(prev =>
+                                        prev.length < 3 && !prev.includes(id)
+                                            ? [...prev, id]
+                                            : prev
+                                    )
+                                }
+                                onOpenViewMode={openViewMode}
+                                selectedApartmentId={selectedId}
+                            />
+                        )}
+
+                        {isLoading && (
+                            <div className="absolute inset-0 flex items-center justify-center bg-background/80">
+                                <LoadingBanner />
+                            </div>
+                        )}
+
+                        {/* Table dock — hide during loading */}
+                        {!isLoading && (
+                            <div className="absolute inset-x-4 bottom-4 z-20 lg:left-auto lg:right-4 lg:w-[min(44rem,calc(100%-2rem))]">
+                                <Collapsible
+                                    open={tableDockOpen}
+                                    onOpenChange={setTableDockOpen}
+                                >
+                                    <ApartmentDataTable
+                                        data={
+                                            workspace.derived.visibleApartments
+                                        }
+                                        selectedId={activeSelectedId}
+                                        compareSelectedIds={
+                                            normalizedCompareSelectedIds
+                                        }
+                                        canCompare={canCompare}
+                                        onCompareSelectedIdsChange={
+                                            handleCompareSelectedIdsChange
+                                        }
+                                        onSelect={setSelectedId}
+                                        onCompare={() => setCompareOpen(true)}
+                                        onAddApartment={openAddApartment}
+                                        onEditApartment={openEditApartment}
+                                        canEditApartment={Boolean(
+                                            selectedApartment
+                                        )}
+                                        onOpenDetails={openDetails}
+                                        dockOpen={tableDockOpen}
+                                        pagination={clampedPagination}
+                                        onPaginationChange={setTablePagination}
+                                    />
+                                </Collapsible>
+                            </div>
+                        )}
                     </div>
                 </div>
                 <CompareSheet
@@ -402,7 +471,7 @@ function App() {
                     open={apartmentSheetOpen}
                     mode={apartmentSheetMode}
                     apartment={apartmentSheetTarget}
-                    existingAddresses={apartments.map(item => ({
+                    existingAddresses={apartmentList.map(item => ({
                         id: item.id,
                         address: item.address
                     }))}
