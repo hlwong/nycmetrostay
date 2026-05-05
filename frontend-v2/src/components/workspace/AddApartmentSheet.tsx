@@ -375,73 +375,71 @@ function ApartmentEditorForm(props: AddApartmentSheetProps) {
 						) : null}
 					</div>
 
-					<div className="grid gap-4 md:grid-cols-2">
-						<div className="flex flex-col gap-2">
-							<Label htmlFor="neighborhood">Neighborhood</Label>
+					<div className="flex flex-col gap-2">
+						<Label htmlFor="neighborhood">Neighborhood</Label>
+						<Input
+							id="neighborhood"
+							value={draft.neighborhood}
+							onChange={(event) => {
+								setDraft((current) => ({
+									...current,
+									neighborhood: event.target.value,
+								}));
+							}}
+							placeholder="Upper West Side"
+						/>
+					</div>
+					<div className="grid grid-cols-3 gap-3">
+						<div className="flex flex-col gap-1">
+							<Label htmlFor="beds">Beds</Label>
+							<Select
+								value={draft.beds}
+								onValueChange={(value) =>
+									setDraft((current) => ({ ...current, beds: value }))
+								}
+							>
+								<SelectTrigger className="h-8" id="beds">
+									<SelectValue />
+								</SelectTrigger>
+								<SelectContent>
+									<SelectGroup>
+										<SelectItem value="Studio">Studio</SelectItem>
+										<SelectItem value="1 bed">1 bed</SelectItem>
+										<SelectItem value="2 beds">2 beds</SelectItem>
+										<SelectItem value="3+ beds">3+ beds</SelectItem>
+									</SelectGroup>
+								</SelectContent>
+							</Select>
+						</div>
+
+						<div className="flex flex-col gap-1">
+							<Label htmlFor="baths">Baths</Label>
 							<Input
-								id="neighborhood"
-								value={draft.neighborhood}
-								onChange={(event) => {
+								id="baths"
+								value={draft.baths}
+								onChange={(event) =>
 									setDraft((current) => ({
 										...current,
-										neighborhood: event.target.value,
-									}));
-								}}
-								placeholder="Upper West Side"
+										baths: event.target.value,
+									}))
+								}
+								placeholder="Full"
 							/>
 						</div>
-						<div className="grid grid-cols-3 gap-2">
-							<div className="flex flex-col gap-1">
-								<Label htmlFor="beds">Beds</Label>
-								<Select
-									value={draft.beds}
-									onValueChange={(value) =>
-										setDraft((current) => ({ ...current, beds: value }))
-									}
-								>
-									<SelectTrigger className="h-8" id="beds">
-										<SelectValue />
-									</SelectTrigger>
-									<SelectContent>
-										<SelectGroup>
-											<SelectItem value="Studio">Studio</SelectItem>
-											<SelectItem value="1 bed">1 bed</SelectItem>
-											<SelectItem value="2 beds">2 beds</SelectItem>
-											<SelectItem value="3+ beds">3+ beds</SelectItem>
-										</SelectGroup>
-									</SelectContent>
-								</Select>
-							</div>
-
-							<div className="flex flex-col gap-1">
-								<Label htmlFor="baths">Baths</Label>
-								<Input
-									id="baths"
-									value={draft.baths}
-									onChange={(event) =>
-										setDraft((current) => ({
-											...current,
-											baths: event.target.value,
-										}))
-									}
-									placeholder="Full"
-								/>
-							</div>
-							<div className="flex flex-col gap-1">
-								<Label htmlFor="sqft">Sqft</Label>
-								<Input
-									id="sqft"
-									type="number"
-									value={draft.sqft}
-									onChange={(event) =>
-										setDraft((current) => ({
-											...current,
-											sqft: event.target.value,
-										}))
-									}
-									placeholder="650"
-								/>
-							</div>
+						<div className="flex flex-col gap-1">
+							<Label htmlFor="sqft">Sqft</Label>
+							<Input
+								id="sqft"
+								type="number"
+								value={draft.sqft}
+								onChange={(event) =>
+									setDraft((current) => ({
+										...current,
+										sqft: event.target.value,
+									}))
+								}
+								placeholder="650"
+							/>
 						</div>
 					</div>
 
