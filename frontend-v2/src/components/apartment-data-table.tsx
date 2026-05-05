@@ -311,6 +311,18 @@ export function ApartmentDataTable({
                             <Button
                                 variant="outline"
                                 size="sm"
+                                disabled={!canCompare}
+                                onClick={() => {
+                                    if (canCompare) {
+                                        onCompare()
+                                    }
+                                }}
+                            >
+                                Compare checked
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="sm"
                                 onClick={event =>
                                     onAddApartment(event.currentTarget)
                                 }
@@ -523,23 +535,6 @@ export function ApartmentDataTable({
                                     </Button>
                                 </div>
                             )}
-                            <div className="flex gap-2">
-                            <Button variant="outline" size="sm">
-                                Export
-                            </Button>
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                disabled={!canCompare}
-                                onClick={() => {
-                                    if (canCompare) {
-                                        onCompare()
-                                    }
-                                }}
-                            >
-                                Compare checked
-                            </Button>
-                        </div>
                         </div>
                     </div>
                 </CardFooter>
