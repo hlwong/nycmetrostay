@@ -185,6 +185,23 @@ export function MapViewport({
         getZoomDefaultRadius(currentZoom)
     )
 
+    // Delayed legend exit — stays visible during quick apartment switches
+    const shouldShowLegend =
+        pinsVisible &&
+        currentZoom >= 13 &&
+        selectedApartmentId &&
+        apartment.nearbyPOIs &&
+        apartment.nearbyPOIs.length > 0
+    const [showLegend, setShowLegend] = useState(shouldShowLegend)
+    useEffect(() => {
+        if (shouldShowLegend) {
+            setShowLegend(true)
+        } else {
+            const timer = setTimeout(() => setShowLegend(false), 300)
+            return () => clearTimeout(timer)
+        }
+    }, [shouldShowLegend])
+
     // Smooth POI zone transitions — CSS fades overlay pane, delayed state
     // prevents premature DOM removal while the transition plays
     const hasEnteredZone = currentZoom >= 13
@@ -495,16 +512,18 @@ export function MapViewport({
                     </Badge>
                 </div>
 
-                {/* POI legend - bottom-left — only shown when POIs are visible */}
-                {pinsVisible &&
-                    currentZoom >= 13 &&
-                    selectedApartmentId &&
-                    apartment.nearbyPOIs &&
-                    apartment.nearbyPOIs.length > 0 && (
-                        <div className="absolute bottom-3 left-3 z-20">
-                            <POILegend />
-                        </div>
-                    )}
+                {/* POI legend - bottom-left — delayed exit for smooth apartment switching */}
+                {showLegend && (
+                    <div
+                        className={`absolute bottom-3 left-3 z-20 transition-opacity duration-300 ${
+                            shouldShowLegend
+                                ? "opacity-100"
+                                : "opacity-0 pointer-events-none"
+                        }`}
+                    >
+                        <POILegend />
+                    </div>
+                )}
 
                 {/* Controls - top-right */}
                 <div className="absolute top-3 right-3 z-20 flex gap-1.5">
