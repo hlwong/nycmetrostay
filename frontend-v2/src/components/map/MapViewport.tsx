@@ -241,7 +241,22 @@ export function MapViewport({
                                             <PinScoreDial score={item.score} />
                                         }
                                         eventHandlers={{
-                                            click: () => handlePinClick(item.id)
+                                            click: (e) => {
+                                                handlePinClick(
+                                                    item.id
+                                                )
+                                                // Re-open popup after
+                                                // state change that might
+                                                // close it
+                                                setTimeout(() => {
+                                                    try {
+                                                        e.target.openPopup()
+                                                    } catch {
+                                                        // marker may have
+                                                        // moved
+                                                    }
+                                                }, 50)
+                                            }
                                         }}
                                     >
                                         <MapPopup>
