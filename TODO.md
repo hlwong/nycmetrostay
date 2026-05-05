@@ -9,14 +9,14 @@ Sorted by effort and impact. See commit log for already-shipped fixes.
 
 | # | Description | Commit | Status |
 |---|-------------|--------|--------|
-| F1 | Slider `clampRange` crossover bug — swapped thumbs + no minimum gap enforcement | — | Fixed (uncommitted) |
+| F1 | Slider `clampRange` crossover bug — swapped thumbs + no minimum gap enforcement | `a49f9b10` | Done |
 | 1 | Frontend review clamp `[-20, +20]` per spec | `ccb927a` | Done |
 | 3 | Sort dimension dropdown (score/price/commute/subway/status) | `05702fd` | Done |
 | 4 | POI scoring/display timestamp fields in frontend types & blank apartment | `effd9d0` | Done |
 | 5 | `createBlankApartment` null→zero for typed number fields | `b8c3280` | Done |
 | 7 | Location Fit normalization when commute data is unavailable | `4178bec` | Done |
 
-**Skipped (not a gap):**
+| QA1 | QA backfill: sidebar filters, workspace, compare sheet, cross-cutting (22 scenarios) | `be3be85b` | Done |
 - Gap #2: `scanApartment` nil logic already complies with spec.
 - Gap #6: Confidence fallback tracking — no "fallback produces result" path exists in codebase; counting approach handles the spec's intent correctly.
 
