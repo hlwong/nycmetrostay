@@ -20,9 +20,14 @@
 - [ ] Run `npx tsc --noEmit` — no errors
 - [ ] Run `npx biome check --write src/components/ui/slider.tsx` — clean
 
+### Hard Requirements (must all pass before archiving)
+- [ ] V.1 Run `cd frontend-v2 && npm run build` — verify no TypeScript errors.
+- [ ] V.2 Run `rtk openspec validate --type change fix-slider-clamp-crossover` — spec requirements must pass.
+- [ ] V.3 Execute **all** QA validation tasks in [`qa-validation-tasks.md`](qa-validation-tasks.md) (6 scenarios across 3 phases). **No task may be skipped without documented justification.** UX interaction testing is a hard requirement per QA-validation-template.md.
+
 ## 4. Commit
 
-- [ ] `fix(frontend-v2): clamp slider thumbs to prevent crossover and enforce minimum gap`
+- [ ] `fix(frontend): clamp slider thumbs to prevent crossover and enforce minimum gap`
 - [ ] Add `openspec/changes/fix-slider-clamp-crossover/` to commit
 - [ ] Update `TODO.md` with shipped reference
 
