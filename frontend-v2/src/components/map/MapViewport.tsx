@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -49,7 +49,7 @@ type MapViewportProps = {
 		lng: number;
 		nearbyPOIs?: POI[];
 	};
-	apartments: Array<{ id: string; address: string; lat: number; lng: number }>;
+	apartments: Array<{ id: string; address: string; lat: number; lng: number; score: number }>;
 	onSelectApartment: (id: string | null) => void;
 	pinsVisible: boolean;
 	onTogglePins: () => void;
@@ -58,6 +58,7 @@ type MapViewportProps = {
 	zoom?: number;
 	compareSelectedIds?: string[];
 	onCompareAdd?: (id: string) => void;
+	onOpenViewMode?: (id: string) => void;
 };
 
 function POICircleMarker({ poi, color }: { poi: POI; color: string }) {
@@ -79,6 +80,7 @@ export function MapViewport({
 	zoom = 15,
 	compareSelectedIds: compareIds = [],
 	onCompareAdd,
+	onOpenViewMode,
 }: MapViewportProps) {
 	const [selectedCardOpen, setSelectedCardOpen] = useState(false);
 
@@ -124,6 +126,48 @@ export function MapViewport({
 		onSelectApartment(null);
 	}
 
+	// Click-timing refs for single/double-click detection (task 1.2)
+	const lastClickTimeRef = useRef<Record<string, number>>({});
+	const pendingTimerRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+
+	function handlePinClick(apartmentId: string) {
+		const now = Date.now();
+		const lastTime = lastClickTimeRef.current[apartmentId] ?? 0;
+		const gap = now - lastTime;
+
+		if (gap > 300) {
+			// Single click — select the apartment
+			onSelectApartment(apartmentId);
+			lastClickTimeRef.current[apartmentId] = now;
+
+			// Schedule cleanup to reset after gap window closes
+			const timer = window.setTimeout(() => {
+				delete lastClickTimeRef.current[apartmentId];
+			}, 320);
+			pendingTimerRef.current[apartmentId] = timer;
+		} else if (gap <= 300) {
+			// Double click — deselect and open view mode
+			if (pendingTimerRef.current[apartmentId]) {
+				clearTimeout(pendingTimerRef.current[apartmentId]);
+				delete pendingTimerRef.current[apartmentId];
+			}
+			onSelectApartment(null);
+			onOpenViewMode?.(apartmentId);
+			// Reset timing for next double-click sequence
+			lastClickTimeRef.current[apartmentId] = now;
+			window.setTimeout(() => {
+				delete lastClickTimeRef.current[apartmentId];
+			}, 320);
+		}
+	}
+
+	// Clean up pending timers on unmount
+	useEffect(() => {
+		return () => {
+			Object.values(pendingTimerRef.current).forEach(clearTimeout);
+		};
+	}, []);
+
 	function handleRecenter() {
 		onRecenter();
 		toast.success(`Centered on ${apartment.address}`);
@@ -157,12 +201,12 @@ export function MapViewport({
 
 						{pinsVisible &&
 							apartments.map((item) => {
-								const selected = item.id === apartment.id;
 								return (
 									<MapMarker
 										key={item.id}
 										position={[item.lat, item.lng]}
-										icon={<PinScoreDial score={selected ? apartment.score : 0} />}
+										icon={<PinScoreDial score={item.score} />}
+										eventHandlers={{ click: () => handlePinClick(item.id) }}
 									/>
 								);
 							})}

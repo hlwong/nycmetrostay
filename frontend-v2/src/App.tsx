@@ -651,7 +651,7 @@ function App() {
 	);
 	const [apartmentSheetOpen, setApartmentSheetOpen] = useState(false);
 	const [apartmentSheetMode, setApartmentSheetMode] = useState<
-		"create" | "edit"
+		"create" | "edit" | "view"
 	>("create");
 	const [apartmentSheetTarget, setApartmentSheetTarget] =
 		useState<Apartment | null>(null);
@@ -899,6 +899,15 @@ function App() {
 		setCompareSelectedIds(limitCompareSelection(ids));
 	}
 
+	function openViewMode(apartmentId: string) {
+		const apartment = apartments.find((a) => a.id === apartmentId);
+		if (!apartment) return;
+
+		setApartmentSheetTarget(apartment);
+		setApartmentSheetMode("view");
+		setApartmentSheetOpen(true);
+	}
+
 	function openDetails(apartmentId: string) {
 		setDetailsApartmentId(apartmentId);
 		setDetailsOpen(true);
@@ -972,8 +981,11 @@ function App() {
 							onTogglePins={handleTogglePins}
 							onRecenter={handleRecenter}
 							mapFocusLabel={
-								mapFocusMode === "selected" ? "Selected focus" : "Filtered view"
+								mapFocusMode === "selected" ? "Active" : "Filtered view"
 							}
+							compareSelectedIds={normalizedCompareSelectedIds}
+							onCompareAdd={(id) => setCompareSelectedIds(prev => prev.length < 3 && !prev.includes(id) ? [...prev, id] : prev)}
+							onOpenViewMode={openViewMode}
 						/>
 						<div className="absolute inset-x-4 bottom-4 z-20 lg:left-auto lg:right-4 lg:w-[min(44rem,calc(100%-2rem))]">
 							<Collapsible open={tableDockOpen} onOpenChange={setTableDockOpen}>
