@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from "react"
+import { useMapEvents } from "react-leaflet"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -12,6 +13,23 @@ import {
 import { Map, MapMarker, MapPopup, MapTileLayer } from "@/components/ui/map"
 
 import { PinScoreDial } from "./PinScoreDial"
+
+function MapEmptySpaceHandler({
+    onEmptySpaceClick
+}: {
+    onEmptySpaceClick: () => void
+}) {
+    useMapEvents({
+        click: e => {
+            // Leaflet propagates click events from child layers (markers) to the map.
+            // If e.propagatedFrom is set, the click was on a marker, not empty space.
+            // We only want to deselect on genuine empty-space clicks.
+            if (e.propagatedFrom) return
+            onEmptySpaceClick()
+        }
+    })
+    return null
+}
 
 type POICategory = "transit" | "dining" | "shopping" | "parks" | "healthcare"
 
@@ -81,6 +99,7 @@ type MapViewportProps = {
     compareSelectedIds?: string[]
     onCompareAdd?: (id: string) => void
     onOpenViewMode?: (id: string) => void
+    selectedApartmentId?: string | null
 }
 
 function POICircleMarker({ poi, color }: { poi: POI; color: string }) {
@@ -108,19 +127,9 @@ export function MapViewport({
     zoom = 15,
     compareSelectedIds: compareIds = [],
     onCompareAdd,
-    onOpenViewMode
+    onOpenViewMode,
+    selectedApartmentId
 }: MapViewportProps) {
-    // Track drag state to prevent pin click on pan (task 4.3)
-    const dragRef = useRef<{
-        startX: number
-        startY: number
-        isDragging: boolean
-    }>({
-        startX: 0,
-        startY: 0,
-        isDragging: false
-    })
-
     // Center the map on selected apartment
     const center = [apartment.lat, apartment.lng] as [number, number]
 
@@ -137,24 +146,6 @@ export function MapViewport({
             poi => poi.distanceMeters <= radiusTier
         )
     }, [apartment.nearbyPOIs, radiusTier])
-
-    function handleMapMouseDown(e: React.MouseEvent) {
-        dragRef.current.startX = e.clientX
-        dragRef.current.startY = e.clientY
-        dragRef.current.isDragging = false
-    }
-
-    function handleMapMouseMove() {
-        dragRef.current.isDragging = true
-    }
-
-    function handleMapMouseUp() {
-        dragRef.current.isDragging = false
-    }
-
-    function handleEmptySpaceClick() {
-        onSelectApartment(null)
-    }
 
     // Click-timing refs for single/double-click detection
     const lastClickTimeRef = useRef<Record<string, number>>({})
@@ -218,16 +209,16 @@ export function MapViewport({
             </CardHeader>
 
             <CardContent className="relative min-h-0 flex-1 p-0">
-                {/* Map container with empty-space click handler */}
-                <div
-                    className="absolute inset-0 z-10"
-                    onMouseDown={handleMapMouseDown}
-                    onMouseMove={handleMapMouseMove}
-                    onMouseUp={handleMapMouseUp}
-                    onClick={handleEmptySpaceClick}
-                >
+                {/* Map container */}
+                <div className="absolute inset-0 z-10">
                     <Map center={center} zoom={zoom}>
                         <MapTileLayer name="OSM" />
+
+                        <MapEmptySpaceHandler
+                            onEmptySpaceClick={() =>
+                                onSelectApartment(null)
+                            }
+                        />
 
                         {pinsVisible &&
                             apartments.map(item => {
@@ -247,8 +238,10 @@ export function MapViewport({
                                 )
                             })}
 
-                        {/* Popup for selected apartment */}
-                        {apartment && (
+                        {/* Popup for selected apartment — only show when truly selected, not fallback */}
+                        {apartment &&
+                            selectedApartmentId &&
+                            apartment.id === selectedApartmentId && (
                             <MapPopup
                                 key={apartment.id}
                                 position={[

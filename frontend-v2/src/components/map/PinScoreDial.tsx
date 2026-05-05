@@ -46,10 +46,10 @@ export function PinScoreDial({
     const isHighZoom = zoom >= 13
 
     return (
-        <div className="relative flex flex-col items-center">
+        <div className="relative size-8">
             <Badge
                 className={cn(
-                    "size-8 rounded-full p-0 font-mono text-sm font-bold text-white shadow-md ring-1 ring-white/30",
+                    "flex size-8 items-center justify-center rounded-full p-0 font-mono text-sm font-bold text-white shadow-md ring-1 ring-white/30",
                     selected && "ring-2 ring-offset-1 ring-primary"
                 )}
                 style={{ backgroundColor: bgColor }}
@@ -57,7 +57,7 @@ export function PinScoreDial({
                 {score}
             </Badge>
             {showAddress && address ? (
-                <span className="mt-0.5 block max-w-[80px] truncate text-center text-[9px] text-foreground/70">
+                <span className="absolute left-1/2 top-full mt-0.5 -translate-x-1/2 max-w-[80px] truncate text-center text-[9px] text-foreground/70 whitespace-nowrap">
                     {address}
                 </span>
             ) : null}

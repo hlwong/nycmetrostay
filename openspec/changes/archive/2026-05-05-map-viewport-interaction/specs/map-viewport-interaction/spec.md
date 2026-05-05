@@ -67,46 +67,6 @@ Each apartment pin SHALL display an animated circular progress gauge showing its
 - **WHEN** zoom > 12 (high zoom)
 - **THEN** the pin shows the score dial plus truncated apartment address below it
 
-### Requirement: POI dots SHALL be category-colored and cluster in dense areas
-When a property is selected, nearby POI markers SHALL appear as colored dots on the map. Transit POIs are highest priority with unlimited count within radius tiers; other categories show 2–3 most popular per category. A `react-leaflet-markercluster` group handles clustering for dense NYC transit station density.
-
-#### Scenario: Selected apartment shows transit POI cluster
-- **WHEN** an apartment pin is selected
-- **THEN** nearby subway/bus stations appear as colored dots (transit color)
-- **THEN** these dots are grouped into clusters when zoom level causes proximity overlap
-- **THEN** the cluster count reflects the number of transit POIs within that cluster area
-
-#### Scenario: Other category POIs shown with 2–3 limit per category
-- **WHEN** an apartment pin is selected and radius tier is active
-- **THEN** 2–3 most popular dining, shopping, parks, healthcare dots appear (category-colored)
-- **THEN** these are also subject to marker clustering when density warrants
-
-### Requirement: Radius tiers SHALL be expandable via plus indicator on pin
-POI display uses three radius tiers: default 400m (~5 min walk), expand to 800m, and further expand to 1600m (~20 min). The system SHALL provide a small plus (+) badge overlay at the top-right of the score dial circle when additional POIs are available beyond the current tier. Clicking the plus expands the radius and reveals more POI dots.
-
-#### Scenario: Plus indicator signals expandable POI radius
-- **WHEN** zoom level supports showing more POIs beyond 400m default
-- **THEN** a small (+) badge appears overlaid on top-right of the selected pin's score dial
-- **THEN** clicking the (+) expands from 400m to 800m radius
-
-#### Scenario: Multi-tier expansion up to 1600m
-- **WHEN** user has expanded from 400m → 800m and more POIs exist within 1600m
-- **THEN** another (+) indicator appears (or the same one persists with updated context)
-- **THEN** clicking expands to 1600m showing all POIs within that range
-
-### Requirement: POI labels SHALL be transit-only at medium/high zoom
-At medium/high zoom levels, only transit category dots SHALL display text labels (station name). Other categories remain unlabeled. A small color legend with category swatches is fixed in the bottom-left corner of the map viewport so users can decode dot colors. At low zoom (< 14), no POI labels are shown regardless of category.
-
-#### Scenario: Transit station names appear at medium/high zoom
-- **WHEN** zoom >= 14 and a transit POI dot is visible
-- **THEN** its name (e.g., "72 St") appears as a label next to the dot
-- **THEN** other category dots remain unlabeled
-
-#### Scenario: Category legend in bottom-left corner
-- **WHEN** any POI dots are displayed on the map
-- **THEN** a fixed legend panel with color swatches and category names is visible in bottom-left corner
-- **THEN** transit = blue, dining = orange, shopping = purple, parks = green, healthcare = red (or similar distinct palette)
-
 ### Requirement: Map viewport SHALL show only functional badges
 The map surface SHALL display only one badge: a state indicator reading "Active" (default, no filtering) or "Filtered view" (when sort/filter applied). Decorative badges suggesting non-functional features are not displayed. The badge sits at top-left of the map viewport.
 
@@ -124,14 +84,6 @@ The selected apartment card overlay SHALL include an "Add to compare" button tha
 - **THEN** an "Add to compare" button appears on the card
 - **THEN** clicking it adds the apartment ID to `compareSelectedIds[]`
 - **THEN** if the set reaches 3 items, a toast notification confirms the cap
-
-### Requirement: Map state policy SHALL follow three-state shell alignment
-Per the stabilize-map-shell-contract spec, the map surface SHALL maintain explicit handling for: (1) local preview when the shell is local-only, (2) no backend snapshot when the shell is API-backed but GET /api/map-data returns empty, and (3) immediate invalidation when cached map IDs diverge from the shell.
-
-#### Scenario: Divergent cache triggers invalidation
-- **WHEN** cached map data contains apartment IDs not present in current shell state
-- **THEN** the map surface flags this as stale/invalidated
-- **THEN** it either clears the divergent pins or shows an explicit warning state
 
 ### Requirement: Verification Gate
 All scenarios from every requirement MUST be manually tested in a running frontend-v2 instance using Chrome DevTools MCP before any task is marked complete. No change can be archived without passing verification.

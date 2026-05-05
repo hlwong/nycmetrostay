@@ -17,12 +17,10 @@ The marker clustering decision is the tiebreaker: NYC subway stations cluster ev
 
 | Layer | Component | Source | Purpose |
 |---|---|---|---|
-| **Score gauge** | `AnimatedCircularProgressBar` | @magicui/animated-circular-progress-bar | HSL temperature color dial on pins |
+| **Score gauge** | `PinScoreDial` (Badge-based) | Custom, in `components/map/` | Temperature color score dial on pins |
 | **Map engine** | `Map` + sub-components | @shadcn-map/map (Leaflet) | Tile rendering, viewport control, marker anchoring |
 | **Markers** | `<MapMarker icon={...}>` | shadcn-map | Custom React components as pin icons |
-| **Cluster group** | `<MapMarkerClusterGroup>` | react-leaflet-markercluster | Dense POI station grouping |
-| **Tooltip** | `<Tooltip>` (from shadcn) | @shadcn/tooltip | Quick hover info on POI dots |
-| **Popover** | `<Popover>` (from shadcn) | @shadcn/popover | Rich click detail on POIs |
+| **Popup** | `<MapPopup>` | shadcn-map | Selected apartment detail card on map |
 | **Detail panel** | `AddApartmentSheet` | Existing, extended with "view" mode | Right slide-over for read-only/edit apartment details |
 
 ### Pin Rendering Pattern
@@ -53,24 +51,12 @@ The marker clustering decision is the tiebreaker: NYC subway stations cluster ev
 </MapMarker>
 ```
 
-### POI Category Color Palette
+### Zoom-Level Behavior
 
-| Category | Color (Tailwind) | HSL | Priority |
-|---|---|---|---|
-| Transit | `blue-500` | hsl(217, 91%, 60%) | Unlimited count |
-| Dining | `orange-500` | hsl(24, 100%, 50%) | 2–3 |
-| Shopping | `purple-500` | hsl(271, 91%, 65%) | 2–3 |
-| Parks | `green-500` | hsl(142, 71%, 45%) | 2–3 |
-| Healthcare | `red-500` | hsl(0, 84%, 60%) | 2–3 |
-
-### Zoom-Level Behavior Matrix
-
-| Feature | Low (z < 12) | Medium (12 ≤ z < 14) | High (z ≥ 14) |
-|---|---|---|---|
-| Pin content | Score dial only (~28px) | Score dial + address text | Score dial + full address |
-| Plus indicator | Hidden | Visible if expandable | Visible if expandable |
-| POI labels | None | Transit only | Transit only |
-| Radius tier | 400m default | 400m (expand to 800m) | 400m → 800m → 1600m |
+| Feature | Low (z ≤ 14) | High (z > 14) |
+|---|---|---|
+| Pin content | Score dial (Badge ~32px) | Score dial + truncated address |
+| Plus indicator | Visible if POI data available (wiring in `poi-visualization-layer`) | Same |
 
 ### Selection State Flow
 
@@ -106,7 +92,6 @@ The view→edit transition is inline within the same mounted sheet component —
 
 ### Data Model Changes
 
-#### Apartment type update
 Replace percentage-positioned fields with real coordinates:
 
 ```tsx
@@ -123,28 +108,6 @@ interface Apartment {
 }
 ```
 
-#### POI display data structure
-New field on apartment for nearby POI context:
-
-```tsx
-type NearbyPOI = {
-  category: "transit" | "dining" | "shopping" | "parks" | "healthcare";
-  name: string;
-  lat: number;
-  lng: number;
-  distanceMeters: number;
-};
-
-// Within apartment context (populated by backend or local Overpass query)
-interface Apartment {
-  nearbyPOIs?: NearbyPOI[]; // filtered by selected radius tier at render time
-}
-```
-
-### Backend Alignment
-
-This change primarily affects frontend-v2 rendering and interaction. The backend does not need new endpoints — existing `GET /api/map-data` provides apartment data including coordinates (lat/lng as float64). POI display context should use the same Overpass-based caching already defined in the location-refresh-invalidation spec, with radius tier selection handled client-side at render time rather than requiring separate backend payloads per tier.
-
 ### CSS Animation: Apartment Card Fade-Out
 
 ```css
@@ -158,6 +121,8 @@ This change primarily affects frontend-v2 rendering and interaction. The backend
   animation: card-fade-out 200ms ease-out forwards;
 }
 ```
+
+Note: The final implementation uses Leaflet's native `MapPopup` component (auto-dismisses on deselect), so the `apartment-card--faded` CSS class is defined but unused. Kept for potential reuse in future custom overlay work.
 
 ## UX Refinements (from pressure test)
 

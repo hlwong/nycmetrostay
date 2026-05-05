@@ -26,17 +26,11 @@ This change defines the complete map viewport interaction model and replaces per
 - Double-click or Enter key on selected/focused pin opens `AddApartmentSheet` in "view" mode (read-only slide-over panel from the right).
 - The sheet includes an inline "Edit" button that transitions mounted view → edit mode without closing/reopening.
 
-### POI Display & Clustering
-- Transit POIs: highest priority, unlimited count shown within current radius tier.
-- Other categories (dining, shopping, parks, healthcare): 2–3 most popular per category.
-- POI dots rendered as colored circles with distinct colors per category.
-- Built-in marker clustering via `react-leaflet-markercluster` for dense NYC transit station density.
-- Radius tiers: default 400m (5-min walk), expand to 800m and 1600m via plus (+) indicator on selected pin at appropriate zoom levels.
-- POI labels shown only for transit category at medium/high zoom; other categories remain unlabeled dots with a small color legend in the bottom-left map corner.
+> **Note:** POI display, clustering, radius tiers, transit labels, and category legend are split out into a separate `poi-visualization-layer` change. The `PinScoreDial` component includes the plus (+) indicator overlay visual for future POI radius expansion, but the wiring belongs to that follow-up change.
 
 ### Map State Labels
 - "Active" (default view) / "Filtered view" (when sort/filter applied). Sort changes DO change label to "Filtered view".
-- Three-state policy: local preview, no backend snapshot, invalid divergent cache — per existing stabilize-map-shell-contract spec.
+- Three-state shell alignment policy belongs to `stabilize-map-shell-contract` change (local preview, no backend snapshot, invalid divergent cache).
 
 ## UX Pressure Test Findings
 - Decorative badge bar ("Heat map" / "Transit layer") creates false expectations — badges suggest functional toggles that don't exist. **Decision:** remove decorative badges; keep only the state label ("Active" / "Filtered view").
@@ -64,9 +58,11 @@ This change defines the complete map viewport interaction model and replaces per
 
 - `frontend-v2/src/components/ui/animated-circular-progress-bar.tsx` — new component for score temperature gauge.
 - `frontend-v2/src/components/ui/map.tsx` — shadcn-map Leaflet wrapper (installed, replaces percentage-positioned overlay).
-- `frontend-v2/src/App.tsx` — update pin click handling (select-only vs open-drawer), empty space click (deselect + fade), double-click/Enter (open AddApartmentSheet view mode), viewport state tracking for labels.
+- `frontend-v2/src/App.tsx` — update pin click handling (select-only vs open-drawer), empty space click (deselect), double-click/Enter (open AddApartmentSheet view mode), viewport state tracking for labels.
+- `frontend-v2/src/components/map/MapViewport.tsx` — new Leaflet-based map component with OSM tiles, pin markers, and popup.
+- `frontend-v2/src/components/map/PinScoreDial.tsx` — new score dial pin component (Badge-based with temperature color scale).
 - `frontend-v2/src/components/workspace/AddApartmentSheet.tsx` — add "view" mode alongside existing "create"/"edit" modes; inline transition via "Edit" button.
-- `frontend-v2/index.css` — Leaflet CSS import, apartment card fade-out animation styles, POI legend fixed positioning styles.
-- `frontend-v2/src/App.types.ts` or type definitions — replace `markerX`/`markerY` string fields with real `lat`/`lng` coordinates; add POI display data structure.
+- `frontend-v2/src/index.css` — Leaflet CSS import, apartment card fade-out animation styles.
+- `frontend-v2/src/types.ts` — consolidate apartment types; replace `markerX`/`markerY` with real `lat`/`lng` coordinates.
 
 **Local dev:** Frontend-v2 runs in a separate terminal with `cd frontend-v2 && npm run dev` (Vite on localhost:5173, proxies /api → localhost:8000). Backend runs in Docker (`docker compose up -d backend`). Both can be developed independently with hot reload on the frontend-v2 side.

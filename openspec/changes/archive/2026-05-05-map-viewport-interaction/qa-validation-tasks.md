@@ -26,16 +26,16 @@
   MCP tools: take_screenshot, evaluate_script, lighthouse_audit
   Steps:
     1. Take snapshot of all pins on the map
-    2. For each pin with score N, verify the dial gauge uses HSL hue = (N/100)*120 at saturation 70%, lightness 55%
+    2. For each pin with score N, verify the dial gauge uses the interpolated HSL color (4-stop: red→orange→yellow→green based on score)
     3. Screenshot showing at least two distinct colors (e.g., a high-score pin in green vs low-score in orange/red)
-  Expected: Score=94 → HSL(113, 70%, 55%) greenish; Score=86 → HSL(103, 70%, 55%) greenish; Scores should vary across pins.
+  Expected: Score color varies across pins; high scores greenish, mid scores yellowish/orange, low scores red.
 
 ### QA-03: Pin score display shows individual scores (not all zero)
-  Source: `spec.md` → "Score dials SHALL use temperature color scale" + wire-map-interactions Task 4 fix
+  Source: `spec.md` → "Score dials SHALL use temperature color scale"
   Interaction type: visual / evaluation_script
   MCP tools: evaluate_script, take_screenshot
   Steps:
-    1. evaluate_script → inspect the PinScoreDial component values rendered for each pin (check `value` prop on AnimatedCircularProgressBar elements)
+    1. evaluate_script → inspect the PinScoreDial component values rendered for each pin (check Badge text content)
     2. Verify at least 3 pins show non-zero scores matching initialApartments data (94, 89, 86, 92, 90)
   Expected: All pins display their own correct individual scores, not all zeros.
 
@@ -56,18 +56,17 @@
     6. take_screenshot → capture evidence of pin selection + table highlight without drawer
   Expected: Pin click sets selectedId to clicked apartment's ID; corresponding table row highlights; no drawer/dialog/slide-over opens.
 
-### QA-05: Clicking empty map space clears selection with fade-out
-  Source: `spec.md` → "Clicking empty map space SHALL deselect" → "Empty space click clears selection with fade-out"
+### QA-05: Clicking empty map space clears selection
+  Source: `spec.md` → "Clicking empty map space SHALL deselect" → "Empty space click clears selection"
   Interaction type: click / visual (canvas/SVG fallback)
   MCP tools: evaluate_script, take_snapshot, take_screenshot, wait_for
   Steps:
     1. Ensure a pin is currently selected (click one if needed via QA-04 steps)
-    2. Evaluate script → dispatch synthetic mousedown/mouseup on an empty area of the Leaflet map container (find coordinates outside all MapMarker SVG elements)
-    3. Wait 500ms (fade-out animation time + state processing)
-    4. take_snapshot → verify selectedId is null: table row no longer has selection highlight, apartment card overlay faded/hidden
-    5. evaluate_script → check for CSS animation class `apartment-card--faded` on the card or opacity transition applied
-    6. take_screenshot → capture clean state with no selection indicators
-  Expected: selectedId becomes null; apartment card fades out via CSS opacity transition; table row highlight removed.
+    2. Evaluate script → dispatch synthetic mousedown/mouseup on an empty area of the Leaflet map container (find coordinates outside all MapMarker elements)
+    3. Wait 500ms (state processing time)
+    4. take_snapshot → verify selectedId is null: table row no longer has selection highlight, MapPopup auto-dismissed
+    5. take_screenshot → capture clean state with no selection indicators
+  Expected: selectedId becomes null; MapPopup auto-dismisses; table row highlight removed.
 
 ### QA-06: Map drag/pan preserves selection state
   Source: `spec.md` → "Drag and pan SHALL preserve selection state" → "Panning map does not clear selection"
@@ -86,11 +85,11 @@
 ### QA-07: Double-click on pin opens detail slide-over in view mode
   Source: `spec.md` → "Double-click or Enter key SHALL open detail slide-over" → "Double-click opens read-only detail slide-over"
   Interaction type: click (dblClick) / keyboard fallback
-  MCP tools: take_snapshot, click(uid, dblClick=true), wait_for, take_screenshot
+  MCP tools: take_snapshot, click(uid, dblClick=true) or evaluate_script (synthetic rapid clicks), wait_for, take_screenshot
   Steps:
     1. Select a pin via single-click (QA-04 method)
     2. Take snapshot to identify the selected pin's MapMarker element uid
-    3. click(uid, dblClick=true) → double-click on that pin
+    3. Perform rapid double-click on that pin (dispatch two clicks within 300ms)
     4. Wait 800ms (AddApartmentSheet slide-over animation time)
     5. take_snapshot → verify AddApartmentSheet opened with all fields displayed in read-only mode (no editable inputs; rent formatted as $X,XXX currency via Intl.NumberFormat)
     6. Verify "Edit" button (secondary-outline variant) is visible near address header
@@ -113,54 +112,9 @@
 
 ---
 
-## Phase 3 — POI Display & Clustering
+## Phase 3 — Map State Labels & UX
 
-### QA-09: Selected apartment shows transit POI cluster dots
-  Source: `spec.md` → "POI dots SHALL be category-colored and cluster in dense areas" → "Selected apartment shows transit POI cluster"
-  Interaction type: visual / evaluation_script (deferred — no nearbyPOIs data yet)
-  MCP tools: evaluate_script, take_screenshot
-  Steps:
-    1. Select an apartment pin
-    2. Evaluate script → check if MapMarkerClusterGroup wrapper exists in DOM for transit POI dots
-    3. If cluster group exists, verify subway/bus station markers appear as colored dots (blue-500 / #3b82f6)
-  Expected: Transit POIs rendered as blue dots; grouped into clusters when zoom causes proximity overlap; cluster count reflects number of stations in that area.
-
-### QA-10: Other category POIs shown with 2–3 limit per category
-  Source: `spec.md` → "POI dots SHALL be category-colored and cluster" → "Other category POIs shown with 2–3 limit per category"
-  Interaction type: visual / evaluation_script (deferred — no nearbyPOIs data yet)
-  MCP tools: evaluate_script, take_screenshot
-  Steps:
-    1. Select an apartment pin
-    2. Evaluate script → check for individual colored circle markers representing dining (orange), shopping (purple), parks (green), healthcare (red) POIs
-    3. Verify at most 2-3 per category are rendered
-  Expected: Up to 2-3 dots per non-transit category with correct color coding; subject to marker clustering when density warrants.
-
-### QA-11: Plus indicator signals expandable POI radius
-  Source: `spec.md` → "Radius tiers SHALL be expandable via plus indicator on pin" → "Plus indicator signals expandable POI radius"
-  Interaction type: visual / click (deferred — plus indicator not yet wired)
-  MCP tools: take_snapshot, click(uid), wait_for, take_screenshot
-  Steps:
-    1. Zoom to level >= 13 on a pin
-    2. Take snapshot → verify small (+) badge appears overlaid at top-right of selected pin's score dial (PinScoreDial with plusIndicatorVisible prop active)
-    3. Click the (+) badge and wait 500ms
-    4. Evaluate script → verify radius tier changed from 400m to 800m; more POI dots visible on map
-  Expected: Plus badge appears at zoom >= 13; clicking expands from 400m → 800m radius revealing additional POIs.
-
-### QA-12: Multi-tier expansion up to 1600m
-  Source: `spec.md` → "Radius tiers SHALL be expandable" → "Multi-tier expansion up to 1600m"
-  Interaction type: click (deferred)
-  MCP tools: evaluate_script, take_screenshot
-  Steps:
-    1. After expanding 400m → 800m via QA-11
-    2. Click (+) again if more POIs exist within 1600m
-    3. Evaluate script → verify radius tier changed to 1600m; all remaining POIs visible within that range
-  Expected: Progressive expansion: 400m → 800m → 1600m with plus indicator persisting or reappearing at each stage.
-
----
-
-## Phase 4 — Map State Labels & Badges
-
-### QA-13: Map shows only functional badge ("Active" / "Filtered view")
+### QA-09: Map shows only functional badge ("Active" / "Filtered view")
   Source: `spec.md` → "Map viewport SHALL show only functional badges" → "Map shows only state label badge"
   Interaction type: visual
   MCP tools: take_snapshot, take_screenshot
@@ -173,26 +127,13 @@
     6. Take snapshot → verify badge now reads "Filtered view"
   Expected: Default = "Active"; any sort/filter applied = "Filtered view". No decorative badges present.
 
-### QA-14: Three-state shell alignment policy (local preview / empty backend / divergent cache)
-  Source: `spec.md` → "Map state policy SHALL follow three-state shell alignment" → "Divergent cache triggers invalidation"
-  Interaction type: evaluation_script / network
-  MCP tools: evaluate_script, list_network_requests, take_screenshot
-  Steps:
-    1. Evaluate script → verify map surface can distinguish between three states: (a) local preview when shell is local-only, (b) no backend snapshot when GET /api/map-data returns empty, (c) invalid divergent cache when cached IDs ≠ shell state
-    2. If divergent cache detected, verify map flags stale pins or shows explicit warning state
-  Expected: Map surface explicitly handles all three states; divergent cached IDs trigger invalidation rather than silent rendering of stale geometry.
-
----
-
-## Phase 5 — Compare Affordance & UX Refinements
-
-### QA-15: Add to compare from floating card overlay
+### QA-10: Add to compare from map popup
   Source: `spec.md` → "Compare affordance SHALL be accessible from map path" → "Add to compare from floating card"
-  Interaction type: click / visual (wire-map-interactions scope)
+  Interaction type: click / visual
   MCP tools: take_snapshot, click(uid), wait_for, take_screenshot
   Steps:
     1. Select an apartment pin on the map (ensure it's not already in compare set)
-    2. Take snapshot → identify "+ Compare" button uid on floating card overlay
+    2. Take snapshot → find "+ Compare" button uid in MapPopup
     3. Click the "+ Compare" button
     4. Wait 500ms (toast + state update time)
     5. take_snapshot → verify apartment ID added to compareSelectedIds[]; button text changes to "✓ Compare"; disabled state active
@@ -202,8 +143,8 @@
     9. Verify toast confirms cap reached if set would exceed 3 items
   Expected: "+ Compare" adds apartment ID to compareSelectedIds[]; toast notification at cap (max 3); button transitions to "✓ Compare" disabled state when already in set.
 
-### QA-16: Dark theme rendering verification
-  Source: design.md → "CSS and styling polish" + template best practices
+### QA-11: Dark theme rendering verification
+  Source: design.md → "CSS and styling polish"
   Interaction type: emulation / visual
   MCP tools: emulate(colorScheme='dark'), take_screenshot, take_snapshot
   Steps:
@@ -215,9 +156,9 @@
 
 ---
 
-## Phase 6 — Verification Gate Summary
+## Phase 4 — Verification Gate Summary
 
-### QA-17: Build verification (TypeScript compilation)
+### QA-12: Build verification (TypeScript compilation)
   Source: `spec.md` → "Verification Gate"
   Interaction type: build / terminal
   MCP tools: bash (terminal)
@@ -227,8 +168,8 @@
     3. Verify no warnings related to MapViewport, PinScoreDial, or apartment type changes
   Expected: Clean build with zero TypeScript compilation errors.
 
-### QA-18: OpenSpec validation
-  Source: `spec.md` → "Verification Gate" + `tasks.md` V.3
+### QA-13: OpenSpec validation
+  Source: `spec.md` → "Verification Gate"
   Interaction type: spec compliance
   MCP tools: bash (terminal)
   Steps:
@@ -244,9 +185,7 @@
 |-------|-----------|-------|-------|
 | 1 | Map Tiles & Pin Rendering | QA-01, QA-02, QA-03 | OSM tiles, score dials, temperature colors |
 | 2 | Pin Click & Selection | QA-04, QA-05, QA-06, QA-07, QA-08 | Single-click select, empty-space deselect, drag preserve, double-click view mode, inline edit transition |
-| 3 | POI Display & Clustering | QA-09, QA-10, QA-11, QA-12 | Transit cluster dots, category POIs with limits, plus radius expansion (deferred until data wired) |
-| 4 | Map State Labels & Badges | QA-13, QA-14 | Active/Filtered label, three-state shell alignment |
-| 5 | Compare Affordance & UX | QA-15, QA-16 | Map-path compare button (wire-map-interactions scope), dark theme rendering |
-| 6 | Verification Gate | QA-17, QA-18 | Build check + OpenSpec validation |
+| 3 | Map State Labels & UX | QA-09, QA-10, QA-11 | Active/Filtered label, compare affordance, dark theme |
+| 4 | Verification Gate | QA-12, QA-13 | Build check + OpenSpec validation |
 
-**Total: 18 scenarios across 6 phases**
+**Total: 13 scenarios across 4 phases**

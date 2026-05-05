@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Map tab is accessible via tab navigation
+The interactive map view provides tab-based navigation, pin-based apartment selection, and viewport control for browsing apartment locations on a Leaflet/OSM map surface.
 
 ## Requirements
 

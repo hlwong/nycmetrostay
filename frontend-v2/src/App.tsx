@@ -728,7 +728,6 @@ function App() {
             />
             <SidebarInset>
                 <SiteHeader
-                    selectedApartment={selectedApartment.address}
                     totalListings={filteredApartments.length}
                 />
                 <div className="flex flex-1 flex-col gap-6 p-6 pt-6 @container/main">
@@ -773,6 +772,7 @@ function App() {
                                 )
                             }
                             onOpenViewMode={openViewMode}
+                            selectedApartmentId={selectedId}
                         />
                         <div className="absolute inset-x-4 bottom-4 z-20 lg:left-auto lg:right-4 lg:w-[min(44rem,calc(100%-2rem))]">
                             <Collapsible
