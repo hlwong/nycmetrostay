@@ -11,6 +11,7 @@ import {
     type ColumnDef,
     flexRender,
     getCoreRowModel,
+    getPaginationRowModel,
     getSortedRowModel,
     type Row,
     type SortingState,
@@ -23,7 +24,6 @@ import {
     Card,
     CardAction,
     CardContent,
-    CardDescription,
     CardFooter,
     CardHeader,
     CardTitle
@@ -59,18 +59,20 @@ function limitCompareSelection(ids: string[]) {
 
 function SortHeader({
     column,
-    children
+    children,
+    className
 }: {
     column: {
         getIsSorted: () => false | "asc" | "desc"
         toggleSorting: (desc?: boolean) => void
     }
     children: React.ReactNode
+    className?: string
 }) {
     const sorted = column.getIsSorted()
     return (
         <TableHead
-            className="cursor-pointer select-none"
+            className={cn("cursor-pointer select-none", className)}
             onClick={() => column.toggleSorting(sorted === "asc")}
         >
             <div className="flex items-center gap-1">
@@ -183,11 +185,11 @@ export function ApartmentDataTable({
                 header: "Apartment",
                 enableSorting: false,
                 cell: ({ row }) => (
-                    <div className="space-y-1">
-                        <div className="font-medium">
+                    <div className="max-w-[150px] space-y-1">
+                        <div className="truncate font-medium">
                             {row.original.address}
                         </div>
-                        <div className="text-xs text-muted-foreground">
+                        <div className="truncate text-xs text-muted-foreground">
                             {row.original.neighborhood}
                         </div>
                     </div>
@@ -276,7 +278,13 @@ export function ApartmentDataTable({
         getRowId: row => row.id,
         onSortingChange: setSorting,
         getCoreRowModel: getCoreRowModel(),
-        getSortedRowModel: getSortedRowModel()
+        getPaginationRowModel: getPaginationRowModel(),
+        getSortedRowModel: getSortedRowModel(),
+        initialState: {
+            pagination: {
+                pageSize: 5
+            }
+        }
     })
 
     return (
@@ -295,9 +303,6 @@ export function ApartmentDataTable({
                             <CardTitle className="text-base">
                                 Datatable
                             </CardTitle>
-                            <CardDescription>
-                                Main comparison lane for the workspace.
-                            </CardDescription>
                         </div>
                         <CardAction className="flex items-center gap-2">
                             <Badge variant="secondary">
@@ -379,6 +384,28 @@ export function ApartmentDataTable({
                                                             <SortHeader
                                                                 key={header.id}
                                                                 column={column}
+                                                                className={cn({
+                                                                    "w-10":
+                                                                        column.id ===
+                                                                        "select",
+                                                                    "w-[160px]":
+                                                                        column.id ===
+                                                                        "address",
+                                                                    "w-[90px]":
+                                                                        column.id ===
+                                                                        "rent" ||
+                                                                        column.id ===
+                                                                        "status",
+                                                                    "w-[70px]":
+                                                                        column.id ===
+                                                                        "beds" ||
+                                                                        column.id ===
+                                                                        "baths" ||
+                                                                        column.id ===
+                                                                        "sqft" ||
+                                                                        column.id ===
+                                                                        "score"
+                                                                })}
                                                             >
                                                                 {flexRender(
                                                                     header
@@ -391,6 +418,16 @@ export function ApartmentDataTable({
                                                         ) : (
                                                             <TableHead
                                                                 key={header.id}
+                                                                className={cn({
+                                                                    "w-10":
+                                                                        header.column
+                                                                            .id ===
+                                                                        "select",
+                                                                    "w-[160px]":
+                                                                        header.column
+                                                                            .id ===
+                                                                        "address"
+                                                                })}
                                                             >
                                                                 {flexRender(
                                                                     header
@@ -454,16 +491,39 @@ export function ApartmentDataTable({
                 <CardFooter className="border-t px-4 py-3">
                     <div className="flex w-full items-center justify-between gap-3 text-sm text-muted-foreground">
                         <div className="flex items-center gap-2">
-                            <span>
-                                Add/Edit live in the datatable header.
-                                Checkboxes build the compare set.
-                            </span>
-                            <span>Double-click opens read-only details.</span>
                             <Badge variant="outline">
                                 {compareSelectedIds.length}/3 checked
                             </Badge>
                         </div>
-                        <div className="flex gap-2">
+                        <div className="flex items-center gap-2">
+                            {table.getPageCount() > 1 && (
+                                <div className="flex items-center gap-1 text-xs">
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={!table.getCanPreviousPage()}
+                                        onClick={() =>
+                                            table.previousPage()
+                                        }
+                                    >
+                                        Previous
+                                    </Button>
+                                    <span className="px-2 tabular-nums">
+                                        {table.getState().pagination
+                                            .pageIndex + 1}
+                                        /{table.getPageCount()}
+                                    </span>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={!table.getCanNextPage()}
+                                        onClick={() => table.nextPage()}
+                                    >
+                                        Next
+                                    </Button>
+                                </div>
+                            )}
+                            <div className="flex gap-2">
                             <Button variant="outline" size="sm">
                                 Export
                             </Button>
@@ -479,6 +539,7 @@ export function ApartmentDataTable({
                             >
                                 Compare checked
                             </Button>
+                        </div>
                         </div>
                     </div>
                 </CardFooter>
