@@ -1,22 +1,22 @@
 "use client"
 
-import { cn } from "@/lib/utils"
+import type { BBox, Feature, FeatureCollection, Point } from "geojson"
+import { MapPinIcon, SearchIcon } from "lucide-react"
+import * as React from "react"
 import {
     Command,
     CommandEmpty,
     CommandGroup,
     CommandItem,
-    CommandList,
+    CommandList
 } from "@/components/ui/command"
 import {
     InputGroup,
     InputGroupAddon,
-    InputGroupInput,
+    InputGroupInput
 } from "@/components/ui/input-group"
 import { Spinner } from "@/components/ui/spinner"
-import type { BBox, Feature, FeatureCollection, Point } from "geojson"
-import { MapPinIcon, SearchIcon } from "lucide-react"
-import * as React from "react"
+import { cn } from "@/lib/utils"
 
 interface PlaceFeatureProperties {
     osm_id: number
@@ -121,7 +121,7 @@ function buildSearchUrl({
     limit,
     locationBiasScale,
     lon,
-    zoom,
+    zoom
 }: PlaceSearchOptions) {
     const url = new URL("https://photon.komoot.io/api")
     url.searchParams.set("q", query)
@@ -197,7 +197,7 @@ function usePlaceSearch({
             try {
                 const url = buildSearchUrl({ query: debouncedQuery, ...props })
                 const response = await fetch(url, {
-                    signal: abortController.signal,
+                    signal: abortController.signal
                 })
 
                 if (!response.ok) {
@@ -208,7 +208,7 @@ function usePlaceSearch({
 
                 const data: PlaceFeatureCollection = await response.json()
                 const addressOsmIds = new Set()
-                const dedupedFeatures = data.features.filter((feature) => {
+                const dedupedFeatures = data.features.filter(feature => {
                     const id = feature.properties.osm_id
                     if (addressOsmIds.has(id)) return false
                     addressOsmIds.add(id)
@@ -236,7 +236,7 @@ function usePlaceSearch({
         props.lat,
         props.lon,
         props.zoom,
-        props.locationBiasScale,
+        props.locationBiasScale
     ])
 
     return { results, isLoading, error, hasSearched }
@@ -274,7 +274,7 @@ function PlaceAutocomplete({
         lat,
         lon,
         zoom,
-        locationBiasScale,
+        locationBiasScale
     })
 
     React.useEffect(() => {
@@ -289,20 +289,22 @@ function PlaceAutocomplete({
         <Command
             className={cn("h-fit overflow-visible", className)}
             shouldFilter={false}
-            loop>
+            loop
+        >
             <div className="relative">
                 <InputGroup
                     className={cn(
                         "border-input! bg-popover! ring-0!",
                         showCommandList && "rounded-b-none"
-                    )}>
+                    )}
+                >
                     <InputGroupAddon>
                         <SearchIcon />
                     </InputGroupAddon>
                     <InputGroupInput
                         placeholder="Search"
                         value={displayValue}
-                        onChange={(event) => {
+                        onChange={event => {
                             const newValue = event.target.value
                             if (!isControlled) {
                                 setInternalValue(newValue)
@@ -327,7 +329,8 @@ function PlaceAutocomplete({
                             "data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0",
                             "data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95",
                             "data-[state=open]:slide-in-from-top-2 data-[state=closed]:slide-out-to-top-2"
-                        )}>
+                        )}
+                    >
                         {error && (
                             <CommandEmpty>Error: {error.message}</CommandEmpty>
                         )}
@@ -338,7 +341,7 @@ function PlaceAutocomplete({
                         )}
                         {results.length > 0 && (
                             <CommandGroup>
-                                {results.map((feature) => {
+                                {results.map(feature => {
                                     const formattedAddress = formatAddress(
                                         feature.properties
                                     )
@@ -365,7 +368,8 @@ function PlaceAutocomplete({
                                                     formattedAddress
                                                 )
                                                 onPlaceSelect?.(feature)
-                                            }}>
+                                            }}
+                                        >
                                             <MapPinIcon />
                                             <div className="flex flex-col items-start text-start">
                                                 <span className="font-medium">

@@ -1,20 +1,3 @@
-import { cn } from "@/lib/utils"
-import { Button } from "@/components/ui/button"
-import { ButtonGroup } from "@/components/ui/button-group"
-import {
-    DropdownMenu,
-    DropdownMenuCheckboxItem,
-    DropdownMenuContent,
-    DropdownMenuLabel,
-    DropdownMenuRadioGroup,
-    DropdownMenuRadioItem,
-    DropdownMenuSeparator,
-    DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import {
-    PlaceAutocomplete,
-    type PlaceAutocompleteProps,
-} from "@/components/ui/place-autocomplete"
 import type { CheckboxItem } from "@radix-ui/react-dropdown-menu"
 import type {
     Circle,
@@ -40,8 +23,25 @@ import type {
     Popup,
     Rectangle,
     TileLayer,
-    Tooltip,
+    Tooltip
 } from "leaflet"
+import { Button } from "@/components/ui/button"
+import { ButtonGroup } from "@/components/ui/button-group"
+import {
+    DropdownMenu,
+    DropdownMenuCheckboxItem,
+    DropdownMenuContent,
+    DropdownMenuLabel,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
+    DropdownMenuSeparator,
+    DropdownMenuTrigger
+} from "@/components/ui/dropdown-menu"
+import {
+    PlaceAutocomplete,
+    type PlaceAutocompleteProps
+} from "@/components/ui/place-autocomplete"
+import { cn } from "@/lib/utils"
 import "leaflet-draw/dist/leaflet.draw.css"
 import "leaflet.fullscreen/dist/Control.FullScreen.css"
 import type {} from "leaflet.markercluster"
@@ -63,25 +63,23 @@ import {
     SquareIcon,
     Trash2Icon,
     Undo2Icon,
-    WaypointsIcon,
+    WaypointsIcon
 } from "lucide-react"
 import { useTheme } from "next-themes"
 import React, {
-    Suspense,
+    type ComponentType,
     createContext,
     lazy,
+    type ReactNode,
+    type Ref,
+    Suspense,
     useContext,
     useEffect,
     useRef,
-    useState,
-    type ComponentType,
-    type ReactNode,
-    type Ref,
+    useState
 } from "react"
 import { renderToString } from "react-dom/server"
 import {
-    useMap,
-    useMapEvents,
     type CircleMarkerProps,
     type CircleProps,
     type LayerGroupProps,
@@ -93,6 +91,8 @@ import {
     type RectangleProps,
     type TileLayerProps,
     type TooltipProps,
+    useMap,
+    useMapEvents
 } from "react-leaflet"
 import type { MarkerClusterGroupProps } from "react-leaflet-markercluster"
 
@@ -121,68 +121,68 @@ function createLazyComponent<T extends ComponentType<any>>(
 }
 
 const LeafletMapContainer = createLazyComponent(() =>
-    import("react-leaflet").then((mod) => ({
-        default: mod.MapContainer,
+    import("react-leaflet").then(mod => ({
+        default: mod.MapContainer
     }))
 )
 const LeafletTileLayer = createLazyComponent(() =>
-    import("react-leaflet").then((mod) => ({
-        default: mod.TileLayer,
+    import("react-leaflet").then(mod => ({
+        default: mod.TileLayer
     }))
 )
 const LeafletMarker = createLazyComponent(() =>
-    import("react-leaflet").then((mod) => ({
-        default: mod.Marker,
+    import("react-leaflet").then(mod => ({
+        default: mod.Marker
     }))
 )
 const LeafletPopup = createLazyComponent(() =>
-    import("react-leaflet").then((mod) => ({
-        default: mod.Popup,
+    import("react-leaflet").then(mod => ({
+        default: mod.Popup
     }))
 )
 const LeafletTooltip = createLazyComponent(() =>
-    import("react-leaflet").then((mod) => ({
-        default: mod.Tooltip,
+    import("react-leaflet").then(mod => ({
+        default: mod.Tooltip
     }))
 )
 const LeafletCircle = createLazyComponent(() =>
-    import("react-leaflet").then((mod) => ({
-        default: mod.Circle,
+    import("react-leaflet").then(mod => ({
+        default: mod.Circle
     }))
 )
 const LeafletCircleMarker = createLazyComponent(() =>
-    import("react-leaflet").then((mod) => ({
-        default: mod.CircleMarker,
+    import("react-leaflet").then(mod => ({
+        default: mod.CircleMarker
     }))
 )
 const LeafletPolyline = createLazyComponent(() =>
-    import("react-leaflet").then((mod) => ({
-        default: mod.Polyline,
+    import("react-leaflet").then(mod => ({
+        default: mod.Polyline
     }))
 )
 const LeafletPolygon = createLazyComponent(() =>
-    import("react-leaflet").then((mod) => ({
-        default: mod.Polygon,
+    import("react-leaflet").then(mod => ({
+        default: mod.Polygon
     }))
 )
 const LeafletRectangle = createLazyComponent(() =>
-    import("react-leaflet").then((mod) => ({
-        default: mod.Rectangle,
+    import("react-leaflet").then(mod => ({
+        default: mod.Rectangle
     }))
 )
 const LeafletLayerGroup = createLazyComponent(() =>
-    import("react-leaflet").then((mod) => ({
-        default: mod.LayerGroup,
+    import("react-leaflet").then(mod => ({
+        default: mod.LayerGroup
     }))
 )
 const LeafletFeatureGroup = createLazyComponent(() =>
-    import("react-leaflet").then((mod) => ({
-        default: mod.FeatureGroup,
+    import("react-leaflet").then(mod => ({
+        default: mod.FeatureGroup
     }))
 )
 const LeafletMarkerClusterGroup = createLazyComponent(async () =>
-    import("react-leaflet-markercluster").then((mod) => ({
-        default: mod.default,
+    import("react-leaflet-markercluster").then(mod => ({
+        default: mod.default
     }))
 )
 
@@ -278,7 +278,7 @@ function MapTileLayer({
             context.registerTileLayer({
                 name,
                 url: resolvedUrl,
-                attribution: resolvedAttribution,
+                attribution: resolvedAttribution
             })
         }
     }, [context, name, url, attribution])
@@ -307,7 +307,7 @@ function MapLayerGroup({
         if (context) {
             context.registerLayerGroup({
                 name,
-                disabled,
+                disabled
             })
         }
     }, [context, name, disabled])
@@ -330,7 +330,7 @@ function MapFeatureGroup({
         if (context) {
             context.registerLayerGroup({
                 name,
-                disabled,
+                disabled
             })
         }
     }, [context, name, disabled])
@@ -359,8 +359,8 @@ function MapLayers({
         useState<string[]>(defaultLayerGroups)
 
     function registerTileLayer(tileLayer: MapTileLayerOption) {
-        setTileLayers((prevTileLayers) => {
-            if (prevTileLayers.some((layer) => layer.name === tileLayer.name)) {
+        setTileLayers(prevTileLayers => {
+            if (prevTileLayers.some(layer => layer.name === tileLayer.name)) {
                 return prevTileLayers
             }
             return [...prevTileLayers, tileLayer]
@@ -368,10 +368,8 @@ function MapLayers({
     }
 
     function registerLayerGroup(layerGroup: MapLayerGroupOption) {
-        setLayerGroups((prevLayerGroups) => {
-            if (
-                prevLayerGroups.some((group) => group.name === layerGroup.name)
-            ) {
+        setLayerGroups(prevLayerGroups => {
+            if (prevLayerGroups.some(group => group.name === layerGroup.name)) {
                 return prevLayerGroups
             }
             return [...prevLayerGroups, layerGroup]
@@ -383,7 +381,7 @@ function MapLayers({
         if (
             defaultTileLayer &&
             tileLayers.length > 0 &&
-            !tileLayers.some((tileLayer) => tileLayer.name === defaultTileLayer)
+            !tileLayers.some(tileLayer => tileLayer.name === defaultTileLayer)
         ) {
             throw new Error(
                 `Invalid defaultTileLayer "${defaultTileLayer}" provided to MapLayers. It must match a MapTileLayer's name prop.`
@@ -394,7 +392,7 @@ function MapLayers({
         if (tileLayers.length > 0 && !selectedTileLayer) {
             const validDefaultValue =
                 defaultTileLayer &&
-                tileLayers.some((layer) => layer.name === defaultTileLayer)
+                tileLayers.some(layer => layer.name === defaultTileLayer)
                     ? defaultTileLayer
                     : tileLayers[0].name
             setSelectedTileLayer(validDefaultValue)
@@ -405,7 +403,7 @@ function MapLayers({
             defaultLayerGroups.length > 0 &&
             layerGroups.length > 0 &&
             defaultLayerGroups.some(
-                (name) => !layerGroups.some((group) => group.name === name)
+                name => !layerGroups.some(group => group.name === name)
             )
         ) {
             throw new Error(
@@ -417,7 +415,7 @@ function MapLayers({
         defaultTileLayer,
         selectedTileLayer,
         layerGroups,
-        defaultLayerGroups,
+        defaultLayerGroups
     ])
 
     return (
@@ -430,7 +428,7 @@ function MapLayers({
                 registerLayerGroup,
                 layerGroups,
                 activeLayerGroups,
-                setActiveLayerGroups,
+                setActiveLayerGroups
             }}
             {...props}
         />
@@ -459,7 +457,7 @@ function MapLayersControl({
         setSelectedTileLayer,
         layerGroups,
         activeLayerGroups,
-        setActiveLayerGroups,
+        setActiveLayerGroups
     } = layersContext
 
     if (tileLayers.length === 0 && layerGroups.length === 0) {
@@ -470,7 +468,7 @@ function MapLayersControl({
         setActiveLayerGroups(
             checked
                 ? [...activeLayerGroups, name]
-                : activeLayerGroups.filter((groupName) => groupName !== name)
+                : activeLayerGroups.filter(groupName => groupName !== name)
         )
     }
 
@@ -495,7 +493,8 @@ function MapLayersControl({
                         position,
                         className
                     )}
-                    {...props}>
+                    {...props}
+                >
                     <LayersIcon />
                 </Button>
             </DropdownMenuTrigger>
@@ -505,11 +504,13 @@ function MapLayersControl({
                         <DropdownMenuLabel>{tileLayersLabel}</DropdownMenuLabel>
                         <DropdownMenuRadioGroup
                             value={selectedTileLayer}
-                            onValueChange={setSelectedTileLayer}>
-                            {tileLayers.map((tileLayer) => (
+                            onValueChange={setSelectedTileLayer}
+                        >
+                            {tileLayers.map(tileLayer => (
                                 <DropdownMenuRadioItem
                                     key={tileLayer.name}
-                                    value={tileLayer.name}>
+                                    value={tileLayer.name}
+                                >
                                     {tileLayer.name}
                                 </DropdownMenuRadioItem>
                             ))}
@@ -524,19 +525,20 @@ function MapLayersControl({
                         <DropdownMenuLabel>
                             {layerGroupsLabel}
                         </DropdownMenuLabel>
-                        {layerGroups.map((layerGroup) => (
+                        {layerGroups.map(layerGroup => (
                             <DropdownMenuCheckboxItem
                                 key={layerGroup.name}
                                 checked={activeLayerGroups.includes(
                                     layerGroup.name
                                 )}
                                 disabled={layerGroup.disabled}
-                                onCheckedChange={(checked) =>
+                                onCheckedChange={checked =>
                                     handleLayerGroupToggle(
                                         layerGroup.name,
                                         checked
                                     )
-                                }>
+                                }
+                            >
                                 {layerGroup.name}
                             </DropdownMenuCheckboxItem>
                         ))}
@@ -572,7 +574,7 @@ function MapMarker({
                 iconAnchor,
                 ...(bgPos ? { bgPos } : {}),
                 ...(popupAnchor ? { popupAnchor } : {}),
-                ...(tooltipAnchor ? { tooltipAnchor } : {}),
+                ...(tooltipAnchor ? { tooltipAnchor } : {})
             })}
             riseOnHover
             {...props}
@@ -582,10 +584,10 @@ function MapMarker({
 
 function MapMarkerClusterGroup({
     polygonOptions = {
-        className: "fill-foreground stroke-foreground stroke-2",
+        className: "fill-foreground stroke-foreground stroke-2"
     },
     spiderLegPolylineOptions = {
-        className: "fill-foreground stroke-foreground stroke-2",
+        className: "fill-foreground stroke-foreground stroke-2"
     },
     icon,
     ...props
@@ -601,7 +603,7 @@ function MapMarkerClusterGroup({
               const markerCount = cluster.getChildCount()
               const iconNode = icon(markerCount)
               return L.divIcon({
-                  html: renderToString(iconNode),
+                  html: renderToString(iconNode)
               })
           }
         : undefined
@@ -721,13 +723,13 @@ function MapTooltip({
         top: "bottom-0.5 left-1/2 -translate-x-1/2 translate-y-1/2",
         bottom: "top-0.5 left-1/2 -translate-x-1/2 -translate-y-1/2",
         left: "right-0.5 top-1/2 translate-x-1/2 -translate-y-1/2",
-        right: "left-0.5 top-1/2 -translate-x-1/2 -translate-y-1/2",
+        right: "left-0.5 top-1/2 -translate-x-1/2 -translate-y-1/2"
     }
     const DEFAULT_OFFSET = {
         top: [0, -sideOffset] satisfies PointExpression,
         bottom: [0, sideOffset] satisfies PointExpression,
         left: [-sideOffset, 0] satisfies PointExpression,
-        right: [sideOffset, 0] satisfies PointExpression,
+        right: [sideOffset, 0] satisfies PointExpression
     }
 
     return (
@@ -740,7 +742,8 @@ function MapTooltip({
             direction={side}
             offset={DEFAULT_OFFSET[side]}
             opacity={1}
-            {...props}>
+            {...props}
+        >
             {children}
             <div
                 className={cn(
@@ -763,7 +766,7 @@ function MapZoomControl({
     useMapEvents({
         zoomend: () => {
             setZoomLevel(map.getZoom())
-        },
+        }
     })
 
     return (
@@ -771,7 +774,8 @@ function MapZoomControl({
             <ButtonGroup
                 orientation="vertical"
                 aria-label="Zoom controls"
-                {...props}>
+                {...props}
+            >
                 <Button
                     type="button"
                     size="icon-sm"
@@ -780,7 +784,8 @@ function MapZoomControl({
                     title="Zoom in"
                     className="border"
                     disabled={zoomLevel >= map.getMaxZoom()}
-                    onClick={() => map.zoomIn()}>
+                    onClick={() => map.zoomIn()}
+                >
                     <PlusIcon />
                 </Button>
                 <Button
@@ -791,7 +796,8 @@ function MapZoomControl({
                     title="Zoom out"
                     className="border"
                     disabled={zoomLevel <= map.getMinZoom()}
-                    onClick={() => map.zoomOut()}>
+                    onClick={() => map.zoomOut()}
+                >
                     <MinusIcon />
                 </Button>
             </ButtonGroup>
@@ -845,7 +851,8 @@ function MapFullscreenControl({
                 }
                 title={isFullscreen ? "Exit fullscreen" : "Enter fullscreen"}
                 className="border"
-                {...props}>
+                {...props}
+            >
                 {isFullscreen ? <MinimizeIcon /> : <MaximizeIcon />}
             </Button>
         </MapControlContainer>
@@ -925,7 +932,8 @@ function MapLocateControl({
                           : "Start location tracking"
                 }
                 className="border"
-                {...props}>
+                {...props}
+            >
                 {isLocating ? (
                     <LoaderCircleIcon className="animate-spin" />
                 ) : (
@@ -1036,8 +1044,9 @@ function MapDrawControl({
                 setActiveMode,
                 editControlRef,
                 deleteControlRef,
-                layersCount,
-            }}>
+                layersCount
+            }}
+        >
             <LeafletFeatureGroup ref={featureGroupRef} />
             <MapControlContainer className={cn(position, className)}>
                 <ButtonGroup orientation="vertical" {...props} />
@@ -1108,11 +1117,12 @@ function MapDrawMarker({ ...props }: DrawOptions.MarkerOptions) {
                     icon: L.divIcon({
                         className: "", // For fixing the moving bug when going in and out the edit mode
                         iconAnchor: [12, 12],
-                        html: renderToString(<MapPinIcon className="size-6" />),
+                        html: renderToString(<MapPinIcon className="size-6" />)
                     }),
-                    ...props,
+                    ...props
                 })
-            }>
+            }
+        >
             <MapPinIcon />
         </MapDrawShapeButton>
     )
@@ -1121,12 +1131,12 @@ function MapDrawMarker({ ...props }: DrawOptions.MarkerOptions) {
 function MapDrawPolyline({
     showLength = false,
     drawError = {
-        color: "var(--color-destructive)",
+        color: "var(--color-destructive)"
     },
     shapeOptions = {
         color: "var(--color-primary)",
         opacity: 1,
-        weight: 2,
+        weight: 2
     },
     ...props
 }: DrawOptions.PolylineOptions) {
@@ -1140,15 +1150,16 @@ function MapDrawPolyline({
                     ...(mapDrawHandleIcon
                         ? {
                               icon: mapDrawHandleIcon,
-                              touchIcon: mapDrawHandleIcon,
+                              touchIcon: mapDrawHandleIcon
                           }
                         : {}),
                     showLength,
                     drawError,
                     shapeOptions,
-                    ...props,
+                    ...props
                 })
-            }>
+            }
+        >
             <WaypointsIcon />
         </MapDrawShapeButton>
     )
@@ -1159,7 +1170,7 @@ function MapDrawCircle({
     shapeOptions = {
         color: "var(--color-primary)",
         opacity: 1,
-        weight: 2,
+        weight: 2
     },
     ...props
 }: DrawOptions.CircleOptions) {
@@ -1170,9 +1181,10 @@ function MapDrawCircle({
                 new L.Draw.Circle(map, {
                     showRadius,
                     shapeOptions,
-                    ...props,
+                    ...props
                 })
-            }>
+            }
+        >
             <CircleIcon />
         </MapDrawShapeButton>
     )
@@ -1183,7 +1195,7 @@ function MapDrawRectangle({
     shapeOptions = {
         color: "var(--color-primary)",
         opacity: 1,
-        weight: 2,
+        weight: 2
     },
     ...props
 }: DrawOptions.RectangleOptions) {
@@ -1194,9 +1206,10 @@ function MapDrawRectangle({
                 new L.Draw.Rectangle(map, {
                     showArea,
                     shapeOptions,
-                    ...props,
+                    ...props
                 })
-            }>
+            }
+        >
             <SquareIcon />
         </MapDrawShapeButton>
     )
@@ -1204,12 +1217,12 @@ function MapDrawRectangle({
 
 function MapDrawPolygon({
     drawError = {
-        color: "var(--color-destructive)",
+        color: "var(--color-destructive)"
     },
     shapeOptions = {
         color: "var(--color-primary)",
         opacity: 1,
-        weight: 2,
+        weight: 2
     },
     ...props
 }: DrawOptions.PolygonOptions) {
@@ -1223,14 +1236,15 @@ function MapDrawPolygon({
                     ...(mapDrawHandleIcon
                         ? {
                               icon: mapDrawHandleIcon,
-                              touchIcon: mapDrawHandleIcon,
+                              touchIcon: mapDrawHandleIcon
                           }
                         : {}),
                     drawError,
                     shapeOptions,
-                    ...props,
+                    ...props
                 })
-            }>
+            }
+        >
             <PentagonIcon />
         </MapDrawShapeButton>
     )
@@ -1302,7 +1316,7 @@ function MapDrawEdit({
     selectedPathOptions = {
         color: "var(--color-primary)",
         fillColor: "var(--color-primary)",
-        weight: 2,
+        weight: 2
     },
     ...props
 }: Omit<EditToolbar.EditHandlerOptions, "featureGroup">) {
@@ -1320,21 +1334,21 @@ function MapDrawEdit({
             icon: mapDrawHandleIcon,
             touchIcon: mapDrawHandleIcon,
             drawError: {
-                color: "var(--color-destructive)",
-            },
+                color: "var(--color-destructive)"
+            }
         })
         L.Edit.SimpleShape.mergeOptions({
             moveIcon: mapDrawHandleIcon,
             resizeIcon: mapDrawHandleIcon,
             touchMoveIcon: mapDrawHandleIcon,
-            touchResizeIcon: mapDrawHandleIcon,
+            touchResizeIcon: mapDrawHandleIcon
         })
         L.drawLocal.edit.handlers.edit.tooltip = {
             text: "Drag handles or markers to edit.",
-            subtext: "",
+            subtext: ""
         }
         L.drawLocal.edit.handlers.remove.tooltip = {
-            text: "Click on a shape to remove.",
+            text: "Click on a shape to remove."
         }
     }, [mapDrawHandleIcon])
 
@@ -1346,9 +1360,10 @@ function MapDrawEdit({
                 new L.EditToolbar.Edit(map, {
                     featureGroup,
                     selectedPathOptions,
-                    ...props,
+                    ...props
                 })
-            }>
+            }
+        >
             <PenLineIcon />
         </MapDrawActionButton>
     )
@@ -1366,7 +1381,8 @@ function MapDrawDelete() {
             controlRef={drawContext.deleteControlRef}
             createDrawTool={(L, map, featureGroup) =>
                 new L.EditToolbar.Delete(map, { featureGroup })
-            }>
+            }
+        >
             <Trash2Icon />
         </MapDrawActionButton>
     )
@@ -1382,7 +1398,7 @@ function MapDrawUndo({ className, ...props }: React.ComponentProps<"button">) {
         setActiveMode,
         editControlRef,
         deleteControlRef,
-        layersCount,
+        layersCount
     } = drawContext
     const isInEditMode = activeMode === "edit"
     const isInDeleteMode = activeMode === "delete"
@@ -1407,7 +1423,8 @@ function MapDrawUndo({ className, ...props }: React.ComponentProps<"button">) {
             onClick={handleUndo}
             disabled={!isActive}
             className={cn("border", className)}
-            {...props}>
+            {...props}
+        >
             <Undo2Icon />
         </Button>
     )
@@ -1445,7 +1462,7 @@ function useMapDrawHandleIcon() {
         iconAnchor: [8, 8],
         html: renderToString(
             <CircleIcon className="fill-primary stroke-primary size-4 transition-transform hover:scale-110" />
-        ),
+        )
     })
 }
 
@@ -1538,5 +1555,5 @@ export {
     MapTileLayer,
     MapTooltip,
     MapZoomControl,
-    useLeaflet,
+    useLeaflet
 }
