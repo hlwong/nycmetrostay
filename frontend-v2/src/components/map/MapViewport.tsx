@@ -10,7 +10,7 @@ import {
     CardHeader,
     CardTitle
 } from "@/components/ui/card"
-import { Map, MapMarker, MapMarkerClusterGroup, MapPopup, MapTileLayer } from "@/components/ui/map"
+import { Map, MapMarker, MapMarkerClusterGroup, MapPopup, MapTileLayer, MapTooltip } from "@/components/ui/map"
 
 import type { NearbyPOI, POICategory } from "@/types"
 import { PinScoreDial } from "./PinScoreDial"
@@ -140,7 +140,19 @@ function POICircleMarker({
                     )}
                 </div>
             }
-        />
+        >
+            <MapTooltip side="top" sideOffset={8}>
+                <div className="text-xs">
+                    <span className="font-medium">{poi.name}</span>
+                    <span className="text-muted-foreground">
+                        {" · "}
+                        {poi.distanceMeters < 1000
+                            ? `${poi.distanceMeters}m`
+                            : `${(poi.distanceMeters / 1000).toFixed(1)}km`}
+                    </span>
+                </div>
+            </MapTooltip>
+        </MapMarker>
     )
 }
 
