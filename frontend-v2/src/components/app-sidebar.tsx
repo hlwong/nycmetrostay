@@ -118,7 +118,7 @@ export function AppSidebar({
                                 onSortChange(value as SortFilter)
                             }
                         >
-                            <SelectTrigger size="sm" className="w-full">
+                            <SelectTrigger aria-label="Sort results" size="sm" className="w-full">
                                 <SelectValue placeholder="Sort results" />
                             </SelectTrigger>
                             <SelectContent>
@@ -233,6 +233,7 @@ export function AppSidebar({
                                                 className="flex items-center gap-3 rounded-xl border border-sidebar-border/60 bg-sidebar px-3 py-2 text-sm"
                                             >
                                                 <Checkbox
+                                                    aria-label={`checkbox, ${label}`}
                                                     checked={selectedAmenities.includes(
                                                         label
                                                     )}
@@ -268,6 +269,7 @@ export function AppSidebar({
                                                 className="flex items-center gap-3 rounded-xl border border-sidebar-border/60 bg-sidebar px-3 py-2 text-sm"
                                             >
                                                 <Checkbox
+                                                    aria-label={`checkbox, ${label}`}
                                                     checked={selectedTransitFilters.includes(
                                                         label
                                                     )}
@@ -304,6 +306,7 @@ export function AppSidebar({
                                                 className="flex items-center gap-3 rounded-xl border border-sidebar-border/60 bg-sidebar px-3 py-2 text-sm"
                                             >
                                                 <Checkbox
+                                                    aria-label={`checkbox, ${label}`}
                                                     checked={selectedExclusionFilters.includes(
                                                         label
                                                     )}

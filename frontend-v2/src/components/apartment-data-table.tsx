@@ -69,10 +69,17 @@ function SortHeader({
     className?: string
 }) {
     const sorted = column.getIsSorted()
+    const ariaSort =
+        sorted === "asc"
+            ? "ascending"
+            : sorted === "desc"
+              ? "descending"
+              : "none"
     return (
         <TableHead
             className={cn("cursor-pointer select-none", className)}
             onClick={() => column.toggleSorting(sorted === "asc")}
+            aria-sort={ariaSort}
         >
             <div className="flex items-center gap-1">
                 {children}
@@ -100,7 +107,9 @@ export function ApartmentDataTable({
     onEditApartment,
     canEditApartment,
     onOpenDetails,
-    dockOpen
+    dockOpen,
+    pagination,
+    onPaginationChange
 }: {
     data: Apartment[]
     selectedId: string | null
@@ -114,6 +123,11 @@ export function ApartmentDataTable({
     canEditApartment: boolean
     onOpenDetails: (id: string) => void
     dockOpen: boolean
+    pagination?: {
+        pageIndex: number
+        pageSize: number
+    }
+    onPaginationChange?: (pagination: { pageIndex: number; pageSize: number }) => void
 }) {
     const [sorting, setSorting] = useState<SortingState>([])
 
@@ -257,10 +271,13 @@ export function ApartmentDataTable({
         data,
         columns,
         state: {
-            sorting
+            sorting,
+            ...(pagination != null && { pagination })
         },
         getRowId: row => row.id,
         onSortingChange: setSorting,
+        onPaginationChange:
+            pagination != null ? onPaginationChange : undefined,
         getCoreRowModel: getCoreRowModel(),
         getPaginationRowModel: getPaginationRowModel(),
         getSortedRowModel: getSortedRowModel(),
@@ -461,8 +478,7 @@ export function ApartmentDataTable({
                             </Badge>
                         </div>
                         <div className="flex items-center gap-2">
-                            {table.getPageCount() > 1 && (
-                                <div className="flex items-center gap-1 text-xs">
+                            <div className="flex items-center gap-1 text-xs">
                                     <Button
                                         variant="outline"
                                         size="sm"
@@ -487,7 +503,6 @@ export function ApartmentDataTable({
                                         Next
                                     </Button>
                                 </div>
-                            )}
                         </div>
                     </div>
                 </CardFooter>
