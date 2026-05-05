@@ -33,7 +33,6 @@ import {
     CollapsibleContent,
     CollapsibleTrigger
 } from "@/components/ui/collapsible"
-import { ScrollArea } from "@/components/ui/scroll-area"
 import {
     Table,
     TableBody,
@@ -185,11 +184,11 @@ export function ApartmentDataTable({
                 header: "Apartment",
                 enableSorting: false,
                 cell: ({ row }) => (
-                    <div className="max-w-[150px] space-y-1">
-                        <div className="truncate font-medium">
+                    <div className="space-y-1">
+                        <div className="font-medium">
                             {row.original.address}
                         </div>
-                        <div className="truncate text-xs text-muted-foreground">
+                        <div className="text-xs text-muted-foreground">
                             {row.original.neighborhood}
                         </div>
                     </div>
@@ -244,21 +243,6 @@ export function ApartmentDataTable({
                     <Badge variant="secondary">{row.original.score}</Badge>
                 )
             },
-            {
-                accessorKey: "status",
-                header: "Status",
-                cell: ({ row }) => (
-                    <Badge
-                        variant={
-                            row.original.id === selectedId
-                                ? "default"
-                                : "outline"
-                        }
-                    >
-                        {row.original.status}
-                    </Badge>
-                )
-            }
         ],
         [
             data.length,
@@ -377,10 +361,9 @@ export function ApartmentDataTable({
             </CardHeader>
 
             <CollapsibleContent>
-                <CardContent className="min-h-0 flex-1 p-0">
-                    <ScrollArea className="h-full">
+                <CardContent className="min-h-0 flex-1 overflow-auto p-0">
                         <div className="p-4">
-                            <Table>
+                            <Table className="min-w-full">
                                 <TableHeader>
                                     {table
                                         .getHeaderGroups()
@@ -396,28 +379,6 @@ export function ApartmentDataTable({
                                                             <SortHeader
                                                                 key={header.id}
                                                                 column={column}
-                                                                className={cn({
-                                                                    "w-10":
-                                                                        column.id ===
-                                                                        "select",
-                                                                    "w-[160px]":
-                                                                        column.id ===
-                                                                        "address",
-                                                                    "w-[90px]":
-                                                                        column.id ===
-                                                                        "rent" ||
-                                                                        column.id ===
-                                                                        "status",
-                                                                    "w-[70px]":
-                                                                        column.id ===
-                                                                        "beds" ||
-                                                                        column.id ===
-                                                                        "baths" ||
-                                                                        column.id ===
-                                                                        "sqft" ||
-                                                                        column.id ===
-                                                                        "score"
-                                                                })}
                                                             >
                                                                 {flexRender(
                                                                     header
@@ -430,16 +391,6 @@ export function ApartmentDataTable({
                                                         ) : (
                                                             <TableHead
                                                                 key={header.id}
-                                                                className={cn({
-                                                                    "w-10":
-                                                                        header.column
-                                                                            .id ===
-                                                                        "select",
-                                                                    "w-[160px]":
-                                                                        header.column
-                                                                            .id ===
-                                                                        "address"
-                                                                })}
                                                             >
                                                                 {flexRender(
                                                                     header
@@ -497,7 +448,6 @@ export function ApartmentDataTable({
                                 </TableBody>
                             </Table>
                         </div>
-                    </ScrollArea>
                 </CardContent>
 
                 <CardFooter className="border-t px-4 py-3">

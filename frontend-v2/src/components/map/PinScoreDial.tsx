@@ -42,7 +42,7 @@ export function PinScoreDial({
     const l = Math.round(lower.l + (upper.l - lower.l) * t)
     const bgColor = `hsl(${h}, ${s}%, ${l}%)`
 
-    const showAddress = zoom > 12
+    const showAddress = zoom > 14
     const isHighZoom = zoom >= 13
 
     return (

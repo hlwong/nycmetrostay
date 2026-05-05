@@ -1,5 +1,4 @@
-import { ArrowsInSimpleIcon, ArrowsOutSimpleIcon } from "@phosphor-icons/react"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useMemo, useRef } from "react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -10,13 +9,8 @@ import {
     CardHeader,
     CardTitle
 } from "@/components/ui/card"
-import { Collapsible, CollapsibleContent } from "@/components/ui/collapsible"
-// shadcn-map components
-import { Map, MapMarker, MapTileLayer } from "@/components/ui/map"
-import { Separator } from "@/components/ui/separator"
-import { PropertyStatsBar } from "@/components/workspace/PropertyStatsBar"
+import { Map, MapMarker, MapPopup, MapTileLayer } from "@/components/ui/map"
 
-// Our new pin component
 import { PinScoreDial } from "./PinScoreDial"
 
 type POICategory = "transit" | "dining" | "shopping" | "parks" | "healthcare"
@@ -27,6 +21,14 @@ const POI_COLORS: Record<POICategory, string> = {
     shopping: "#a855f7", // purple-500
     parks: "#22c55e", // green-500
     healthcare: "#ef4444" // red-500
+}
+
+function formatRent(value: number) {
+    return new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+        maximumFractionDigits: 0
+    }).format(value)
 }
 
 interface POI {
@@ -57,9 +59,17 @@ type MapViewportProps = {
     apartments: Array<{
         id: string
         address: string
+        neighborhood: string
+        rent: number
+        beds: string
+        baths: string
+        sqft: number
+        score: number
+        status: string
+        transit: string
         lat: number
         lng: number
-        score: number
+        amenities: string[]
     }>
     onSelectApartment: (id: string | null) => void
     pinsVisible: boolean
@@ -99,8 +109,6 @@ export function MapViewport({
     onCompareAdd,
     onOpenViewMode
 }: MapViewportProps) {
-    const [selectedCardOpen, setSelectedCardOpen] = useState(false)
-
     // Track drag state to prevent pin click on pan (task 4.3)
     const dragRef = useRef<{
         startX: number
@@ -235,7 +243,86 @@ export function MapViewport({
                                         eventHandlers={{
                                             click: () => handlePinClick(item.id)
                                         }}
-                                    />
+                                    >
+                                        <MapPopup>
+                                            <div className="space-y-3">
+                                                <div>
+                                                    <div className="font-semibold text-sm">
+                                                        {item.address}
+                                                    </div>
+                                                    <div className="text-xs text-muted-foreground">
+                                                        {item.neighborhood}
+                                                    </div>
+                                                </div>
+                                                <div className="flex items-center gap-3 text-sm">
+                                                    <span className="font-medium">
+                                                        {formatRent(
+                                                            item.rent
+                                                        )}
+                                                    </span>
+                                                    <span className="text-muted-foreground">
+                                                        {item.beds}
+                                                    </span>
+                                                    <span className="text-muted-foreground">
+                                                        {item.baths}
+                                                    </span>
+                                                </div>
+                                                <div className="flex items-center justify-between">
+                                                    <div className="flex items-center gap-2">
+                                                        <Badge
+                                                            variant="secondary"
+                                                            className="text-[11px] px-2 py-0.5"
+                                                        >
+                                                            {item.score}
+                                                        </Badge>
+                                                        <span className="text-xs text-muted-foreground">
+                                                            {item.transit}
+                                                        </span>
+                                                    </div>
+                                                    <Button
+                                                        variant={
+                                                            compareIds.includes(
+                                                                item.id
+                                                            )
+                                                                ? "default"
+                                                                : "outline"
+                                                        }
+                                                        size="xs"
+                                                        className="h-6 px-2 text-[11px]"
+                                                        disabled={compareIds.includes(
+                                                            item.id
+                                                        )}
+                                                        onClick={() => {
+                                                            if (
+                                                                onCompareAdd &&
+                                                                !compareIds.includes(
+                                                                    item.id
+                                                                )
+                                                            ) {
+                                                                if (
+                                                                    compareIds.length >=
+                                                                    3
+                                                                ) {
+                                                                    toast.error(
+                                                                        "Comparison set is full (max 3)."
+                                                                    )
+                                                                } else {
+                                                                    onCompareAdd(
+                                                                        item.id
+                                                                    )
+                                                                    toast.success(
+                                                                        "Added to comparison."
+                                                                    )
+                                                                }
+                                                            }
+                                                        }}
+                                                    >
+                                                        + Compare
+                                                    </Button>
+                                                </div>
+                                            </div>
+                                        </MapPopup>
+                                    </MapMarker>
                                 )
                             })}
 
@@ -271,122 +358,6 @@ export function MapViewport({
                     </Button>
                 </div>
 
-                {/* Selected apartment card overlay - bottom-left */}
-                <Card className="absolute bottom-4 left-4 z-20 w-[min(100%,18rem)] sm:w-[min(20rem,calc(100%-2rem))] lg:w-[min(24rem,calc(100%-2rem))] border-border/80 bg-card shadow-md">
-                    <CardHeader className="space-y-1.5 p-3">
-                        <div className="flex items-start justify-between gap-2">
-                            <div className="space-y-0.5">
-                                <CardTitle className="text-sm">
-                                    Selected apartment
-                                </CardTitle>
-                                <CardDescription className="text-xs">
-                                    {apartment.address}
-                                </CardDescription>
-                                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                    <Badge
-                                        variant="outline"
-                                        className="px-2 py-0.5 text-[11px]"
-                                    >
-                                        Transit
-                                    </Badge>
-                                    <span>{apartment.transit}</span>
-                                </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                                <Badge variant="secondary" className="shrink-0">
-                                    {apartment.status}
-                                </Badge>
-                                <Button
-                                    variant={
-                                        compareIds.includes(apartment.id)
-                                            ? "default"
-                                            : "outline"
-                                    }
-                                    size="xs"
-                                    className="shrink-0 text-[11px] h-6 px-2"
-                                    disabled={compareIds.includes(apartment.id)}
-                                    title={
-                                        compareIds.includes(apartment.id)
-                                            ? "Already in comparison set"
-                                            : "+ Add to comparison"
-                                    }
-                                    onClick={() => {
-                                        if (
-                                            onCompareAdd &&
-                                            !compareIds.includes(apartment.id)
-                                        ) {
-                                            if (compareIds.length >= 3) {
-                                                toast.error(
-                                                    "Comparison set is full (max 3). Remove an item first."
-                                                )
-                                            } else {
-                                                onCompareAdd(apartment.id)
-                                                toast.success(
-                                                    "Added to comparison set."
-                                                )
-                                            }
-                                        }
-                                    }}
-                                >
-                                    {compareIds.includes(apartment.id)
-                                        ? "✓ Compare"
-                                        : "+ Compare"}
-                                </Button>
-                                <Button
-                                    variant="ghost"
-                                    size="icon-sm"
-                                    className="shrink-0"
-                                    aria-label={
-                                        selectedCardOpen
-                                            ? "Collapse selected apartment card"
-                                            : "Expand selected apartment card"
-                                    }
-                                    title={
-                                        selectedCardOpen
-                                            ? "Collapse selected apartment card"
-                                            : "Expand selected apartment card"
-                                    }
-                                    onClick={() =>
-                                        setSelectedCardOpen(value => !value)
-                                    }
-                                >
-                                    {selectedCardOpen ? (
-                                        <ArrowsInSimpleIcon data-icon="inline-start" />
-                                    ) : (
-                                        <ArrowsOutSimpleIcon data-icon="inline-start" />
-                                    )}
-                                </Button>
-                            </div>
-                        </div>
-                    </CardHeader>
-                    <Collapsible
-                        open={selectedCardOpen}
-                        onOpenChange={setSelectedCardOpen}
-                    >
-                        <CollapsibleContent>
-                            <CardContent className="grid gap-2.5 p-3 pt-0">
-                                <PropertyStatsBar
-                                    variant="bare"
-                                    rent={`${apartment.rent.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 })}`}
-                                    beds={apartment.beds}
-                                    sqft={apartment.sqft}
-                                />
-                                <Separator />
-                                <div className="flex flex-wrap gap-1.5">
-                                    {apartment.amenities.map(amenity => (
-                                        <Badge
-                                            key={amenity}
-                                            variant="outline"
-                                            className="px-2 py-0.5 text-[11px]"
-                                        >
-                                            {amenity}
-                                        </Badge>
-                                    ))}
-                                </div>
-                            </CardContent>
-                        </CollapsibleContent>
-                    </Collapsible>
-                </Card>
             </CardContent>
         </Card>
     )
