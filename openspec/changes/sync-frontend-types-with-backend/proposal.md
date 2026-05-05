@@ -1,3 +1,9 @@
+> **Archive Note (2026-05-04):** This change was made obsolete by `refactor-frontend-split-app`.
+> The files referenced here (`types.ts`, `workbench.ts`, `applyVendorSuggestion()`, `ComputedBreakdown`)
+> no longer exist in the codebase. The Apartment type was inlined into `App.tsx` with different field
+> names (`beds`/`baths`/`sqft` instead of `bedrooms`/`bathrooms`/`squareFeet`). The tasks were marked
+> complete at the time but the code was subsequently restructured such that the changes became irrelevant.
+
 ## Why
 
 The frontend-v2 TypeScript types diverge from backend reality in two ways:
