@@ -113,15 +113,17 @@ function ApartmentViewForm(
     }
 ) {
     const { apartment, existingAddresses, onOpenChange, onEditClick } = props
-    if (!apartment) return null
 
     const duplicateAddress = useMemo(() => {
+        if (!apartment) return false
         const normalizedAddress = apartment.address.toLowerCase()
         return existingAddresses.some(entry => {
             if (entry.id === apartment.id) return false
             return entry.address.toLowerCase() === normalizedAddress
         })
-    }, [apartment.id, existingAddresses])
+    }, [apartment?.id, existingAddresses, apartment?.address, apartment])
+
+    if (!apartment) return null
 
     return (
         <SheetContent
@@ -651,12 +653,12 @@ function ApartmentEditorForm(props: AddApartmentSheetProps) {
 export function AddApartmentSheet(props: AddApartmentSheetProps) {
     const { open, mode, apartment } = props
 
-    if (!open || (!apartment && mode === "view")) return null
-
     // View mode handler — transitions to edit mode inline
     const [internalMode, setInternalMode] = useState<"view" | "edit">(
         mode as "view" | "edit"
     )
+
+    if (!open || (!apartment && mode === "view")) return null
 
     function handleEditClick() {
         if (internalMode === "view") {

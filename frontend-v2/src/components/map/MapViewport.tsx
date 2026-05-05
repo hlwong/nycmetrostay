@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useMap, useMapEvents } from "react-leaflet"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
@@ -10,7 +10,14 @@ import {
     CardHeader,
     CardTitle
 } from "@/components/ui/card"
-import { Map, MapMarker, MapMarkerClusterGroup, MapPopup, MapTileLayer, MapTooltip } from "@/components/ui/map"
+import {
+    MapContainer,
+    MapMarker,
+    MapMarkerClusterGroup,
+    MapPopup,
+    MapTileLayer,
+    MapTooltip
+} from "@/components/ui/map"
 
 import type { NearbyPOI, POICategory } from "@/types"
 import { PinScoreDial } from "./PinScoreDial"
@@ -42,7 +49,7 @@ function MapZoomTracker({
 
     useEffect(() => {
         onZoomChange(map.getZoom())
-    }, []) // eslint-disable-line react-hooks/exhaustive-deps
+    }, [onZoomChange, map.getZoom]) // eslint-disable-line react-hooks/exhaustive-deps
 
     useMapEvents({
         zoomend: () => {
@@ -174,11 +181,11 @@ export function MapViewport({
     const center = [apartment.lat, apartment.lng] as [number, number]
 
     // Radius tier: hybrid zoom-derived + interactive expansion
-    const getZoomDefaultRadius = (z: number) => {
+    const getZoomDefaultRadius = useCallback((z: number) => {
         if (z >= 14) return 1600
         if (z >= 13) return 800
         return 400
-    }
+    }, [])
 
     const [currentZoom, setCurrentZoom] = useState<number>(zoom)
     const [poiRadiusTier, setPoiRadiusTier] = useState<number>(
@@ -222,7 +229,7 @@ export function MapViewport({
     // Reset radius on selection change
     useEffect(() => {
         setPoiRadiusTier(getZoomDefaultRadius(currentZoom))
-    }, [selectedApartmentId]) // eslint-disable-line react-hooks/exhaustive-deps
+    }, [currentZoom, getZoomDefaultRadius]) // eslint-disable-line react-hooks/exhaustive-deps
 
     const canExpandRadius = currentZoom >= 13 && poiRadiusTier < 1600
 
@@ -308,7 +315,7 @@ export function MapViewport({
                 ))}
             </>
         )
-    }, [pinsVisible, showPOIZone, poiShowLabels, transitPOIs, otherPOIs])
+    }, [pinsVisible, poiShowLabels, transitPOIs, otherPOIs, poizone])
 
     // Click-timing refs for single/double-click detection
     const lastClickTimeRef = useRef<Record<string, number>>({})
@@ -374,17 +381,13 @@ export function MapViewport({
             <CardContent className="relative min-h-0 flex-1 p-0">
                 {/* Map container */}
                 <div className="absolute inset-0 z-10">
-                    <Map center={center} zoom={zoom}>
+                    <MapContainer center={center} zoom={zoom}>
                         <MapTileLayer name="OSM" />
 
                         <MapEmptySpaceHandler
-                            onEmptySpaceClick={() =>
-                                onSelectApartment(null)
-                            }
+                            onEmptySpaceClick={() => onSelectApartment(null)}
                         />
-                        <MapZoomTracker
-                            onZoomChange={setCurrentZoom}
-                        />
+                        <MapZoomTracker onZoomChange={setCurrentZoom} />
 
                         {pinsVisible &&
                             apartments.map(item => {
@@ -395,19 +398,22 @@ export function MapViewport({
                                         iconAnchor={[16, 16]}
                                         icon={
                                             <PinScoreDial
-                                        score={item.score}
-                                        selected={item.id === selectedApartmentId}
-                                        zoom={zoom}
-                                        plusIndicatorVisible={
-                                            item.id === selectedApartmentId &&
-                                            canExpandRadius
-                                        }
-                                        onPlusClick={handlePlusClick}
-                                    />
+                                                score={item.score}
+                                                selected={
+                                                    item.id ===
+                                                    selectedApartmentId
+                                                }
+                                                zoom={zoom}
+                                                plusIndicatorVisible={
+                                                    item.id ===
+                                                        selectedApartmentId &&
+                                                    canExpandRadius
+                                                }
+                                                onPlusClick={handlePlusClick}
+                                            />
                                         }
                                         eventHandlers={{
-                                            click: () =>
-                                                handlePinClick(item.id)
+                                            click: () => handlePinClick(item.id)
                                         }}
                                     />
                                 )
@@ -417,92 +423,90 @@ export function MapViewport({
                         {apartment &&
                             selectedApartmentId &&
                             apartment.id === selectedApartmentId && (
-                            <MapPopup
-                                key={apartment.id}
-                                position={[
-                                    apartment.lat,
-                                    apartment.lng
-                                ]}
-                            >
-                                <div className="space-y-3">
-                                    <div>
-                                        <div className="font-semibold text-sm">
-                                            {apartment.address}
+                                <MapPopup
+                                    key={apartment.id}
+                                    position={[apartment.lat, apartment.lng]}
+                                >
+                                    <div className="space-y-3">
+                                        <div>
+                                            <div className="font-semibold text-sm">
+                                                {apartment.address}
+                                            </div>
+                                            <div className="text-xs text-muted-foreground">
+                                                {apartment.neighborhood}
+                                            </div>
                                         </div>
-                                        <div className="text-xs text-muted-foreground">
-                                            {apartment.neighborhood}
-                                        </div>
-                                    </div>
-                                    <div className="flex items-center gap-3 text-sm">
-                                        <span className="font-medium">
-                                            {formatRent(apartment.rent)}
-                                        </span>
-                                        <span className="text-muted-foreground">
-                                            {apartment.beds}
-                                        </span>
-                                        <span className="text-muted-foreground">
-                                            {apartment.baths}
-                                        </span>
-                                    </div>
-                                    <div className="flex items-center justify-between">
-                                        <div className="flex items-center gap-2">
-                                            <Badge
-                                                variant="secondary"
-                                                className="text-[11px] px-2 py-0.5"
-                                            >
-                                                {apartment.score}
-                                            </Badge>
-                                            <span className="text-xs text-muted-foreground">
-                                                {apartment.transit}
+                                        <div className="flex items-center gap-3 text-sm">
+                                            <span className="font-medium">
+                                                {formatRent(apartment.rent)}
+                                            </span>
+                                            <span className="text-muted-foreground">
+                                                {apartment.beds}
+                                            </span>
+                                            <span className="text-muted-foreground">
+                                                {apartment.baths}
                                             </span>
                                         </div>
-                                        <Button
-                                            variant={
-                                                compareIds.includes(
-                                                    apartment.id
-                                                )
-                                                    ? "default"
-                                                    : "outline"
-                                            }
-                                            size="xs"
-                                            className="h-6 px-2 text-[11px]"
-                                            disabled={compareIds.includes(
-                                                apartment.id
-                                            )}
-                                            onClick={() => {
-                                                if (
-                                                    onCompareAdd &&
-                                                    !compareIds.includes(
+                                        <div className="flex items-center justify-between">
+                                            <div className="flex items-center gap-2">
+                                                <Badge
+                                                    variant="secondary"
+                                                    className="text-[11px] px-2 py-0.5"
+                                                >
+                                                    {apartment.score}
+                                                </Badge>
+                                                <span className="text-xs text-muted-foreground">
+                                                    {apartment.transit}
+                                                </span>
+                                            </div>
+                                            <Button
+                                                variant={
+                                                    compareIds.includes(
                                                         apartment.id
                                                     )
-                                                ) {
+                                                        ? "default"
+                                                        : "outline"
+                                                }
+                                                size="xs"
+                                                className="h-6 px-2 text-[11px]"
+                                                disabled={compareIds.includes(
+                                                    apartment.id
+                                                )}
+                                                onClick={() => {
                                                     if (
-                                                        compareIds.length >= 3
-                                                    ) {
-                                                        toast.error(
-                                                            "Comparison set is full (max 3)."
-                                                        )
-                                                    } else {
-                                                        onCompareAdd(
+                                                        onCompareAdd &&
+                                                        !compareIds.includes(
                                                             apartment.id
                                                         )
-                                                        toast.success(
-                                                            "Added to comparison."
-                                                        )
+                                                    ) {
+                                                        if (
+                                                            compareIds.length >=
+                                                            3
+                                                        ) {
+                                                            toast.error(
+                                                                "Comparison set is full (max 3)."
+                                                            )
+                                                        } else {
+                                                            onCompareAdd(
+                                                                apartment.id
+                                                            )
+                                                            toast.success(
+                                                                "Added to comparison."
+                                                            )
+                                                        }
                                                     }
-                                                }
-                                            }}
-                                        >
-                                            + Compare
-                                        </Button>
+                                                }}
+                                            >
+                                                + Compare
+                                            </Button>
+                                        </div>
                                     </div>
-                                </div>
-                            </MapPopup>
-                        )}
+                                </MapPopup>
+                            )}
 
                         {/* Memoized POI markers — only re-create on threshold crossing */}
                         {poiMarkersMemo}
-                    </Map>
+                    </MapContainer>
                 </div>
 
                 {/* State label badge - top-left */}
@@ -538,7 +542,6 @@ export function MapViewport({
                         {pinsVisible ? "Hide pins" : "Show pins"}
                     </Button>
                 </div>
-
             </CardContent>
         </Card>
     )

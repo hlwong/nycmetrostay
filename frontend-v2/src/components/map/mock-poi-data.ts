@@ -1,4 +1,4 @@
-import type { POICategory, NearbyPOI } from "@/types"
+import type { NearbyPOI, POICategory } from "@/types"
 
 type CoordRange = {
     minLat: number
@@ -18,7 +18,7 @@ const STATION_CLUSTERS: StationCluster[] = [
     {
         range: { minLat: 40.77, maxLat: 40.79, minLng: -73.99, maxLng: -73.97 },
         stations: [
-            { name: "72 St", lat: 40.7789, lng: -73.9820 },
+            { name: "72 St", lat: 40.7789, lng: -73.982 },
             { name: "66 St-Lincoln Center", lat: 40.7735, lng: -73.9824 },
             { name: "59 St-Columbus Circle", lat: 40.7682, lng: -73.9819 }
         ]
@@ -26,15 +26,15 @@ const STATION_CLUSTERS: StationCluster[] = [
     {
         range: { minLat: 40.71, maxLat: 40.73, minLng: -73.97, maxLng: -73.95 },
         stations: [
-            { name: "Bedford Ave", lat: 40.7210, lng: -73.9567 },
+            { name: "Bedford Ave", lat: 40.721, lng: -73.9567 },
             { name: "Lorimer St", lat: 40.7141, lng: -73.9503 },
-            { name: "Metropolitan Ave", lat: 40.7130, lng: -73.9514 }
+            { name: "Metropolitan Ave", lat: 40.713, lng: -73.9514 }
         ]
     },
     {
         range: { minLat: 40.74, maxLat: 40.76, minLng: -73.94, maxLng: -73.92 },
         stations: [
-            { name: "36 St", lat: 40.7520, lng: -73.9289 },
+            { name: "36 St", lat: 40.752, lng: -73.9289 },
             { name: "Queens Plaza", lat: 40.7489, lng: -73.9375 },
             { name: "21 St-Queensbridge", lat: 40.7543, lng: -73.9423 }
         ]
@@ -50,7 +50,7 @@ const STATION_CLUSTERS: StationCluster[] = [
     {
         range: { minLat: 40.72, maxLat: 40.74, minLng: -73.99, maxLng: -73.97 },
         stations: [
-            { name: "Astor Pl", lat: 40.7300, lng: -73.9907 },
+            { name: "Astor Pl", lat: 40.73, lng: -73.9907 },
             { name: "14 St-Union Sq", lat: 40.7352, lng: -73.9898 },
             { name: "8 St-NYU", lat: 40.7308, lng: -73.9924 }
         ]
@@ -60,14 +60,14 @@ const STATION_CLUSTERS: StationCluster[] = [
         stations: [
             { name: "Franklin Ave", lat: 40.6814, lng: -73.9558 },
             { name: "Nostrand Ave", lat: 40.6803, lng: -73.9497 },
-            { name: "Kingston Ave", lat: 40.6790, lng: -73.9415 }
+            { name: "Kingston Ave", lat: 40.679, lng: -73.9415 }
         ]
     },
     {
-        range: { minLat: 40.80, maxLat: 40.84, minLng: -73.94, maxLng: -73.92 },
+        range: { minLat: 40.8, maxLat: 40.84, minLng: -73.94, maxLng: -73.92 },
         stations: [
-            { name: "125 St", lat: 40.8074, lng: -73.9370 },
-            { name: "116 St", lat: 40.8147, lng: -73.9380 },
+            { name: "125 St", lat: 40.8074, lng: -73.937 },
+            { name: "116 St", lat: 40.8147, lng: -73.938 },
             { name: "135 St", lat: 40.8178, lng: -73.9349 }
         ]
     },
@@ -75,33 +75,55 @@ const STATION_CLUSTERS: StationCluster[] = [
         range: { minLat: 40.75, maxLat: 40.76, minLng: -73.93, maxLng: -73.92 },
         stations: [
             { name: "Northern Blvd", lat: 40.7542, lng: -73.9213 },
-            { name: "46 St", lat: 40.7569, lng: -73.9180 },
+            { name: "46 St", lat: 40.7569, lng: -73.918 },
             { name: "Steinway St", lat: 40.7587, lng: -73.9208 }
         ]
     }
 ]
 
 const DINING_NAMES = [
-    "Joe's Pizza", "Russ & Daughters", "Levain Bakery",
-    "Katz's Delicatessen", "Di Fara Pizza", "Peter Luger",
-    "Ippudo NY", "Momofuku Noodle Bar", "Shake Shack",
-    "Los Tacos No.1", "Magnolia Bakery", "Carbone"
+    "Joe's Pizza",
+    "Russ & Daughters",
+    "Levain Bakery",
+    "Katz's Delicatessen",
+    "Di Fara Pizza",
+    "Peter Luger",
+    "Ippudo NY",
+    "Momofuku Noodle Bar",
+    "Shake Shack",
+    "Los Tacos No.1",
+    "Magnolia Bakery",
+    "Carbone"
 ]
 
 const SHOPPING_NAMES = [
-    "Whole Foods Market", "Target", "CVS Pharmacy",
-    "Trader Joe's", "Duane Reade", "Muji",
-    "Uniqlo", "The Strand", "Zara"
+    "Whole Foods Market",
+    "Target",
+    "CVS Pharmacy",
+    "Trader Joe's",
+    "Duane Reade",
+    "Muji",
+    "Uniqlo",
+    "The Strand",
+    "Zara"
 ]
 
 const PARKS_NAMES = [
-    "Community Garden", "Playground", "Dog Run",
-    "Pocket Park", "Basketball Court", "Greenmarket"
+    "Community Garden",
+    "Playground",
+    "Dog Run",
+    "Pocket Park",
+    "Basketball Court",
+    "Greenmarket"
 ]
 
 const HEALTHCARE_NAMES = [
-    "Urgent Care", "Pharmacy", "Dental Clinic",
-    "Pediatrics", "Eye Care Center", "Physical Therapy"
+    "Urgent Care",
+    "Pharmacy",
+    "Dental Clinic",
+    "Pediatrics",
+    "Eye Care Center",
+    "Physical Therapy"
 ]
 
 function pseudoRandom(seed: number): () => number {
@@ -123,8 +145,10 @@ function shuffleAndPick<T>(items: T[], count: number, rng: () => number): T[] {
 }
 
 function haversine(
-    lat1: number, lng1: number,
-    lat2: number, lng2: number
+    lat1: number,
+    lng1: number,
+    lat2: number,
+    lng2: number
 ): number {
     const R = 6371000 // Earth radius in meters
     const dLat = ((lat2 - lat1) * Math.PI) / 180
@@ -137,10 +161,7 @@ function haversine(
     return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a))
 }
 
-export function generateMockNearbyPOIs(
-    lat: number,
-    lng: number
-): NearbyPOI[] {
+export function generateMockNearbyPOIs(lat: number, lng: number): NearbyPOI[] {
     const seed = Math.round(lat * 100) * 10000 + Math.round(lng * 100)
     const rng = pseudoRandom(Math.abs(seed))
 
@@ -158,10 +179,15 @@ export function generateMockNearbyPOIs(
     if (cluster) {
         // Include all stations at various distances
         for (const station of cluster.stations) {
-            const dist = Math.round(haversine(lat, lng, station.lat, station.lng))
+            const dist = Math.round(
+                haversine(lat, lng, station.lat, station.lng)
+            )
             // Scale distance to make it feel tier-appropriate:
             // closest station is ~200m, others spread up to ~1200m
-            const normalizedDist = Math.max(150, Math.round(dist * (0.5 + rng() * 0.8)))
+            const normalizedDist = Math.max(
+                150,
+                Math.round(dist * (0.5 + rng() * 0.8))
+            )
             result.push({
                 category: "transit" as POICategory,
                 name: station.name,
@@ -176,7 +202,9 @@ export function generateMockNearbyPOIs(
             const angle = rng() * 2 * Math.PI
             const offsetDist = 200 + rng() * 600
             const dLat = (offsetDist / 111320) * Math.cos(angle)
-            const dLng = (offsetDist / (111320 * Math.cos((lat * Math.PI) / 180))) * Math.sin(angle)
+            const dLng =
+                (offsetDist / (111320 * Math.cos((lat * Math.PI) / 180))) *
+                Math.sin(angle)
             result.push({
                 category: "transit" as POICategory,
                 name: `Station ${i + 1}`,
@@ -194,9 +222,17 @@ export function generateMockNearbyPOIs(
         countPerTier: [number, number, number] // 400m, 800m, 1600m
     }> = [
         { category: "dining", names: DINING_NAMES, countPerTier: [1, 2, 3] },
-        { category: "shopping", names: SHOPPING_NAMES, countPerTier: [1, 1, 2] },
+        {
+            category: "shopping",
+            names: SHOPPING_NAMES,
+            countPerTier: [1, 1, 2]
+        },
         { category: "parks", names: PARKS_NAMES, countPerTier: [1, 1, 2] },
-        { category: "healthcare", names: HEALTHCARE_NAMES, countPerTier: [1, 1, 2] }
+        {
+            category: "healthcare",
+            names: HEALTHCARE_NAMES,
+            countPerTier: [1, 1, 2]
+        }
     ]
 
     for (const cat of categories) {
@@ -219,7 +255,9 @@ export function generateMockNearbyPOIs(
             // Place at approximate position in the direction of the rng angle
             const angle = rng() * 2 * Math.PI
             const dLat = (dist / 111320) * Math.cos(angle)
-            const dLng = (dist / (111320 * Math.cos((lat * Math.PI) / 180))) * Math.sin(angle)
+            const dLng =
+                (dist / (111320 * Math.cos((lat * Math.PI) / 180))) *
+                Math.sin(angle)
 
             result.push({
                 category: cat.category,

@@ -127,7 +127,10 @@ export function ApartmentDataTable({
         pageIndex: number
         pageSize: number
     }
-    onPaginationChange?: (pagination: { pageIndex: number; pageSize: number }) => void
+    onPaginationChange?: (pagination: {
+        pageIndex: number
+        pageSize: number
+    }) => void
 }) {
     const [sorting, setSorting] = useState<SortingState>([])
 
@@ -256,15 +259,9 @@ export function ApartmentDataTable({
                 cell: ({ row }) => (
                     <Badge variant="secondary">{row.original.score}</Badge>
                 )
-            },
+            }
         ],
-        [
-            data.length,
-            compareSelectedIds,
-            onCompareSelectedIdsChange,
-            selectedId,
-            data.map
-        ]
+        [data.length, compareSelectedIds, onCompareSelectedIdsChange, data.map]
     )
 
     const table = useReactTable({
@@ -276,8 +273,7 @@ export function ApartmentDataTable({
         },
         getRowId: row => row.id,
         onSortingChange: setSorting,
-        onPaginationChange:
-            pagination != null ? onPaginationChange : undefined,
+        onPaginationChange: pagination != null ? onPaginationChange : undefined,
         getCoreRowModel: getCoreRowModel(),
         getPaginationRowModel: getPaginationRowModel(),
         getSortedRowModel: getSortedRowModel(),
@@ -382,92 +378,73 @@ export function ApartmentDataTable({
 
             <CollapsibleContent>
                 <CardContent className="min-h-0 flex-1 overflow-auto p-0">
-                        <div className="p-4">
-                            <Table className="min-w-full">
-                                <TableHeader>
-                                    {table
-                                        .getHeaderGroups()
-                                        .map(headerGroup => (
-                                            <TableRow key={headerGroup.id}>
-                                                {headerGroup.headers.map(
-                                                    header => {
-                                                        const column =
-                                                            header.column
-                                                        const canSort =
-                                                            column.getCanSort()
-                                                        return canSort ? (
-                                                            <SortHeader
-                                                                key={header.id}
-                                                                column={column}
-                                                            >
-                                                                {flexRender(
-                                                                    header
-                                                                        .column
-                                                                        .columnDef
-                                                                        .header,
-                                                                    header.getContext()
-                                                                )}
-                                                            </SortHeader>
-                                                        ) : (
-                                                            <TableHead
-                                                                key={header.id}
-                                                            >
-                                                                {flexRender(
-                                                                    header
-                                                                        .column
-                                                                        .columnDef
-                                                                        .header,
-                                                                    header.getContext()
-                                                                )}
-                                                            </TableHead>
-                                                        )
-                                                    }
-                                                )}
-                                            </TableRow>
-                                        ))}
-                                </TableHeader>
-                                <TableBody>
-                                    {table.getRowModel().rows.map(row => {
-                                        const selected =
-                                            row.original.id === selectedId
-                                        return (
-                                            <TableRow
-                                                key={row.id}
-                                                className={cn(
-                                                    "cursor-pointer transition-colors",
-                                                    selected
-                                                        ? "bg-muted/30 [&>td]:bg-muted/30"
-                                                        : "hover:bg-muted/20 [&>td]:hover:bg-muted/20"
-                                                )}
-                                                onClick={() =>
-                                                    onSelect(row.original.id)
-                                                }
-                                                onDoubleClick={() =>
-                                                    onOpenDetails(
-                                                        row.original.id
-                                                    )
-                                                }
-                                            >
-                                                {row
-                                                    .getVisibleCells()
-                                                    .map(cell => (
-                                                        <TableCell
-                                                            key={cell.id}
-                                                        >
-                                                            {flexRender(
-                                                                cell.column
-                                                                    .columnDef
-                                                                    .cell,
-                                                                cell.getContext()
-                                                            )}
-                                                        </TableCell>
-                                                    ))}
-                                            </TableRow>
-                                        )
-                                    })}
-                                </TableBody>
-                            </Table>
-                        </div>
+                    <div className="p-4">
+                        <Table className="min-w-full">
+                            <TableHeader>
+                                {table.getHeaderGroups().map(headerGroup => (
+                                    <TableRow key={headerGroup.id}>
+                                        {headerGroup.headers.map(header => {
+                                            const column = header.column
+                                            const canSort = column.getCanSort()
+                                            return canSort ? (
+                                                <SortHeader
+                                                    key={header.id}
+                                                    column={column}
+                                                >
+                                                    {flexRender(
+                                                        header.column.columnDef
+                                                            .header,
+                                                        header.getContext()
+                                                    )}
+                                                </SortHeader>
+                                            ) : (
+                                                <TableHead key={header.id}>
+                                                    {flexRender(
+                                                        header.column.columnDef
+                                                            .header,
+                                                        header.getContext()
+                                                    )}
+                                                </TableHead>
+                                            )
+                                        })}
+                                    </TableRow>
+                                ))}
+                            </TableHeader>
+                            <TableBody>
+                                {table.getRowModel().rows.map(row => {
+                                    const selected =
+                                        row.original.id === selectedId
+                                    return (
+                                        <TableRow
+                                            key={row.id}
+                                            className={cn(
+                                                "cursor-pointer transition-colors",
+                                                selected
+                                                    ? "bg-muted/30 [&>td]:bg-muted/30"
+                                                    : "hover:bg-muted/20 [&>td]:hover:bg-muted/20"
+                                            )}
+                                            onClick={() =>
+                                                onSelect(row.original.id)
+                                            }
+                                            onDoubleClick={() =>
+                                                onOpenDetails(row.original.id)
+                                            }
+                                        >
+                                            {row.getVisibleCells().map(cell => (
+                                                <TableCell key={cell.id}>
+                                                    {flexRender(
+                                                        cell.column.columnDef
+                                                            .cell,
+                                                        cell.getContext()
+                                                    )}
+                                                </TableCell>
+                                            ))}
+                                        </TableRow>
+                                    )
+                                })}
+                            </TableBody>
+                        </Table>
+                    </div>
                 </CardContent>
 
                 <CardFooter className="border-t px-4 py-3">
@@ -479,30 +456,27 @@ export function ApartmentDataTable({
                         </div>
                         <div className="flex items-center gap-2">
                             <div className="flex items-center gap-1 text-xs">
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        disabled={!table.getCanPreviousPage()}
-                                        onClick={() =>
-                                            table.previousPage()
-                                        }
-                                    >
-                                        Previous
-                                    </Button>
-                                    <span className="px-2 tabular-nums">
-                                        {table.getState().pagination
-                                            .pageIndex + 1}
-                                        /{table.getPageCount()}
-                                    </span>
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        disabled={!table.getCanNextPage()}
-                                        onClick={() => table.nextPage()}
-                                    >
-                                        Next
-                                    </Button>
-                                </div>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={!table.getCanPreviousPage()}
+                                    onClick={() => table.previousPage()}
+                                >
+                                    Previous
+                                </Button>
+                                <span className="px-2 tabular-nums">
+                                    {table.getState().pagination.pageIndex + 1}/
+                                    {table.getPageCount()}
+                                </span>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={!table.getCanNextPage()}
+                                    onClick={() => table.nextPage()}
+                                >
+                                    Next
+                                </Button>
+                            </div>
                         </div>
                     </div>
                 </CardFooter>

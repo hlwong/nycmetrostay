@@ -7,7 +7,9 @@ import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import App from "./App.tsx"
 
-createRoot(document.getElementById("root")!).render(
+const rootElement = document.getElementById("root")
+if (!rootElement) throw new Error("Root element not found")
+createRoot(rootElement).render(
     <StrictMode>
         <ThemeProvider>
             <TooltipProvider>

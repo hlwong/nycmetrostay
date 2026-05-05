@@ -281,7 +281,7 @@ function MapTileLayer({
                 attribution: resolvedAttribution
             })
         }
-    }, [context, name, url, attribution])
+    }, [context, name, resolvedUrl, resolvedAttribution])
 
     if (context && context.selectedTileLayer !== name) {
         return null
@@ -907,7 +907,7 @@ function MapLocateControl({
         setIsLocating(false)
     }
 
-    useEffect(() => () => stopLocating(), [])
+    useEffect(() => () => stopLocating(), [stopLocating])
 
     return (
         <MapControlContainer className={cn(position, className)}>
@@ -1034,7 +1034,7 @@ function MapDrawControl({
             map.off(L.Draw.Event.EDITED, handleDrawEditedOrDeleted)
             map.off(L.Draw.Event.DELETED, handleDrawEditedOrDeleted)
         }
-    }, [L, LeafletDraw, map, onLayersChange])
+    }, [L, LeafletDraw, map, handleDrawCreated, handleDrawEditedOrDeleted])
 
     return (
         <MapDrawContext.Provider
@@ -1290,7 +1290,15 @@ function MapDrawActionButton<T extends EditToolbar.Edit | EditToolbar.Delete>({
             control.disable?.()
             controlRef.current = null
         }
-    }, [L, map, isActive, featureGroup, createDrawTool])
+    }, [
+        L,
+        map,
+        isActive,
+        featureGroup,
+        createDrawTool,
+        controlRef.current?.disable,
+        controlRef
+    ])
 
     function handleClick() {
         controlRef.current?.save()
@@ -1350,7 +1358,14 @@ function MapDrawEdit({
         L.drawLocal.edit.handlers.remove.tooltip = {
             text: "Click on a shape to remove."
         }
-    }, [mapDrawHandleIcon])
+    }, [
+        mapDrawHandleIcon,
+        L.Edit.SimpleShape.mergeOptions,
+        L.drawLocal.edit.handlers.edit,
+        L.drawLocal.edit.handlers.remove,
+        L.Edit.PolyVerticesEdit.mergeOptions,
+        L
+    ])
 
     return (
         <MapDrawActionButton

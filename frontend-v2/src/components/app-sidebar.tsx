@@ -118,7 +118,11 @@ export function AppSidebar({
                                 onSortChange(value as SortFilter)
                             }
                         >
-                            <SelectTrigger aria-label="Sort results" size="sm" className="w-full">
+                            <SelectTrigger
+                                aria-label="Sort results"
+                                size="sm"
+                                className="w-full"
+                            >
                                 <SelectValue placeholder="Sort results" />
                             </SelectTrigger>
                             <SelectContent>
@@ -228,7 +232,7 @@ export function AppSidebar({
                                             "Pets",
                                             "Doorman"
                                         ].map(label => (
-                                            <label
+                                            <div
                                                 key={label}
                                                 className="flex items-center gap-3 rounded-xl border border-sidebar-border/60 bg-sidebar px-3 py-2 text-sm"
                                             >
@@ -245,7 +249,7 @@ export function AppSidebar({
                                                     }
                                                 />
                                                 <span>{label}</span>
-                                            </label>
+                                            </div>
                                         ))}
                                     </div>
                                 </AccordionContent>
@@ -264,7 +268,7 @@ export function AppSidebar({
                                             "Walkable neighborhood",
                                             "Express access"
                                         ].map(label => (
-                                            <label
+                                            <div
                                                 key={label}
                                                 className="flex items-center gap-3 rounded-xl border border-sidebar-border/60 bg-sidebar px-3 py-2 text-sm"
                                             >
@@ -281,7 +285,7 @@ export function AppSidebar({
                                                     }
                                                 />
                                                 <span>{label}</span>
-                                            </label>
+                                            </div>
                                         ))}
                                     </div>
                                 </AccordionContent>
@@ -301,7 +305,7 @@ export function AppSidebar({
                                             "Short lease",
                                             "Pets required"
                                         ].map(label => (
-                                            <label
+                                            <div
                                                 key={label}
                                                 className="flex items-center gap-3 rounded-xl border border-sidebar-border/60 bg-sidebar px-3 py-2 text-sm"
                                             >
@@ -318,7 +322,7 @@ export function AppSidebar({
                                                     }
                                                 />
                                                 <span>{label}</span>
-                                            </label>
+                                            </div>
                                         ))}
                                     </div>
                                 </AccordionContent>

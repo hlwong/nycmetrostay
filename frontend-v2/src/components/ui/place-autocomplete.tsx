@@ -236,7 +236,8 @@ function usePlaceSearch({
         props.lat,
         props.lon,
         props.zoom,
-        props.locationBiasScale
+        props.locationBiasScale,
+        props
     ])
 
     return { results, isLoading, error, hasSearched }
