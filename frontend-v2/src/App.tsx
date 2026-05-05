@@ -10,6 +10,7 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { AddApartmentSheet } from "@/components/workspace/AddApartmentSheet"
 import { ApartmentDetailsDialog } from "@/components/workspace/ApartmentDetailsDialog"
 import { CompareSheet } from "@/components/workspace/CompareSheet"
+import { generateMockNearbyPOIs } from "@/components/map/mock-poi-data"
 import type {
     Apartment,
     ApartmentInput,
@@ -32,7 +33,8 @@ const initialApartments: Apartment[] = [
         note: "Doorman line with fast daylight and a clean one-bedroom layout.",
         amenities: ["Doorman", "Laundry", "Pets", "Elevator"],
         lat: 40.7789,
-        lng: -73.9815
+        lng: -73.9815,
+        nearbyPOIs: generateMockNearbyPOIs(40.7789, -73.9815)
     },
     {
         id: "bk-118",
@@ -48,7 +50,8 @@ const initialApartments: Apartment[] = [
         note: "Compact but well-finished loft-style studio with skyline exposure.",
         amenities: ["Gym", "Roof deck", "Pets", "Package room"],
         lat: 40.7215,
-        lng: -73.9633
+        lng: -73.9633,
+        nearbyPOIs: generateMockNearbyPOIs(40.7215, -73.9633)
     },
     {
         id: "ast-44",
@@ -64,7 +67,8 @@ const initialApartments: Apartment[] = [
         note: "A calmer outer-borough option with more space and lower monthly burn.",
         amenities: ["Dishwasher", "Laundry", "Elevator", "Bike room"],
         lat: 40.7531,
-        lng: -73.9296
+        lng: -73.9296,
+        nearbyPOIs: generateMockNearbyPOIs(40.7531, -73.9296)
     },
     {
         id: "lic-27",
@@ -80,7 +84,8 @@ const initialApartments: Apartment[] = [
         note: "Best for comparing a two-bedroom share against a higher-rent solo plan.",
         amenities: ["Concierge", "Laundry", "Terrace", "Storage"],
         lat: 40.7512,
-        lng: -73.9402
+        lng: -73.9402,
+        nearbyPOIs: generateMockNearbyPOIs(40.7512, -73.9402)
     },
     {
         id: "ev-92",
@@ -96,7 +101,8 @@ const initialApartments: Apartment[] = [
         note: "Good walk-up alternative with better street texture and nightlife access.",
         amenities: ["Laundry", "Pets", "Virtual doorman", "Storage"],
         lat: 40.7265,
-        lng: -73.9841
+        lng: -73.9841,
+        nearbyPOIs: generateMockNearbyPOIs(40.7265, -73.9841)
     },
     {
         id: "hle-85",
@@ -112,7 +118,8 @@ const initialApartments: Apartment[] = [
         note: "A starter option in a transitional block — high potential but needs work.",
         amenities: ["Laundry"],
         lat: 40.8087,
-        lng: -73.9524
+        lng: -73.9524,
+        nearbyPOIs: generateMockNearbyPOIs(40.8087, -73.9524)
     },
     {
         id: "bx-321",
@@ -128,7 +135,8 @@ const initialApartments: Apartment[] = [
         note: "Under-renovation pre-war with new appliances. Keep an eye on the area.",
         amenities: ["Elevator", "Laundry"],
         lat: 40.8343,
-        lng: -73.9223
+        lng: -73.9223,
+        nearbyPOIs: generateMockNearbyPOIs(40.8343, -73.9223)
     },
     {
         id: "bk-455",
@@ -144,7 +152,8 @@ const initialApartments: Apartment[] = [
         note: "Solid brownstone unit with good transit access and rising neighborhood scores.",
         amenities: ["Laundry", "Pets"],
         lat: 40.6825,
-        lng: -73.9502
+        lng: -73.9502,
+        nearbyPOIs: generateMockNearbyPOIs(40.6825, -73.9502)
     },
     {
         id: "uq-31",
@@ -160,7 +169,8 @@ const initialApartments: Apartment[] = [
         note: "Decent two-bedroom in a quiet pocket of Astoria. Good value for the space.",
         amenities: ["Laundry", "Dishwasher", "Gym"],
         lat: 40.7587,
-        lng: -73.9208
+        lng: -73.9208,
+        nearbyPOIs: generateMockNearbyPOIs(40.7587, -73.9208)
     }
 ]
 

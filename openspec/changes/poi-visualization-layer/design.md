@@ -25,25 +25,38 @@ This change: populate the data path, install clustering, wire radius expansion, 
 ### Clustering Library
 `react-leaflet-markercluster` is already the intended choice from the map technology stack decision. It integrates directly with shadcn-map's `<MapMarkerClusterGroup>` component. No alternative considered.
 
-### Data Source Strategy: Mock Sample Data
-Rather than introducing a live Overpass API call with cache invalidation complexity, this change provides realistic mock `nearbyPOIs` data for each sample apartment. This unblocks the rendering and interaction work without coupling to backend infrastructure. A follow-up change can replace mock data with live Overpass queries using the existing `getNearbyPOIs` backend endpoint pattern.
+### Data Source Strategy: Deterministic Mock Generator
+Rather than hand-crafting POI data per apartment, this change introduces `generateMockNearbyPOIs(lat, lng)` — a pure function that produces deterministic fake POI data from coordinates. A transit lookup table (8-10 NYC station clusters) maps coordinate ranges to plausible nearby stations. Non-transit POIs are drawn from per-category name pools and assigned pseudo-random distances. This approach:
 
-### Radius Tier State Machine
+1. Works for any lat/lng (including newly created apartments, not just sample data)
+2. Presents a consistent data shape matching the `NearbyPOI` type
+3. Is trivially replaceable by `fetchNearbyPOIs(lat, lng)` when Overpass integration arrives
+
+### Radius Tier State Machine (Hybrid Model)
 ```
-                 ┌──────────┐
-     plus click  │  400m    │ (default, zoom ≥ 13)
-     ───────────▶│ (default)│
-                 └────┬─────┘
-                      │ plus click
-                 ┌────▼─────┐
-                 │  800m    │
-                 └────┬─────┘
-                      │ plus click
-                 ┌────▼─────┐
-                 │  1600m   │ (max — no more expansion)
-                 └──────────┘
+┌───────────────────────────────────────────────────┐
+│                                                    │
+│  Initial radius respects zoom:                     │
+│    zoom < 13 → 400m                                │
+│    13 ≤ z < 14 → 800m                              │
+│    zoom ≥ 14 → 1600m                               │
+│                                                    │
+│  Once user clicks [+]:                             │
+│    ┌──────────┐    ┌──────────┐    ┌──────────┐    │
+│    │  400m    │──▶│  800m    │──▶│  1600m   │    │
+│    └──────────┘    └──────────┘    └──────────┘    │
+│       (default)       (+ click)       (max)        │
+│                                                    │
+│  Rules:                                             │
+│  - [+ ] visible when zoom ≥ 13 AND can expand       │
+│  - Manual state pins: radius doesn't auto-change    │
+│  - Reset to zoom-derived on selection change       │
+│  - Never auto-shrinks (only selection change resets)│
+│                                                    │
+└───────────────────────────────────────────────────┘
 ```
-State lives as `poiRadiusTier` local state in `MapViewport.tsx` (or lifted to parent if needed). The plus indicator is visible when a higher tier exists and zoom ≥ 13. POIs are filtered at render time by `poi.distanceMeters <= currentTier`.
+
+State lives as `poiRadiusTier` local state in `MapViewport.tsx`. The zoom prop determines initial value and plus badge visibility. Once the user clicks +, the state becomes manual and stays at that tier until selection changes.
 
 ### Category Limits
 Non-transit categories (dining, shopping, parks, healthcare) show at most 3 POIs each, selected by shortest distance. Transit has no cap (all stations within radius displayed).

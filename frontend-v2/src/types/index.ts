@@ -1,6 +1,21 @@
 export type BedroomFilter = "all" | "studio" | "1br" | "2br"
 export type SortFilter = "featured" | "price-low" | "price-high" | "score"
 
+export type POICategory =
+    | "transit"
+    | "dining"
+    | "shopping"
+    | "parks"
+    | "healthcare"
+
+export type NearbyPOI = {
+    category: POICategory
+    name: string
+    lat: number
+    lng: number
+    distanceMeters: number
+}
+
 export type Apartment = {
     id: string
     address: string
@@ -16,6 +31,7 @@ export type Apartment = {
     amenities: string[]
     lat: number
     lng: number
+    nearbyPOIs?: NearbyPOI[]
     selected?: boolean
 }
 

@@ -64,7 +64,7 @@ Run `openspec list` for the canonical JSON view.
 |--------|-------|-------|-------|
 | **map-viewport-interaction** | 23/30 | In-progress | Core map interactions (Leaflet migration, select/deselect, view mode, compare). 7 remaining: CSS polish, dark theme, SiteHeader address, verification gate. |
 | **poi-visualization-layer** | 0/15 | New (just created) | POI markers, clustering, radius tiers, transit labels, category legend. Split from map-viewport-interaction. |
-| **stabilize-map-shell-contract** | 0/14 | Not started | Map shell contract hardening, three-state alignment, stale detection. |
+| ~~stabilize-map-shell-contract~~ | — | Archived obsolete | Shell-contract concern was structurally resolved by the unified props-based apartment identity path in refactored codebase. No separate map data cache exists. |
 | **google-maps-handoff** | 0/10 | Not started | Google Maps integration on final selection. |
 | **add-operational-observability** | 5/24 | In-progress | Logging, monitoring, backend observability. |
 
@@ -130,7 +130,6 @@ Run `openspec list` for the canonical JSON view.
 ### Later
 - **D1**: Frontend numeric field types — type safety improvement
 - **A1**: Soft POI collapse
-- **stabilize-map-shell-contract**: contract hardening
 - **google-maps-handoff**: Google Maps integration
 - **add-operational-observability**: logging/monitoring
 - **E1–E3**: Prettier, format scripts, editorconfig

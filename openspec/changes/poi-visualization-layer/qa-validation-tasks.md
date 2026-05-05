@@ -1,149 +1,185 @@
-# QA Validation Tasks — poi-visualization-layer
+# QA Validation Tasks — poi-visualization-layer (refined)
 
 **Change:** `poi-visualization-layer`  
 **Frontend URL:** http://localhost:5173/  
-**Viewport:** Desktop only (per template)  
+**Viewport:** Desktop only  
 **Source spec:** `specs/poi-visualization/spec.md`
 
 ---
 
 ## Phase 1 — POI Data & Marker Rendering
 
-### QA-01: Selected apartment has nearbyPOIs populated
-  Source: `spec.md` → "Nearby POI data SHALL be present in apartments when selected" → "Selected apartment has nearbyPOIs populated"
-  Interaction type: visual / evaluation_script
-  MCP tools: evaluate_script, take_snapshot, take_screenshot
+### QA-01: Mock generator populates nearbyPOIs for all sample apartments
+  Source: `design.md` → "Deterministic Mock Generator"
+  Interaction type: evaluation_script
+  MCP tools: evaluate_script, take_snapshot
   Steps:
-    1. Select an apartment pin on the map
-    2. Evaluate script → inspect the apartment object or DOM for rendered POI markers
-    3. Verify at least transit POIs are present within the selected apartment's nearby data
-    4. take_screenshot → capture POI dots visible on map
-  Expected: selected apartment has `nearbyPOIs` array containing at least transit stations with distanceMeters populated.
+    1. Load the app without selecting any apartment
+    2. Select each of the 6 sample apartments via datatable row click
+    3. After each selection, evaluate_script → check if `nearbyPOIs` array exists on the rendered apartment
+    4. Verify at least transit POIs exist for all 6 apartments
+  Expected: All 6 apartments have nearbyPOIs arrays with transit stations. Mock generator produces consistent results per lat/lng.
 
-### QA-02: Transit POI cluster group renders with colored dots
+### QA-02: Transit POIs render as blue dots in cluster group
   Source: `spec.md` → "POI dots SHALL be category-colored and cluster" → "Selected apartment shows transit POI cluster"
   Interaction type: visual / evaluation_script
-  MCP tools: evaluate_script, take_screenshot
+  MCP tools: take_screenshot, evaluate_script
   Steps:
     1. Select an apartment pin on the map
-    2. Evaluate script → check if MapMarkerClusterGroup exists in DOM for transit POI dots
-    3. Verify transit markers appear as blue-500 (`#3b82f6`) dots
-    4. At low zoom, verify clusters are formed (cluster count icon visible for dense areas)
-    5. take_screenshot → capture transit POI cluster rendering
-  Expected: Transit POIs rendered as blue dots; grouped into clusters when zoom causes proximity overlap.
+    2. Take screenshot at zoom 12 (clustered view) and zoom 16 (unclustered)
+    3. At zoom 12, verify cluster count icons appear for dense transit areas
+    4. At zoom 16, verify individual blue dot markers are visible
+    5. evaluate_script → check for `.leaflet-markercluster` CSS class or cluster DOM elements
+  Expected: Transit dots are blue (#3b82f6). Clusters appear at low zoom. Individual dots at high zoom.
 
-### QA-03: Other category POIs shown with 2–3 limit per category
-  Source: `spec.md` → "POI dots SHALL be category-colored and cluster" → "Other category POIs shown with 2–3 limit per category"
-  Interaction type: visual / evaluation_script
+### QA-03: Non-transit POIs limited to 3 per category
+  Source: `spec.md` → "POI dots SHALL be category-colored" → "Other category POIs shown with 2–3 limit per category"
+  Interaction type: evaluation_script
   MCP tools: evaluate_script, take_screenshot
   Steps:
-    1. Select an apartment pin on the map
-    2. Evaluate script → count colored circle markers for dining (orange), shopping (purple), parks (green), healthcare (red)
-    3. Verify at most 2-3 per non-transit category are rendered
-    4. take_screenshot → capture full POI dot set with category colors
-  Expected: Up to 2-3 dots per non-transit category with correct color coding.
+    1. Select an apartment with nearbyPOIs expanded to 1600m
+    2. evaluate_script → count colored circle markers per category (orange=dining, purple=shopping, green=parks, red=healthcare)
+    3. Verify at most 3 per non-transit category
+  Expected: Max 3 dining, 3 shopping, 3 parks, 3 healthcare. Transit unlimited.
 
 ---
 
-## Phase 2 — Radius Tier Expansion
+## Phase 2 — Radius Tier & Plus Interaction
 
-### QA-04: Plus indicator visible at zoom ≥ 13 on selected pin
-  Source: `spec.md` → "Radius tiers SHALL be expandable via plus indicator" → "Plus indicator signals expandable POI radius"
-  Interaction type: visual / click
+### QA-04: Plus badge visible at zoom ≥ 13 on selected pin
+  Source: `spec.md` → "Radius tiers SHALL be expandable" → "Plus indicator signals expandable POI radius"
+  Interaction type: visual / navigation
   MCP tools: take_snapshot, take_screenshot
   Steps:
-    1. Zoom to level ≥ 13 on a selected pin
-    2. Take snapshot → verify small (+) badge appears overlaid at top-right of the selected pin's PinScoreDial
-    3. take_screenshot → capture plus indicator visual
-  Expected: Plus badge appears on selected pin's score dial when zoom ≥ 13 and a higher radius tier is available.
+    1. Select an apartment pin (ensures it has nearbyPOIs)
+    2. Zoom to 12 → take snapshot: verify NO plus badge
+    3. Zoom to 13 → take snapshot: verify plus badge appears on selected pin
+    4. Zoom to 16 → take snapshot: verify plus badge still visible
+  Expected: Plus badge only visible at zoom ≥ 13. Not visible at zoom 12 or below.
 
-### QA-05: Clicking plus expands from 400m to 800m radius
+### QA-05: Plus badge only shows on selected pin, not all pins
+  Source: Interaction UX concern — avoids visual clutter
+  Interaction type: visual
+  MCP tools: take_screenshot
+  Steps:
+    1. Ensure at least 3 pins visible on the map
+    2. Select one pin
+    3. Zoom to 13
+    4. Take screenshot → verify only the selected pin has plus badge, other pins show score-only
+  Expected: Only the selected apartment's PinScoreDial shows plus badge. Unselected pins show score dial only.
+
+### QA-06: Clicking plus expands radius 400m → 800m
   Source: `spec.md` → "Radius tiers SHALL be expandable" → "Plus indicator signals expandable POI radius"
   Interaction type: click / visual
-  MCP tools: click(uid), evaluate_script, wait_for, take_screenshot
-  Steps:
-    1. Select a pin at zoom ≥ 13, ensure plus badge is visible
-    2. Take baseline snapshot counting visible POI dots
-    3. Click the plus (+) badge on the selected pin
-    4. Wait 500ms (state processing + re-render time)
-    5. Evaluate script → verify radius tier changed from 400 to 800
-    6. Take snapshot → verify more POI dots visible on map
-    7. take_screenshot → capture expanded POI set
-  Expected: Radius expands from 400m → 800m; additional POI dots appear on map.
-
-### QA-06: Multi-tier expansion up to 1600m
-  Source: `spec.md` → "Radius tiers SHALL be expandable" → "Multi-tier expansion up to 1600m"
-  Interaction type: click / visual
-  MCP tools: click(uid), evaluate_script, take_screenshot
-  Steps:
-    1. After expanding 400m → 800m via QA-05, verify plus badge persists if more POIs exist at 1600m
-    2. Click plus again
-    3. Wait 500ms
-    4. Evaluate script → verify radius tier changed to 1600
-    5. Verify plus indicator is now hidden (max tier reached)
-    6. take_screenshot → capture fully expanded POI set
-  Expected: Progressive expansion: 400m → 800m → 1600m. Plus indicator hidden at max tier.
-
----
-
-## Phase 3 — Transit Labels & Legend
-
-### QA-07: Transit station names appear at zoom ≥ 14
-  Source: `spec.md` → "POI labels SHALL be transit-only at high zoom" → "Transit station names appear at high zoom"
-  Interaction type: visual / evaluation_script
   MCP tools: evaluate_script, take_screenshot
   Steps:
-    1. Zoom to ≥ 14 on a selected pin with transit POIs
-    2. Take snapshot → verify transit station name labels (e.g., "72 St") visible next to blue dots
-    3. Verify no labels for non-transit category dots
-    4. take_screenshot → capture transit labels
-  Expected: Transit station names appear as labels at zoom ≥ 14. Non-transit POIs remain unlabeled.
+    1. Select an apartment at zoom 13 (default radius should be 800m from zoom)
+    2. Take baseline screenshot → count visible POI dots
+    3. Identify plus badge on selected pin → click it
+    4. Wait 500ms
+    5. evaluate_script → verify radius tier changed to 1600 (next tier)
+    6. Take screenshot → verify more POI dots visible
+  Expected: Plus click advances tier. More POI dots appear when expanding to a tier with additional data.
 
-### QA-08: Category legend in bottom-left corner
-  Source: `spec.md` → "POI labels SHALL be transit-only at high zoom" → "Category legend in bottom-left corner"
-  Interaction type: visual
-  MCP tools: take_snapshot, take_screenshot
+### QA-07: Radius reset on selection change
+  Source: `design.md` → "Reset to zoom-derived default when selection changes"
+  Interaction type: click / visual
+  MCP tools: evaluate_script, take_screenshot
   Steps:
-    1. Select an apartment pin so POI dots are displayed
-    2. Take snapshot → verify a fixed legend component exists in bottom-left corner of map viewport
-    3. Verify legend shows colored swatches for all categories: transit (blue), dining (orange), shopping (purple), parks (green), healthcare (red)
-    4. Verify legend is positioned above Leaflet attribution controls
-    5. take_screenshot → capture legend
-  Expected: Category color legend fixed in bottom-left; all 5 category swatches visible with names.
+    1. Select apartment A at zoom 13 (default 800m)
+    2. Click plus to expand to 1600m
+    3. Verify radius is 1600m
+    4. Click on apartment B
+    5. evaluate_script → verify radius reset to zoom-derived default (800m for zoom 13)
+  Expected: New selection resets radius to zoom-derived default.
 
 ---
 
-## Phase 4 — Theme & Verification
+## Phase 3 — Labels & Legend
 
-### QA-09: Dark theme rendering with POI dots
-  Source: design.md → "POI category colors visible in both themes"
+### QA-08: Transit station labels at zoom ≥ 14
+  Source: `spec.md` → "POI labels SHALL be transit-only at high zoom" → "Transit station names appear at high zoom"
+  Interaction type: visual / zoom
+  MCP tools: take_screenshot
+  Steps:
+    1. Select an apartment with transit POIs
+    2. Zoom to 14 → take screenshot → verify transit labels visible (e.g., "72 St")
+    3. Verify non-transit dots have no labels
+    4. Zoom to 13 → take screenshot → verify transit labels gone
+  Expected: Labels appear next to transit dots at zoom ≥ 14 only. Max 5 labels visible (avoids overlap).
+
+### QA-09: Category legend renders in bottom-left
+  Source: `spec.md` → "POI labels SHALL be transit-only" → "Category legend in bottom-left corner"
+  Interaction type: visual
+  MCP tools: take_screenshot
+  Steps:
+    1. Select an apartment to show POI dots
+    2. Take screenshot → verify legend panel in bottom-left of map viewport
+    3. Verify all 5 category swatches are visible with names
+    4. Verify legend is above Leaflet attribution but below map controls
+    5. Drag map → verify legend stays fixed in viewport
+  Expected: 5-color legend at bottom-left. Stays fixed during drag. Doesn't overlap attribution.
+
+---
+
+## Phase 4 — Cross-cutting & Edge Cases
+
+### QA-10: Pins hidden → POIs also hide
+  Source: Pressure test finding — POIs should not outlive their parent pin
+  Interaction type: click / visual
+  MCP tools: click(uid), take_screenshot
+  Steps:
+    1. Select an apartment → verify POI dots visible
+    2. Click "Hide pins" button
+    3. Take screenshot → verify apartment markers AND POI dots both hidden
+    4. Click "Show pins" button → verify both return
+  Expected: Hiding pins hides both apartment markers and POI dots. Showing restores both.
+
+### QA-11: No nearbyPOIs → no crash, no POI rendering
+  Source: Edge case — mock generator produces empty data
+  Interaction type: evaluation_script
+  MCP tools: evaluate_script, take_screenshot
+  Steps:
+    1. Identify or create scenario where apartment has no nearbyPOIs
+    2. Select that apartment
+    3. Verify no POI dots appear on map
+    4. Verify no legend appears
+    5. Verify no console errors
+    6. Verify other interactions (compare, view mode) still work
+  Expected: Graceful degradation — no POI dots, no legend, no crashes.
+
+### QA-12: Dark theme rendering
+  Source: design.md → "Theme compatibility"
   Interaction type: emulation / visual
-  MCP tools: emulate(colorScheme='dark'), take_screenshot, take_snapshot
+  MCP tools: emulate(colorScheme='dark'), take_screenshot
   Steps:
     1. emulate(colorScheme='dark')
-    2. Select an apartment pin to show POI dots
-    3. Take screenshot → verify all POI dots, cluster icons, and legend visible against dark background
-    4. Verify text contrast sufficient for legend labels
-    5. emulate() → clear emulation
-  Expected: All POI elements render correctly in dark theme; no invisible elements or broken contrast.
+    2. Select an apartment with POI data at zoom 14
+    3. Take screenshot → verify POI dots, cluster icons, legend, and transit labels all visible against dark background
+    4. Verify legend background (bg-popover/backdrop-blur-sm) readable in dark mode
+    5. emulate() → clear
+  Expected: All POI elements visible in dark theme. Legend background transparent enough for map tiles underneath.
 
-### QA-10: Build verification (TypeScript compilation)
-  Source: `spec.md` → "Verification Gate" → "Build and spec compliance"
-  Interaction type: build / terminal
-  MCP tools: bash (terminal)
+---
+
+## Phase 5 — Verification Gate
+
+### QA-13: Build verification
+  Source: `tasks.md` → 7.1
+  Interaction type: build
+  MCP tools: bash
   Steps:
     1. cd frontend-v2 && npm run build
-    2. Verify no TypeScript errors after adding markercluster dependency and POI rendering changes
-  Expected: Clean build with zero TypeScript compilation errors.
+    2. Verify zero TypeScript errors
+  Expected: Clean build.
 
-### QA-11: OpenSpec validation
-  Source: `spec.md` → "Verification Gate" → "Build and spec compliance"
+### QA-14: OpenSpec validation
+  Source: `tasks.md` → 7.2
   Interaction type: spec compliance
-  MCP tools: bash (terminal)
+  MCP tools: bash
   Steps:
-    1. cd frontend-v2 && rtk openspec validate --type change poi-visualization-layer
-    2. Verify all spec requirements pass validation
-  Expected: All scenarios from every requirement pass.
+    1. rtk openspec validate --type change poi-visualization-layer
+  Expected: All spec requirements pass.
 
 ---
 
@@ -151,9 +187,10 @@
 
 | Phase | Capability | Tasks | Scope |
 |-------|-----------|-------|-------|
-| 1 | POI Data & Marker Rendering | QA-01, QA-02, QA-03 | nearbyPOIs data, transit cluster, category limits |
-| 2 | Radius Tier Expansion | QA-04, QA-05, QA-06 | Plus indicator, 400→800→1600 expansion |
-| 3 | Transit Labels & Legend | QA-07, QA-08 | High-zoom labels, category color legend |
-| 4 | Theme & Verification | QA-09, QA-10, QA-11 | Dark theme, build, OpenSpec validation |
+| 1 | POI Data & Markers | QA-01, QA-02, QA-03 | Mock generator, cluster rendering, category limits |
+| 2 | Radius & Plus | QA-04, QA-05, QA-06, QA-07 | Plus badge visibility, interactive expansion, reset on selection |
+| 3 | Labels & Legend | QA-08, QA-09 | Transit labels at zoom ≥ 14, legend component |
+| 4 | Cross-cutting | QA-10, QA-11, QA-12 | Pins-hide-POIs, empty data graceful, dark theme |
+| 5 | Verification | QA-13, QA-14 | Build + spec validation |
 
-**Total: 11 scenarios across 4 phases**
+**Total: 14 scenarios across 5 phases**

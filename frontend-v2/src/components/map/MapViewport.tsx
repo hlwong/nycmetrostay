@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { useMapEvents } from "react-leaflet"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
@@ -10,9 +10,11 @@ import {
     CardHeader,
     CardTitle
 } from "@/components/ui/card"
-import { Map, MapMarker, MapPopup, MapTileLayer } from "@/components/ui/map"
+import { Map, MapMarker, MapMarkerClusterGroup, MapPopup, MapTileLayer } from "@/components/ui/map"
 
+import type { NearbyPOI, POICategory } from "@/types"
 import { PinScoreDial } from "./PinScoreDial"
+import { POILegend } from "./POILegend"
 
 function MapEmptySpaceHandler({
     onEmptySpaceClick
@@ -31,8 +33,6 @@ function MapEmptySpaceHandler({
     return null
 }
 
-type POICategory = "transit" | "dining" | "shopping" | "parks" | "healthcare"
-
 const POI_COLORS: Record<POICategory, string> = {
     transit: "#3b82f6", // blue-500
     dining: "#f97316", // orange-500
@@ -47,14 +47,6 @@ function formatRent(value: number) {
         currency: "USD",
         maximumFractionDigits: 0
     }).format(value)
-}
-
-interface POI {
-    category: POICategory
-    name: string
-    lat: number
-    lng: number
-    distanceMeters: number
 }
 
 type MapViewportProps = {
@@ -73,7 +65,7 @@ type MapViewportProps = {
         amenities: string[]
         lat: number
         lng: number
-        nearbyPOIs?: POI[]
+        nearbyPOIs?: NearbyPOI[]
     }
     apartments: Array<{
         id: string
@@ -102,15 +94,31 @@ type MapViewportProps = {
     selectedApartmentId?: string | null
 }
 
-function POICircleMarker({ poi, color }: { poi: POI; color: string }) {
+function POICircleMarker({
+    poi,
+    color,
+    showLabel
+}: {
+    poi: NearbyPOI
+    color: string
+    showLabel?: boolean
+}) {
     return (
         <MapMarker
+            pane="overlay"
             position={[poi.lat, poi.lng]}
             icon={
-                <div
-                    className="size-3 rounded-full ring-1 ring-white shadow-sm"
-                    style={{ backgroundColor: color }}
-                />
+                <div className="flex items-center gap-1">
+                    <div
+                        className="size-3 shrink-0 rounded-full ring-1 ring-white shadow-sm"
+                        style={{ backgroundColor: color }}
+                    />
+                    {showLabel && (
+                        <span className="max-w-[100px] truncate text-[10px] font-medium text-foreground/80 whitespace-nowrap">
+                            {poi.name}
+                        </span>
+                    )}
+                </div>
             }
         />
     )
@@ -133,19 +141,61 @@ export function MapViewport({
     // Center the map on selected apartment
     const center = [apartment.lat, apartment.lng] as [number, number]
 
-    // Filter POIs by radius tier based on zoom level
-    const radiusTier = useMemo(() => {
-        if (zoom >= 14) return 1600
-        if (zoom >= 13) return 800
+    // Radius tier: hybrid zoom-derived + interactive expansion
+    const getZoomDefaultRadius = (z: number) => {
+        if (z >= 14) return 1600
+        if (z >= 13) return 800
         return 400
-    }, [zoom])
+    }
 
-    const nearbyPOIs = useMemo(() => {
-        if (!apartment.nearbyPOIs?.length) return []
-        return apartment.nearbyPOIs.filter(
-            poi => poi.distanceMeters <= radiusTier
+    const [poiRadiusTier, setPoiRadiusTier] = useState<number>(
+        getZoomDefaultRadius(zoom)
+    )
+
+    // Reset radius on selection change
+    useEffect(() => {
+        setPoiRadiusTier(getZoomDefaultRadius(zoom))
+    }, [selectedApartmentId]) // eslint-disable-line react-hooks/exhaustive-deps
+
+    const canExpandRadius = zoom >= 13 && poiRadiusTier < 1600
+
+    function handlePlusClick() {
+        if (poiRadiusTier >= 1600) return
+        setPoiRadiusTier(prev => {
+            if (prev >= 1600) return 1600
+            if (prev >= 800) return 1600
+            return 800
+        })
+    }
+
+    // Derive POI sets and limits
+    const { transitPOIs, otherPOIs } = useMemo(() => {
+        if (!apartment.nearbyPOIs?.length) {
+            return { transitPOIs: [], otherPOIs: [] }
+        }
+
+        const filtered = apartment.nearbyPOIs.filter(
+            poi => poi.distanceMeters <= poiRadiusTier
         )
-    }, [apartment.nearbyPOIs, radiusTier])
+
+        const transit: NearbyPOI[] = []
+        const other: NearbyPOI[] = []
+        const categoryCounts: Record<string, number> = {}
+
+        for (const poi of filtered) {
+            if (poi.category === "transit") {
+                transit.push(poi)
+            } else {
+                const count = categoryCounts[poi.category] ?? 0
+                if (count < 3) {
+                    other.push(poi)
+                    categoryCounts[poi.category] = count + 1
+                }
+            }
+        }
+
+        return { transitPOIs: transit, otherPOIs: other }
+    }, [apartment.nearbyPOIs, poiRadiusTier])
 
     // Click-timing refs for single/double-click detection
     const lastClickTimeRef = useRef<Record<string, number>>({})
@@ -228,7 +278,16 @@ export function MapViewport({
                                         position={[item.lat, item.lng]}
                                         iconAnchor={[16, 16]}
                                         icon={
-                                            <PinScoreDial score={item.score} />
+                                            <PinScoreDial
+                                        score={item.score}
+                                        selected={item.id === selectedApartmentId}
+                                        zoom={zoom}
+                                        plusIndicatorVisible={
+                                            item.id === selectedApartmentId &&
+                                            canExpandRadius
+                                        }
+                                        onPlusClick={handlePlusClick}
+                                    />
                                         }
                                         eventHandlers={{
                                             click: () =>
@@ -325,14 +384,35 @@ export function MapViewport({
                             </MapPopup>
                         )}
 
-                        {/* POI dots for selected apartment */}
-                        {nearbyPOIs.map(poi => (
-                            <POICircleMarker
-                                key={`${poi.category}-${poi.name}`}
-                                poi={poi}
-                                color={POI_COLORS[poi.category]}
-                            />
-                        ))}
+                        {/* Clustered transit POI markers — only at zoom ≥ 13 */}
+                        {pinsVisible && zoom >= 13 && transitPOIs.length > 0 && (
+                            <MapMarkerClusterGroup
+                                polygonOptions={{
+                                    className:
+                                        "fill-foreground/20 stroke-foreground/40 stroke-1"
+                                }}
+                            >
+                                {transitPOIs.map(poi => (
+                                    <POICircleMarker
+                                        key={`transit-${poi.name}`}
+                                        poi={poi}
+                                        color={POI_COLORS.transit}
+                                        showLabel={zoom >= 14}
+                                    />
+                                ))}
+                            </MapMarkerClusterGroup>
+                        )}
+
+                        {/* Individual non-transit POI markers — only at zoom ≥ 13 */}
+                        {pinsVisible &&
+                            zoom >= 13 &&
+                            otherPOIs.map(poi => (
+                                <POICircleMarker
+                                    key={`${poi.category}-${poi.name}`}
+                                    poi={poi}
+                                    color={POI_COLORS[poi.category]}
+                                />
+                            ))}
                     </Map>
                 </div>
 
@@ -342,6 +422,17 @@ export function MapViewport({
                         {mapFocusLabel}
                     </Badge>
                 </div>
+
+                {/* POI legend - bottom-left — only shown when POIs are visible */}
+                {pinsVisible &&
+                    zoom >= 13 &&
+                    selectedApartmentId &&
+                    apartment.nearbyPOIs &&
+                    apartment.nearbyPOIs.length > 0 && (
+                        <div className="absolute bottom-3 left-3 z-20">
+                            <POILegend />
+                        </div>
+                    )}
 
                 {/* Controls - top-right */}
                 <div className="absolute top-3 right-3 z-20 flex gap-1.5">
