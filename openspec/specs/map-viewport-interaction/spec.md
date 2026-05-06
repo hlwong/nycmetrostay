@@ -3,19 +3,16 @@
 ## Purpose
 
 Define the interactive behavior of the map viewport component, including OSM tile rendering, pin click handling (single-click selection, double-click detail view), pin score display, map state labels, empty-space deselect, drag preservation, and compare affordance from the map path.
-
 ## Requirements
-
 ### Requirement: Map tiles SHALL use Leaflet-owned OSM rendering
-The map viewport SHALL render OpenStreetMap tiles via shadcn-map (Leaflet + React Leaflet) instead of percentage-positioned HTML buttons over a grid background. Apartment pins SHALL be anchored to real lat/lng coordinates using `<MapMarker position={[lat, lng]}>`.
-
-**Source:** map-viewport-interaction delta spec
+The map viewport SHALL render OpenStreetMap tiles via shadcn-map (Leaflet + React Leaflet). Apartment pins SHALL be anchored to real `latitude`/`longitude` coordinates using `<MapMarker position={[lat, lng]}>`. POI markers and route polylines SHALL come from `GET /api/map-data` response data.
 
 #### Scenario: Map renders OSM tiles with coordinate-anchored pins
 - **WHEN** the map tab is displayed
 - **THEN** OpenStreetMap tile layers are rendered via Leaflet
-- **THEN** each apartment pin is positioned at its real lat/lng coordinates
-- **THEN** fake `markerX`/`markerY` percentage fields are no longer used for rendering
+- **THEN** each apartment pin is positioned at its real `latitude`/`longitude` coordinates
+- **THEN** POI markers come from `fetchMapData()` response
+- **THEN** route polylines come from `fetchMapData()` response
 
 ### Requirement: Pin click SHALL select without opening detail immediately
 A single click on an apartment pin SHALL set the shared `selectedId` state and highlight the corresponding table row WITHOUT opening a drawer or dialog. This enables browsing-first scanning of multiple apartments before committing to any detail view. The handler uses click-timing detection (300ms gap threshold) to distinguish single vs double-click.
@@ -67,13 +64,11 @@ Double-clicking a selected pin SHALL open `AddApartmentSheet` in "view" mode —
 - **THEN** form fields become editable inputs/textareas/selects
 
 ### Requirement: Score dials SHALL use temperature color scale
-Each apartment pin SHALL display a `PinScoreDial` component showing its score as a colored `Badge`. Colors use 4-stop HSL interpolation (red → orange → yellow → green based on score). Zoom-dependent rendering: score-only at zoom ≤ 14, score + truncated address at zoom > 14.
-
-**Source:** map-viewport-interaction delta spec (Score dials requirement)
+Each apartment pin SHALL display a `PinScoreDial` component showing its `searchFitScore` as a colored `Badge`. Colors use 4-stop HSL interpolation (red → orange → yellow → green based on score). Zoom-dependent rendering: score-only at zoom ≤ 14, score + truncated `addressInput` at zoom > 14.
 
 #### Scenario: All pins show correct individual scores
 - **WHEN** a user views the map with multiple apartments rendered as pins
-- **THEN** each pin's PinScoreDial displays that apartment's own computed score (e.g., 94, 86, 89, 92, 90)
+- **THEN** each pin's PinScoreDial displays that apartment's own `searchFitScore` (e.g., 94, 86, 89, 92, 90)
 - **THEN** NO pin shows an empty/zero gauge except when the underlying score is actually zero
 - **THEN** score dials use interpolated temperature color scale producing distinct colors per score value
 

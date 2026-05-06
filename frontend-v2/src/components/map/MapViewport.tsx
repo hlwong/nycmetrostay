@@ -1,3 +1,4 @@
+import polylineDecoder from "@mapbox/polyline"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useMap, useMapEvents } from "react-leaflet"
 import { toast } from "sonner"
@@ -15,6 +16,7 @@ import {
     Map as MapContainer,
     MapMarker,
     MapMarkerClusterGroup,
+    MapPolyline,
     MapPopup,
     MapTileLayer,
     MapTooltip
@@ -231,16 +233,57 @@ export function MapViewport({
         }
     }, [mapDataByApartment])
 
+    // Staleness check: re-fetch if POI data > 1 hour old on apartment selection
+    useEffect(() => {
+        if (selectedApartmentId == null) return
+        const existing = mapDataByApartment.get(selectedApartmentId)
+        if (!existing?.POIDisplayRefreshedAt) {
+            // No POI data yet — fetch on initial mount handles this, skip
+            return
+        }
+        const refreshedAt = new Date(existing.POIDisplayRefreshedAt).getTime()
+        const ageMs = Date.now() - refreshedAt
+        const oneHourMs = 60 * 60 * 1000
+        if (ageMs <= oneHourMs) return
+
+        let cancelled = false
+        fetchMapData()
+            .then(response => {
+                if (cancelled) return
+                setMapDataByApartment(prev => {
+                    const map = new Map(prev)
+                    for (const item of response.data) {
+                        map.set(item.id, item)
+                    }
+                    return map
+                })
+            })
+            .catch(() => {
+                // silently ignore
+            })
+        return () => {
+            cancelled = true
+        }
+        // biome-ignore lint/correctness/useExhaustiveDependencies: only recheck on selection change
+    }, [selectedApartmentId, mapDataByApartment.get])
+
     // Derive POI data for selected apartment
     const nearbyPOIs: POIPoint[] = apartment
         ? (mapDataByApartment.get(apartment.id)?.poiPoints ?? [])
         : []
 
-    // Route polyline for selected apartment (available for future rendering)
-    const _routePolyline = apartment
-        ? mapDataByApartment.get(apartment.id)?.routePolyline
-        : undefined
-    void _routePolyline
+    // Route polyline for selected apartment
+    const routePositions = useMemo(() => {
+        const rp = apartment
+            ? mapDataByApartment.get(apartment.id)?.routePolyline
+            : undefined
+        if (!rp?.encoded) return undefined
+        try {
+            return polylineDecoder.decode(rp.encoded) as [number, number][]
+        } catch {
+            return undefined
+        }
+    }, [apartment, mapDataByApartment])
 
     const shouldShowLegend =
         pinsVisible &&
@@ -562,6 +605,16 @@ export function MapViewport({
                             )}
 
                         {poiMarkersMemo}
+                        {routePositions && (
+                            <MapPolyline
+                                positions={routePositions}
+                                pathOptions={{
+                                    color: "#3b82f6",
+                                    weight: 3,
+                                    opacity: 0.7
+                                }}
+                            />
+                        )}
                     </MapContainer>
                 </div>
 

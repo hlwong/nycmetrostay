@@ -3,30 +3,27 @@
 ## Purpose
 
 The application SHALL provide a side-by-side apartment comparison workbench
-
 ## Requirements
-
 ### Requirement: The application SHALL provide a side-by-side apartment comparison workbench
 The application SHALL present multiple apartments in one comparison view.
 
 The initial comparison workbench SHALL target modern desktop browsers, primarily Safari and Chrome. Mobile-first or small-screen-optimized behavior SHALL NOT be required for the initial version.
 
 For each apartment, the comparison workbench SHALL display:
-- apartment identity facts such as address, rent, and bed or bath information when available
-- `Search Fit Score`, `Location Fit`, and `Apartment Spec Fit`
-- `Review Adjustment` and `Final Decision Score` when review data exists
-- top-level confidence for visible score sets
-- must-have summary state
-- key location facts such as subway access and commute information
-- relevant apartment feature facts and fit-related information
-- selected POI context
-- workflow state
-- qualitative annotations such as tags, warnings, and notes
+- apartment identity facts: `addressInput` with borough extracted from `addressNormalized` as subtitle; `rent`; `bedrooms` and `bathrooms` when available
+- `searchFitScore`, `locationFit`, and `apartmentSpecFit`
+- `reviewAdjustment` and `finalDecisionScore` when review data exists
+- top-level `confidence` for visible score sets
+- `mustHaveState` summary
+- key location facts: `computed.nearestSubwayMinutes` and `computed.commuteMinutes` displayed as "{n}m subway / {n}m commute"
+- relevant apartment feature facts (`elevator`, `laundry`, `doorman`, `dishwasher`, `liveInSuper`) and fit-related information
+- selected POI context from `computed.poiContext`
+- `workflowStatus` displayed as a colored badge (new=gray, maybe=yellow, toured=blue, shortlist=green, rejected=red)
+- qualitative annotations: `positiveTags`, `warningTags`, `shortNote`, and `detailedNote`
 
 #### Scenario: Users compare multiple apartments in one view
 - **WHEN** a user opens the comparison workbench with two or more apartments
 - **THEN** the application shows their scores, facts, and annotations in one directly comparable layout
-
 
 ### Requirement: The workbench SHALL use fixed default comparison rows and sorting
 The initial comparison workbench SHALL default to showing these rows:
@@ -56,7 +53,6 @@ Softer POI context such as parks, restaurants, gyms, museums, bookstores, tennis
 - **WHEN** a user first opens the comparison workbench
 - **THEN** the application shows the fixed default rows and default sort intended for quick apartment triage
 
-
 ### Requirement: The workbench SHALL support desktop-oriented comparison density
 The comparison workbench SHALL support layouts that take advantage of desktop screen width, including aligned comparison rows and multiple visible apartment columns.
 
@@ -65,7 +61,6 @@ The initial design SHALL prioritize desktop legibility and direct side-by-side c
 #### Scenario: Desktop layout preserves multi-column comparison context
 - **WHEN** a user views the comparison workbench in a supported desktop browser
 - **THEN** the application presents a dense comparison-oriented layout that keeps multiple apartments visible at the same time
-
 
 ### Requirement: The application SHALL support manual apartment review inputs
 The application SHALL allow users to record manual apartment review inputs including:
@@ -98,7 +93,6 @@ The application SHALL support workflow states including:
 
 - **THEN** the visible `Final Decision Score` also carries the apartment's top-level confidence state
 
-
 ### Requirement: The workbench SHALL surface must-have results as explicit states
 The workbench SHALL display must-have results using these states:
 - `Matches must-haves`
@@ -110,7 +104,6 @@ The workbench SHALL display must-have results using these states:
 #### Scenario: Must-have failures stay visible unless the user hides them
 - **WHEN** an apartment fails a must-have preference
 - **THEN** the workbench continues to display that apartment with a strong warning state
-
 
 ### Requirement: The application SHALL support comparison-friendly sorting and filtering
 The application SHALL support sorting or filtering apartments by useful comparison dimensions including:
@@ -135,7 +128,6 @@ The initial workbench SHOULD support toggles for:
 - **WHEN** a user applies score, price, or status-based comparison controls
 - **THEN** the application updates the workbench to help the user focus on the most relevant apartments
 
-
 ### Requirement: The application SHALL support on-demand refresh from the comparison workbench
 The comparison workbench SHALL allow users to refresh external data for one apartment or for a selected set of apartments.
 
@@ -145,7 +137,6 @@ The initial workbench SHALL NOT require background auto-refresh for enrichment, 
 - **WHEN** a user selects multiple apartments in the workbench and requests refresh
 - **THEN** the application refreshes the external data for only that selected set of apartments
 - **THEN** unselected apartments keep their existing cached results
-
 
 ### Requirement: The application SHALL provide a structured add and edit workflow
 The application SHALL provide a structured apartment entry and edit workflow that groups:
@@ -161,3 +152,4 @@ The add and edit workflow SHALL allow users to request explicit refresh for the 
 #### Scenario: Editing an apartment preserves comparison context
 - **WHEN** a user reopens an apartment for editing after enrichment or scoring has already occurred
 - **THEN** the application preserves previously computed and source-related context while allowing the user to update apartment facts and annotations
+

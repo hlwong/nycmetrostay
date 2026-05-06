@@ -3,49 +3,7 @@
 ## Purpose
 
 loadFallbackApartments handles missing storage gracefully
-
 ## Requirements
-
-### Requirement: loadFallbackApartments handles missing storage gracefully
-When `loadFallbackApartments` is called in an environment without localStorage, it SHALL return a deep clone of the demo apartments array.
-
-#### Scenario: No window object
-- **WHEN** `hasWindow()` returns false (e.g., server-side rendering)
-- **THEN** `loadFallbackApartments` returns a deep clone of `demoApartments`
-
-#### Scenario: No localStorage methods
-- **WHEN** `window` exists but `localStorage.getItem` is undefined
-- **THEN** `loadFallbackApartments` returns a deep clone of `demoApartments`
-
-
-### Requirement: loadFallbackApartments reads from localStorage
-When `loadFallbackApartments` is called and valid data exists in localStorage, it SHALL parse and return the stored apartments.
-
-#### Scenario: Valid saved data
-- **WHEN** localStorage contains a valid JSON array of apartments
-- **THEN** `loadFallbackApartments` returns the parsed apartments
-
-#### Scenario: Saved data is deep cloned
-- **WHEN** `loadFallbackApartments` returns parsed apartments
-- **THEN** modifying the returned array does not affect the localStorage value
-
-
-### Requirement: loadFallbackApartments falls back on parse errors
-When `loadFallbackApartments` is called and localStorage contains invalid JSON, it SHALL fall back to demo apartments.
-
-#### Scenario: Corrupted JSON data
-- **WHEN** localStorage contains malformed JSON (e.g., truncated string)
-- **THEN** `loadFallbackApartments` returns a deep clone of `demoApartments`
-
-
-### Requirement: persistFallbackApartments writes to localStorage
-When `persistFallbackApartments` is called with an apartment array, it SHALL serialize and store it in localStorage.
-
-#### Scenario: Successful persistence
-- **WHEN** `persistFallbackApartments` is called with an array of apartments
-- **THEN** localStorage contains a valid JSON string matching the apartments
-
-
 ### Requirement: loadApartments returns API source on success
 When `loadApartments` is called and the API responds successfully, it SHALL return source `'api'` and persist the data.
 
@@ -53,7 +11,6 @@ When `loadApartments` is called and the API responds successfully, it SHALL retu
 - **WHEN** `fetch('/api/apartments')` returns a 200 response with valid JSON
 - **THEN** `loadApartments` returns `{ apartments: data, source: 'api' }`
 - **THEN** the data is persisted to localStorage
-
 
 ### Requirement: loadApartments falls back to demo on failure
 When `loadApartments` is called and the API fails, it SHALL return source `'demo'` with fallback data.
@@ -67,7 +24,6 @@ When `loadApartments` is called and the API fails, it SHALL return source `'demo
 - **WHEN** `fetch('/api/apartments')` throws a network error
 - **THEN** `loadApartments` returns `{ apartments: fallbackData, source: 'demo' }`
 
-
 ### Requirement: saveApartment handles new apartment creation
 When `saveApartment` is called with `isNew=true`, it SHALL POST to `/api/apartments` and return the appropriate source.
 
@@ -80,9 +36,8 @@ When `saveApartment` is called with `isNew=true`, it SHALL POST to `/api/apartme
 - **THEN** `saveApartment` returns `{ apartment: apt, source: 'demo' }`
 - **THEN** the apartment is added to the persisted fallback array
 
-
 ### Requirement: saveApartment handles existing apartment update
-When `saveApartment` is called with `isNew=false`, it SHALL PATCH to `/api/apartments/{id}` and return the appropriate source.
+When `saveApartment` is called with `isNew=false`, it SHALL PATCH to `/api/apartments/{id}` and return the appropriate source. The apartment ID SHALL be sent in the URL path, not in the request body.
 
 #### Scenario: API success for update
 - **WHEN** `saveApartment(apt, false)` is called and API returns 200
@@ -93,84 +48,34 @@ When `saveApartment` is called with `isNew=false`, it SHALL PATCH to `/api/apart
 - **THEN** `saveApartment` returns `{ apartment: apt, source: 'demo' }`
 - **THEN** the apartment replaces the existing one in the persisted fallback array
 
+### Requirement: saveApartment SHALL PATCH to path with apartment ID
+When `saveApartment` is called with `isNew=false`, it SHALL send `PATCH /api/apartments/{id}` where `{id}` is the apartment's numeric ID. The request body SHALL contain only the fields being updated.
 
-### Requirement: refreshApartments updates timestamps on failure
-When `refreshApartments` is called and the API fails, it SHALL update only the domain-specific timestamps in the fallback data.
+#### Scenario: Update sends PATCH with ID in URL
+- **WHEN** `saveApartment(apt, false)` is called with `apt.id = 42`
+- **THEN** the request is sent as `PATCH /api/apartments/42`
+- **THEN** the body contains the `ApartmentUpdateRequest` fields
 
-#### Scenario: Single apartment refresh failure with vendor domain
-- **WHEN** `refreshApartments([1], ['vendor'])` fails
-- **THEN** apartment 1's `vendorRefreshedAt` is set to the current time
-- **THEN** other timestamps (`geocodedAt`, `commuteRefreshedAt`, etc.) remain unchanged
+### Requirement: reviewApartment SHALL send PATCH to review endpoint
+The client SHALL provide a `reviewApartment` function that sends `PATCH /api/apartments/{id}/review` with a `ReviewUpdateRequest` body.
 
-#### Scenario: Single apartment refresh failure with multiple domains
-- **WHEN** `refreshApartments([1], ['geocode', 'commute'])` fails
-- **THEN** apartment 1's `geocodedAt` and `commuteRefreshedAt` are updated
-- **THEN** `vendorRefreshedAt`, `subwayRefreshedAt`, and `poiRefreshedAt` remain unchanged
+#### Scenario: Review submission succeeds
+- **WHEN** `reviewApartment(id, reviewBody)` is called
+- **THEN** `PATCH /api/apartments/{id}/review` is sent with the review body
+- **THEN** the function returns the updated `Apartment` on success
 
-#### Scenario: Batch apartment refresh failure
-- **WHEN** `refreshApartments([1, 2], ['poi'])` fails
-- **THEN** both apartments 1 and 2 have their `poiRefreshedAt` updated
-- **THEN** apartments not in the ID list are unaffected
+#### Scenario: Review submission fails
+- **WHEN** `reviewApartment(id, reviewBody)` is called and the API returns an error
+- **THEN** the function throws an `APIError` with the status and message
 
-#### Scenario: Single apartment refresh success
-- **WHEN** `refreshApartments([1], ['vendor'])` succeeds with a single apartment response
-- **THEN** `refreshApartments` returns `{ apartments: [data], source: 'api' }`
+### Requirement: Response envelope SHALL be unwrapped exactly once
+Client functions that call `fetchJSON<T>` SHALL declare their return type as `Promise<T>`, not `Promise<APIEnvelope<T>>`. The `fetchJSON` helper already unwraps the `{ data: T }` envelope.
 
-#### Scenario: Batch apartment refresh success
-- **WHEN** `refreshApartments([1, 2], ['vendor'])` succeeds with an array response
-- **THEN** `refreshApartments` returns `{ apartments: data, source: 'api' }`
+#### Scenario: saveApartment returns Apartment directly
+- **WHEN** `saveApartment(apt, true)` is called and API returns `{ data: { id: 42, ... } }`
+- **THEN** the return value is `{ id: 42, ... }` (not `{ data: { id: 42, ... } }`)
 
+#### Scenario: loadScoring returns Scoring directly
+- **WHEN** `loadScoring()` is called and API returns `{ data: { budgetMin: 2500, ... } }`
+- **THEN** the return value is `{ budgetMin: 2500, ... }` (not `{ data: { budgetMin: 2500, ... } }`)
 
-### Requirement: loadFallbackPreferences handles missing storage
-When `loadFallbackPreferences` is called in an environment without localStorage, it SHALL return a deep clone of `defaultPreferences`.
-
-#### Scenario: No storage available
-- **WHEN** `hasWindow()` or `hasStorage()` returns false
-- **THEN** `loadFallbackPreferences` returns a deep clone of `defaultPreferences`
-
-
-### Requirement: loadFallbackPreferences merges saved data with defaults
-When `loadFallbackPreferences` is called and valid data exists in localStorage, it SHALL merge the saved data with defaults (saved data overrides defaults).
-
-#### Scenario: Partial saved preferences
-- **WHEN** localStorage contains `{ budgetMin: 3000 }` (only one field)
-- **THEN** `loadFallbackPreferences` returns defaults with `budgetMin` overridden to 3000
-
-#### Scenario: Corrupted preferences JSON
-- **WHEN** localStorage contains malformed JSON
-- **THEN** `loadFallbackPreferences` returns a deep clone of `defaultPreferences`
-
-
-### Requirement: persistFallbackPreferences writes to localStorage
-When `persistFallbackPreferences` is called with a preferences object, it SHALL serialize and store it in localStorage.
-
-#### Scenario: Successful persistence
-- **WHEN** `persistFallbackPreferences` is called with a preferences object
-- **THEN** localStorage contains a valid JSON string matching the preferences
-
-
-### Requirement: loadPreferences returns API source on success
-When `loadPreferences` is called and the API responds successfully, it SHALL return source `'api'` and persist the data.
-
-#### Scenario: API returns valid preferences
-- **WHEN** `fetch('/api/preferences')` returns a 200 response with valid JSON
-- **THEN** `loadPreferences` returns `{ preferences: data, source: 'api' }`
-- **THEN** the data is persisted to localStorage
-
-
-### Requirement: loadPreferences falls back to demo on failure
-When `loadPreferences` is called and the API fails, it SHALL return source `'demo'` with fallback data.
-
-#### Scenario: API error
-- **WHEN** `fetch('/api/preferences')` fails
-- **THEN** `loadPreferences` returns `{ preferences: fallbackData, source: 'demo' }`
-- **THEN** the fallback data is persisted to localStorage
-
-
-### Requirement: savePreferences handles save failure
-When `savePreferences` is called and the API fails, it SHALL persist the preferences to localStorage and return source `'demo'`.
-
-#### Scenario: API failure
-- **WHEN** `savePreferences(prefs)` is called and API fails
-- **THEN** `savePreferences` returns `{ preferences: prefs, source: 'demo' }`
-- **THEN** the preferences are persisted to localStorage

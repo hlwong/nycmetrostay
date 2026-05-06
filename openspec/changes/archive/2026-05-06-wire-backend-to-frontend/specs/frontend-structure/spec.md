@@ -2,7 +2,7 @@
 
 ## MODIFIED Requirements
 
-### Requirement: No behavioral requirements SHALL change except type field names
+### Requirement: No behavioral requirements SHALL change
 
 This change SHALL consolidate types from `src/types/backend.ts` into `src/types/index.ts`. The `import type { ... } from "@/types/backend"` import path SHALL be removed; all consumers SHALL import from `@/types` instead. All user-facing behavior, API contracts (except field name changes tracked in other deltas), and scoring logic remain identical.
 
