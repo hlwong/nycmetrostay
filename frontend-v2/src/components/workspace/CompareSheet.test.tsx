@@ -1,32 +1,52 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
+import { createMockApartment } from "@/test-utils/mockApartment"
 import { CompareSheet } from "./CompareSheet"
-import type { Apartment } from "@/types"
 
-const apt1: Apartment = {
-    id: "apt-1", address: "201 W 72nd St", neighborhood: "Upper West Side",
-    lat: 40.7789, lng: -73.9815, rent: 4650, beds: "1 bed", baths: "1 bath",
-    sqft: 720, score: 94, transit: "4 min to 72 St", status: "Active",
-    note: "Great doorman building.", amenities: ["Doorman", "Laundry"],
-    selected: false, nearbyPOIs: [],
-}
+const apt1 = createMockApartment({
+    id: 1,
+    addressInput: "201 W 72nd St",
+    addressNormalized: "201 West 72nd Street, Manhattan, New York, NY 10023",
+    rent: 4650,
+    bedrooms: 1,
+    bathrooms: 1,
+    squareFeet: 720,
+    searchFitScore: 94,
+    shortNote: "Great doorman building.",
+    doorman: "yes",
+    laundry: "in_unit",
+    elevator: "no",
+    dishwasher: "no"
+})
 
-const apt2: Apartment = {
-    id: "apt-2", address: "118 Wythe Ave", neighborhood: "Williamsburg",
-    lat: 40.7196, lng: -73.9581, rent: 3980, beds: "Studio", baths: "1 bath",
-    sqft: 560, score: 89, transit: "7 min to Bedford Ave", status: "Active",
-    note: "Trendy location.", amenities: ["Elevator", "Pets"],
-    selected: false, nearbyPOIs: [],
-}
+const apt2 = createMockApartment({
+    id: 2,
+    addressInput: "118 Wythe Ave",
+    addressNormalized: "118 Wythe Avenue, Brooklyn, New York, NY 11249",
+    rent: 3980,
+    bedrooms: 0,
+    doorman: "no",
+    laundry: "none",
+    bathrooms: 1,
+    squareFeet: 560,
+    searchFitScore: 89,
+    shortNote: "Trendy location.",
+    elevator: "yes"
+})
 
-const apt3: Apartment = {
-    id: "apt-3", address: "44-12 23rd St", neighborhood: "Astoria",
-    lat: 40.7532, lng: -73.9352, rent: 3310, beds: "1 bed", baths: "1 bath",
-    sqft: 640, score: 86, transit: "8 min to Broadway", status: "Active",
-    note: "Quiet street.", amenities: ["Laundry"],
-    selected: false, nearbyPOIs: [],
-}
+const apt3 = createMockApartment({
+    id: 3,
+    addressInput: "44-12 23rd St",
+    addressNormalized: "44-12 23rd Street, Queens, New York, NY 11101",
+    rent: 3310,
+    bedrooms: 1,
+    bathrooms: 1,
+    squareFeet: 640,
+    searchFitScore: 86,
+    shortNote: "Quiet street.",
+    laundry: "in_building"
+})
 
 describe("CompareSheet", () => {
     it("renders title and badges when open with apartments", () => {
@@ -109,7 +129,7 @@ describe("CompareSheet", () => {
         const focusButtons = screen.getAllByText("Focus this apartment")
         await userEvent.click(focusButtons[0])
 
-        expect(onSelect).toHaveBeenCalledWith("apt-2")
+        expect(onSelect).toHaveBeenCalledWith(2)
         expect(onOpenChange).toHaveBeenCalledWith(false)
     })
 
@@ -127,7 +147,7 @@ describe("CompareSheet", () => {
         expect(onOpenChange).toHaveBeenCalledWith(false)
     })
 
-    it("renders amenities for each apartment", () => {
+    it("renders features for each apartment", () => {
         render(
             <CompareSheet
                 open
@@ -137,8 +157,9 @@ describe("CompareSheet", () => {
             />
         )
         expect(screen.getByText("Doorman")).toBeInTheDocument()
+        expect(screen.getByText("Laundry")).toBeInTheDocument()
         expect(screen.getByText("Elevator")).toBeInTheDocument()
-        expect(screen.getByText("Pets")).toBeInTheDocument()
+        // Pets dropped (no backend field)
     })
 
     it("renders score badges for each apartment", () => {

@@ -2,7 +2,7 @@ import { XIcon } from "@phosphor-icons/react"
 import { useMemo, useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import { Checkbox } from "@/components/ui/checkbox"
+
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -25,72 +25,76 @@ import {
 } from "@/components/ui/sheet"
 import { Textarea } from "@/components/ui/textarea"
 
-import type { Apartment, ApartmentInput } from "@/types"
+import type {
+    Apartment,
+    ApartmentInput,
+    FeatureValue,
+    WorkflowStatus
+} from "@/types"
 
 type ApartmentDraft = {
-    address: string
-    neighborhood: string
+    addressInput: string
+    listingUrl: string
     rent: string
-    beds: string
-    baths: string
-    sqft: string
-    transit: string
-    score: string
-    status: string
-    note: string
-    amenities: string
-    selected: boolean
+    bedrooms: string
+    bathrooms: string
+    squareFeet: string
+    workflowStatus: WorkflowStatus
+    shortNote: string
+    detailedNote: string
+    elevator: FeatureValue
+    laundry: string
+    doorman: FeatureValue
+    liveInSuper: FeatureValue
+    dishwasher: FeatureValue
 }
 
 type AddApartmentSheetProps = {
     open: boolean
     mode: "create" | "edit" | "view"
     apartment: Apartment | null
-    existingAddresses: Array<{ id: string; address: string }>
+    existingAddresses: Array<{ id: number; address: string }>
     onOpenChange: (open: boolean) => void
     onSaveApartment: (apartment: ApartmentInput) => void
 }
 
-function splitAmenities(raw: string) {
-    return raw
-        .split(",")
-        .map(item => item.trim())
-        .filter(Boolean)
-}
-
 const blankDraft: ApartmentDraft = {
-    address: "",
-    neighborhood: "",
+    addressInput: "",
+    listingUrl: "",
     rent: "0",
-    beds: "Studio",
-    baths: "",
-    sqft: "0",
-    transit: "",
-    score: "0",
-    status: "Unspecified",
-    note: "",
-    amenities: "",
-    selected: true
+    bedrooms: "0",
+    bathrooms: "0",
+    squareFeet: "0",
+    workflowStatus: "new",
+    shortNote: "",
+    detailedNote: "",
+    elevator: "unknown",
+    laundry: "unknown",
+    doorman: "unknown",
+    liveInSuper: "unknown",
+    dishwasher: "unknown"
 }
 
 function draftFromApartment(
     apartment: Apartment | null,
     mode: "create" | "edit" | "view"
-) {
+): ApartmentDraft {
     if ((mode === "edit" || mode === "view") && apartment) {
         return {
-            address: apartment.address,
-            neighborhood: apartment.neighborhood,
+            addressInput: apartment.addressInput,
+            listingUrl: apartment.listingUrl,
             rent: String(apartment.rent),
-            beds: apartment.beds,
-            baths: apartment.baths,
-            sqft: String(apartment.sqft),
-            transit: apartment.transit,
-            score: String(apartment.score),
-            status: apartment.status,
-            note: apartment.note,
-            amenities: apartment.amenities.join(", "),
-            selected: true
+            bedrooms: String(apartment.bedrooms),
+            bathrooms: String(apartment.bathrooms),
+            squareFeet: String(apartment.squareFeet),
+            workflowStatus: apartment.workflowStatus,
+            shortNote: apartment.shortNote,
+            detailedNote: apartment.detailedNote,
+            elevator: apartment.elevator,
+            laundry: apartment.laundry,
+            doorman: apartment.doorman,
+            liveInSuper: apartment.liveInSuper,
+            dishwasher: apartment.dishwasher
         }
     }
 
@@ -105,6 +109,26 @@ function formatRent(value: number) {
     }).format(value)
 }
 
+function formatBedrooms(bedrooms: number): string {
+    if (bedrooms === 0) return "Studio"
+    if (bedrooms === 1) return "1BR"
+    return `${bedrooms}BR`
+}
+
+function extractBorough(addressNormalized: string): string {
+    const boroughs = [
+        "Manhattan",
+        "Brooklyn",
+        "Queens",
+        "Bronx",
+        "Staten Island"
+    ]
+    for (const b of boroughs) {
+        if (addressNormalized?.includes(b)) return b
+    }
+    return ""
+}
+
 // ─── View Mode Component ────────────────────────────────────────────────
 
 function ApartmentViewForm(
@@ -116,14 +140,16 @@ function ApartmentViewForm(
 
     const duplicateAddress = useMemo(() => {
         if (!apartment) return false
-        const normalizedAddress = apartment.address.toLowerCase()
+        const normalized = apartment.addressInput.toLowerCase()
         return existingAddresses.some(entry => {
             if (entry.id === apartment.id) return false
-            return entry.address.toLowerCase() === normalizedAddress
+            return entry.address.toLowerCase() === normalized
         })
-    }, [apartment?.id, existingAddresses, apartment?.address, apartment])
+    }, [apartment?.id, existingAddresses, apartment?.addressInput, apartment])
 
     if (!apartment) return null
+
+    const borough = extractBorough(apartment.addressNormalized)
 
     return (
         <SheetContent
@@ -135,13 +161,15 @@ function ApartmentViewForm(
                 <div className="flex items-start justify-between gap-3">
                     <div className="flex flex-col gap-1">
                         <div className="flex items-center gap-2">
-                            <SheetTitle>{apartment.address}</SheetTitle>
+                            <SheetTitle>{apartment.addressInput}</SheetTitle>
                             <Badge variant="secondary">
                                 {formatRent(apartment.rent)}
                             </Badge>
                         </div>
                         <SheetDescription>
-                            Read-only details for {apartment.neighborhood}.
+                            {borough
+                                ? `Read-only details for ${borough}.`
+                                : "Read-only details."}
                         </SheetDescription>
                     </div>
                     <div className="flex items-start gap-2">
@@ -168,68 +196,49 @@ function ApartmentViewForm(
 
             <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
                 <div className="flex flex-col gap-5">
-                    {/* Address */}
                     <div className="flex flex-col gap-2">
                         <Label htmlFor="view-address">Address</Label>
                         <span className="text-sm text-foreground">
-                            {apartment.address}
+                            {apartment.addressInput}
                         </span>
                     </div>
 
-                    {/* Neighborhood + Beds/Baths grid */}
-                    <div className="grid gap-4 md:grid-cols-2">
+                    {borough && (
                         <div className="flex flex-col gap-2">
-                            <Label>Neighborhood</Label>
+                            <Label>Borough</Label>
                             <span className="text-sm text-foreground">
-                                {apartment.neighborhood}
+                                {borough}
                             </span>
                         </div>
-                        <div className="grid grid-cols-3 gap-2">
-                            <div className="flex flex-col gap-1">
-                                <Label>Beds</Label>
-                                <span className="text-sm text-foreground">
-                                    {apartment.beds}
-                                </span>
-                            </div>
-                            <div className="flex flex-col gap-1">
-                                <Label>Baths</Label>
-                                <span className="text-sm text-foreground">
-                                    {apartment.baths}
-                                </span>
-                            </div>
-                            <div className="flex flex-col gap-1">
-                                <Label>Sqft</Label>
-                                <span className="text-sm text-foreground">
-                                    {apartment.sqft.toLocaleString()} ft²
-                                </span>
-                            </div>
+                    )}
+
+                    <div className="grid gap-4 md:grid-cols-3">
+                        <div className="flex flex-col gap-1">
+                            <Label>Beds</Label>
+                            <span className="text-sm text-foreground">
+                                {formatBedrooms(apartment.bedrooms)}
+                            </span>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                            <Label>Baths</Label>
+                            <span className="text-sm text-foreground">
+                                {apartment.bathrooms}
+                            </span>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                            <Label>Sqft</Label>
+                            <span className="text-sm text-foreground">
+                                {apartment.squareFeet.toLocaleString()} ft²
+                            </span>
                         </div>
                     </div>
 
-                    {/* Rent + Transit */}
                     <Separator />
                     <div className="grid gap-4 md:grid-cols-2">
                         <div className="flex flex-col gap-1">
                             <Label>Rent</Label>
                             <span className="text-sm font-semibold text-foreground">
                                 {formatRent(apartment.rent)}
-                            </span>
-                        </div>
-                        <div className="flex flex-col gap-1">
-                            <Label>Transit</Label>
-                            <span className="text-sm text-foreground">
-                                {apartment.transit}
-                            </span>
-                        </div>
-                    </div>
-
-                    {/* Score + Status */}
-                    <Separator />
-                    <div className="grid gap-4 md:grid-cols-2">
-                        <div className="flex flex-col gap-1">
-                            <Label>Score</Label>
-                            <span className="text-sm text-foreground">
-                                {apartment.score}
                             </span>
                         </div>
                         <div className="flex flex-col gap-1">
@@ -241,34 +250,75 @@ function ApartmentViewForm(
                                         : "secondary"
                                 }
                             >
-                                {apartment.status}
+                                {apartment.workflowStatus}
                             </Badge>
                         </div>
                     </div>
 
-                    {/* Note */}
                     <Separator />
-                    <div className="flex flex-col gap-2">
-                        <Label>Note</Label>
-                        <span className="text-sm text-muted-foreground leading-relaxed">
-                            {apartment.note}
-                        </span>
+                    <div className="grid grid-cols-2 gap-4">
+                        <div className="flex flex-col gap-1">
+                            <Label>Score</Label>
+                            <span className="text-sm text-foreground">
+                                {apartment.searchFitScore}
+                            </span>
+                        </div>
+                        <div className="flex flex-col gap-1">
+                            <Label>Final Score</Label>
+                            <span className="text-sm text-foreground">
+                                {apartment.finalDecisionScore ?? "—"}
+                            </span>
+                        </div>
                     </div>
 
-                    {/* Amenities */}
+                    {apartment.shortNote && (
+                        <>
+                            <Separator />
+                            <div className="flex flex-col gap-2">
+                                <Label>Note</Label>
+                                <span className="text-sm text-muted-foreground leading-relaxed">
+                                    {apartment.shortNote}
+                                </span>
+                            </div>
+                        </>
+                    )}
+
                     <Separator />
                     <div className="flex flex-col gap-2">
-                        <Label>Amenities</Label>
+                        <Label>Features</Label>
                         <div className="flex flex-wrap gap-1.5">
-                            {apartment.amenities.map(amenity => (
+                            {apartment.elevator === "yes" && (
                                 <Badge
-                                    key={amenity}
                                     variant="outline"
                                     className="px-2 py-0.5 text-[11px]"
                                 >
-                                    {amenity}
+                                    Elevator
                                 </Badge>
-                            ))}
+                            )}
+                            {apartment.laundry !== "none" && (
+                                <Badge
+                                    variant="outline"
+                                    className="px-2 py-0.5 text-[11px]"
+                                >
+                                    Laundry
+                                </Badge>
+                            )}
+                            {apartment.doorman === "yes" && (
+                                <Badge
+                                    variant="outline"
+                                    className="px-2 py-0.5 text-[11px]"
+                                >
+                                    Doorman
+                                </Badge>
+                            )}
+                            {apartment.dishwasher === "yes" && (
+                                <Badge
+                                    variant="outline"
+                                    className="px-2 py-0.5 text-[11px]"
+                                >
+                                    Dishwasher
+                                </Badge>
+                            )}
                         </div>
                     </div>
                 </div>
@@ -290,7 +340,7 @@ function ApartmentViewForm(
     )
 }
 
-// ─── Edit/Create Mode Component (unchanged) ─────────────────────────────
+// ─── Edit/Create Mode Component ─────────────────────────────────────────
 
 function ApartmentEditorForm(props: AddApartmentSheetProps) {
     const {
@@ -305,21 +355,15 @@ function ApartmentEditorForm(props: AddApartmentSheetProps) {
     )
 
     const duplicateAddress = useMemo(() => {
-        const normalizedAddress = draft.address.trim().toLowerCase()
-        if (!normalizedAddress) {
-            return false
-        }
-
+        const normalizedAddress = draft.addressInput.trim().toLowerCase()
+        if (!normalizedAddress) return false
         return existingAddresses.some(entry => {
-            if (mode === "edit" && apartment?.id === entry.id) {
-                return false
-            }
-
+            if (mode === "edit" && apartment?.id === entry.id) return false
             return entry.address.trim().toLowerCase() === normalizedAddress
         })
-    }, [apartment?.id, draft.address, existingAddresses, mode])
+    }, [apartment?.id, draft.addressInput, existingAddresses, mode])
 
-    const canSubmit = draft.address.trim().length > 0
+    const canSubmit = draft.addressInput.trim().length > 0
 
     return (
         <SheetContent
@@ -337,8 +381,8 @@ function ApartmentEditorForm(props: AddApartmentSheetProps) {
                         </SheetTitle>
                         <SheetDescription>
                             {mode === "edit"
-                                ? "Update the selected listing and keep the workspace in sync."
-                                : "Add a listing into the workspace and keep the browsing context intact."}
+                                ? "Update the selected listing."
+                                : "Add a listing into the workspace."}
                         </SheetDescription>
                     </div>
                     <div className="flex items-start gap-2">
@@ -362,101 +406,98 @@ function ApartmentEditorForm(props: AddApartmentSheetProps) {
             <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
                 <div className="flex flex-col gap-5">
                     <div className="flex flex-col gap-2">
-                        <Label htmlFor="address">Address</Label>
+                        <Label htmlFor="addressInput">Address</Label>
                         <Input
-                            id="address"
-                            name="address"
+                            id="addressInput"
+                            name="addressInput"
                             autoComplete="street-address"
                             autoFocus
                             aria-invalid={duplicateAddress}
-                            value={draft.address}
+                            value={draft.addressInput}
                             onChange={event => {
                                 setDraft(current => ({
                                     ...current,
-                                    address: event.target.value
+                                    addressInput: event.target.value
                                 }))
                             }}
                             placeholder="92 E 7th St"
                         />
                         {duplicateAddress ? (
                             <p className="text-sm text-destructive">
-                                That address already exists in the list.
+                                That address already exists.
                             </p>
                         ) : null}
                     </div>
 
                     <div className="flex flex-col gap-2">
-                        <Label htmlFor="neighborhood">Neighborhood</Label>
+                        <Label htmlFor="listingUrl">Listing URL</Label>
                         <Input
-                            id="neighborhood"
-                            value={draft.neighborhood}
+                            id="listingUrl"
+                            value={draft.listingUrl}
                             onChange={event => {
                                 setDraft(current => ({
                                     ...current,
-                                    neighborhood: event.target.value
+                                    listingUrl: event.target.value
                                 }))
                             }}
-                            placeholder="Upper West Side"
+                            placeholder="https://streeteasy.com/..."
                         />
                     </div>
+
                     <div className="grid grid-cols-3 gap-3">
                         <div className="flex flex-col gap-1">
-                            <Label htmlFor="beds">Beds</Label>
+                            <Label htmlFor="bedrooms">Beds</Label>
                             <Select
-                                value={draft.beds}
+                                value={draft.bedrooms}
                                 onValueChange={value =>
                                     setDraft(current => ({
                                         ...current,
-                                        beds: value
+                                        bedrooms: value
                                     }))
                                 }
                             >
-                                <SelectTrigger className="h-8" id="beds">
+                                <SelectTrigger className="h-8" id="bedrooms">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent>
                                     <SelectGroup>
-                                        <SelectItem value="Studio">
+                                        <SelectItem value="0">
                                             Studio
                                         </SelectItem>
-                                        <SelectItem value="1 bed">
-                                            1 bed
-                                        </SelectItem>
-                                        <SelectItem value="2 beds">
-                                            2 beds
-                                        </SelectItem>
-                                        <SelectItem value="3+ beds">
-                                            3+ beds
-                                        </SelectItem>
+                                        <SelectItem value="1">1BR</SelectItem>
+                                        <SelectItem value="2">2BR</SelectItem>
+                                        <SelectItem value="3">3BR+</SelectItem>
                                     </SelectGroup>
                                 </SelectContent>
                             </Select>
                         </div>
 
                         <div className="flex flex-col gap-1">
-                            <Label htmlFor="baths">Baths</Label>
+                            <Label htmlFor="bathrooms">Baths</Label>
                             <Input
-                                id="baths"
-                                value={draft.baths}
+                                id="bathrooms"
+                                type="number"
+                                step="0.5"
+                                value={draft.bathrooms}
                                 onChange={event =>
                                     setDraft(current => ({
                                         ...current,
-                                        baths: event.target.value
+                                        bathrooms: event.target.value
                                     }))
                                 }
-                                placeholder="Full"
+                                placeholder="1"
                             />
                         </div>
                         <div className="flex flex-col gap-1">
-                            <Label htmlFor="sqft">Sqft</Label>
+                            <Label htmlFor="squareFeet">Sqft</Label>
                             <Input
-                                id="sqft"
+                                id="squareFeet"
                                 type="number"
-                                value={draft.sqft}
+                                value={draft.squareFeet}
                                 onChange={event =>
                                     setDraft(current => ({
                                         ...current,
-                                        sqft: event.target.value
+                                        squareFeet: event.target.value
                                     }))
                                 }
                                 placeholder="650"
@@ -465,143 +506,155 @@ function ApartmentEditorForm(props: AddApartmentSheetProps) {
                     </div>
 
                     <Separator />
-                    <div className="grid gap-4 md:grid-cols-2">
-                        <div className="flex flex-col gap-1">
-                            <Label htmlFor="rent">Rent ($/mo)</Label>
-                            <Input
-                                id="rent"
-                                type="number"
-                                value={draft.rent}
-                                onChange={event =>
-                                    setDraft(current => ({
-                                        ...current,
-                                        rent: event.target.value
-                                    }))
-                                }
-                                placeholder="4000"
-                            />
-                        </div>
-                        <div className="flex flex-col gap-1">
-                            <Label htmlFor="transit">Transit</Label>
-                            <Input
-                                id="transit"
-                                value={draft.transit}
-                                onChange={event =>
-                                    setDraft(current => ({
-                                        ...current,
-                                        transit: event.target.value
-                                    }))
-                                }
-                                placeholder="4 min to 72 St"
-                            />
-                        </div>
+                    <div className="flex flex-col gap-1">
+                        <Label htmlFor="rent">Rent ($/mo)</Label>
+                        <Input
+                            id="rent"
+                            type="number"
+                            value={draft.rent}
+                            onChange={event =>
+                                setDraft(current => ({
+                                    ...current,
+                                    rent: event.target.value
+                                }))
+                            }
+                            placeholder="4000"
+                        />
                     </div>
 
                     <Separator />
-                    <div className="grid gap-4 md:grid-cols-2">
-                        <div className="flex flex-col gap-1">
-                            <Label htmlFor="score">Score</Label>
-                            <Input
-                                id="score"
-                                type="number"
-                                value={draft.score}
-                                onChange={event =>
-                                    setDraft(current => ({
-                                        ...current,
-                                        score: event.target.value
-                                    }))
-                                }
-                                placeholder="85"
-                            />
-                        </div>
-                        <div className="flex flex-col gap-1">
-                            <Label htmlFor="status">Status</Label>
-                            <Select
-                                value={draft.status}
-                                onValueChange={value =>
-                                    setDraft(current => ({
-                                        ...current,
-                                        status: value
-                                    }))
-                                }
-                            >
-                                <SelectTrigger id="status" className="">
-                                    <SelectValue />
-                                </SelectTrigger>
-                                <SelectContent>
-                                    <SelectItem value="Top match">
-                                        Top match
-                                    </SelectItem>
-                                    <SelectItem value="Good value">
-                                        Good value
-                                    </SelectItem>
-                                    <SelectItem value="Fast move">
-                                        Fast move
-                                    </SelectItem>
-                                    <SelectItem value="Shared option">
-                                        Shared option
-                                    </SelectItem>
-                                    <SelectItem value="Walkable">
-                                        Walkable
-                                    </SelectItem>
-                                    <SelectItem value="Unspecified">
-                                        Unspecified
-                                    </SelectItem>
-                                </SelectContent>
-                            </Select>
-                        </div>
+                    <div className="flex flex-col gap-1">
+                        <Label htmlFor="workflowStatus">Status</Label>
+                        <Select
+                            value={draft.workflowStatus}
+                            onValueChange={value =>
+                                setDraft(current => ({
+                                    ...current,
+                                    workflowStatus: value as WorkflowStatus
+                                }))
+                            }
+                        >
+                            <SelectTrigger id="workflowStatus">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="new">New</SelectItem>
+                                <SelectItem value="maybe">Maybe</SelectItem>
+                                <SelectItem value="toured">Toured</SelectItem>
+                                <SelectItem value="shortlist">
+                                    Shortlist
+                                </SelectItem>
+                                <SelectItem value="rejected">
+                                    Rejected
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
                     </div>
 
                     <Separator />
                     <div className="flex flex-col gap-2">
-                        <Label htmlFor="note">Note</Label>
+                        <Label htmlFor="shortNote">Short Note</Label>
                         <Textarea
-                            id="note"
-                            value={draft.note}
+                            id="shortNote"
+                            value={draft.shortNote}
                             onChange={event =>
                                 setDraft(current => ({
                                     ...current,
-                                    note: event.target.value
+                                    shortNote: event.target.value
                                 }))
                             }
-                            placeholder="Brief description of the apartment..."
+                            placeholder="Brief description..."
+                            rows={2}
+                        />
+                    </div>
+
+                    <div className="flex flex-col gap-2">
+                        <Label htmlFor="detailedNote">Detailed Note</Label>
+                        <Textarea
+                            id="detailedNote"
+                            value={draft.detailedNote}
+                            onChange={event =>
+                                setDraft(current => ({
+                                    ...current,
+                                    detailedNote: event.target.value
+                                }))
+                            }
+                            placeholder="Detailed notes..."
                             rows={3}
                         />
                     </div>
 
                     <Separator />
                     <div className="flex flex-col gap-2">
-                        <Label htmlFor="amenities">
-                            Amenities (comma-separated)
-                        </Label>
-                        <Input
-                            id="amenities"
-                            value={draft.amenities}
-                            onChange={event =>
-                                setDraft(current => ({
-                                    ...current,
-                                    amenities: event.target.value
-                                }))
-                            }
-                            placeholder="Doorman, Laundry, Pets, Elevator"
-                        />
-                    </div>
-
-                    <Separator />
-                    <div className="flex items-center gap-2">
-                        <Checkbox
-                            id="selected"
-                            checked={draft.selected}
-                            onCheckedChange={checked =>
-                                setDraft(current => ({
-                                    ...current,
-                                    selected: !!checked
-                                }))
-                            }
-                        />
-                        <Label htmlFor="selected" className="text-sm">
-                            Select this apartment for comparison
-                        </Label>
+                        <Label>Features</Label>
+                        <div className="grid grid-cols-2 gap-3">
+                            {(
+                                [
+                                    ["elevator", "Elevator"],
+                                    ["doorman", "Doorman"],
+                                    ["liveInSuper", "Live-in Super"],
+                                    ["dishwasher", "Dishwasher"]
+                                ] as const
+                            ).map(([key, label]) => (
+                                <div key={key} className="flex flex-col gap-1">
+                                    <Label className="text-xs">{label}</Label>
+                                    <Select
+                                        value={draft[key]}
+                                        onValueChange={value =>
+                                            setDraft(current => ({
+                                                ...current,
+                                                [key]: value as FeatureValue
+                                            }))
+                                        }
+                                    >
+                                        <SelectTrigger className="h-8">
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="yes">
+                                                Yes
+                                            </SelectItem>
+                                            <SelectItem value="no">
+                                                No
+                                            </SelectItem>
+                                            <SelectItem value="unknown">
+                                                Unknown
+                                            </SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            ))}
+                            <div className="flex flex-col gap-1">
+                                <Label className="text-xs">Laundry</Label>
+                                <Select
+                                    value={draft.laundry}
+                                    onValueChange={value =>
+                                        setDraft(current => ({
+                                            ...current,
+                                            laundry: value
+                                        }))
+                                    }
+                                >
+                                    <SelectTrigger className="h-8">
+                                        <SelectValue />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectItem value="in_unit">
+                                            In Unit
+                                        </SelectItem>
+                                        <SelectItem value="in_building">
+                                            In Building
+                                        </SelectItem>
+                                        <SelectItem value="none">
+                                            None
+                                        </SelectItem>
+                                        <SelectItem value="unknown">
+                                            Unknown
+                                        </SelectItem>
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -624,19 +677,25 @@ function ApartmentEditorForm(props: AddApartmentSheetProps) {
                             ...(mode === "edit" && apartment?.id
                                 ? { id: apartment.id }
                                 : {}),
-                            address: draft.address.trim(),
-                            neighborhood:
-                                draft.neighborhood.trim() || "Unassigned",
-                            rent: Number(draft.rent) || 0,
-                            beds: draft.beds.trim() || "Unknown",
-                            baths: draft.baths.trim() || "Unknown",
-                            sqft: Number(draft.sqft) || 0,
-                            score: Number(draft.score) || 0,
-                            status: draft.status.trim() || "Unspecified",
-                            transit: draft.transit.trim() || "Not set",
-                            note: draft.note.trim(),
-                            amenities: splitAmenities(draft.amenities),
-                            selected: draft.selected
+                            addressInput: draft.addressInput.trim(),
+                            listingUrl: draft.listingUrl.trim(),
+                            rent: Number(draft.rent) || undefined,
+                            bedrooms: Number(draft.bedrooms) || undefined,
+                            bathrooms: Number(draft.bathrooms) || undefined,
+                            squareFeet: Number(draft.squareFeet) || undefined,
+                            workflowStatus: draft.workflowStatus,
+                            shortNote: draft.shortNote.trim() || undefined,
+                            detailedNote:
+                                draft.detailedNote.trim() || undefined,
+                            elevator: draft.elevator,
+                            laundry: draft.laundry as
+                                | "in_unit"
+                                | "in_building"
+                                | "none"
+                                | "unknown",
+                            doorman: draft.doorman,
+                            liveInSuper: draft.liveInSuper,
+                            dishwasher: draft.dishwasher
                         }
 
                         onSaveApartment(nextApartment)
@@ -653,7 +712,6 @@ function ApartmentEditorForm(props: AddApartmentSheetProps) {
 export function AddApartmentSheet(props: AddApartmentSheetProps) {
     const { open, mode, apartment } = props
 
-    // View mode handler — transitions to edit mode inline
     const [internalMode, setInternalMode] = useState<"view" | "edit">(
         mode as "view" | "edit"
     )

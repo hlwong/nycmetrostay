@@ -12,15 +12,15 @@ const GMAPS_BASE = "https://www.google.com/maps"
  * Prefers coordinates (precise pin); falls back to address search query.
  */
 export function buildApartmentMapsUrl(apartment: Apartment): string {
-    const lat = apartment.lat as number | undefined
-    const lng = apartment.lng as number | undefined
+    const lat = apartment.latitude
+    const lng = apartment.longitude
 
     if (lat != null && lng != null && lat !== 0 && lng !== 0) {
         return `${GMAPS_BASE}?q=${lat},${lng}`
     }
 
-    if (apartment.address) {
-        return `${GMAPS_BASE}/search/?api=1&query=${encodeURIComponent(apartment.address)}`
+    if (apartment.addressInput) {
+        return `${GMAPS_BASE}/search/?api=1&query=${encodeURIComponent(apartment.addressInput)}`
     }
 
     return ""
@@ -36,13 +36,13 @@ export function buildCommuteMapsUrl(
 ): string {
     if (!commuteDestination) return ""
 
-    const lat = apartment.lat as number | undefined
-    const lng = apartment.lng as number | undefined
+    const lat = apartment.latitude
+    const lng = apartment.longitude
 
     const origin =
         lat != null && lng != null && lat !== 0 && lng !== 0
             ? `${lat},${lng}`
-            : apartment.address
+            : apartment.addressInput
 
     if (!origin) return ""
 

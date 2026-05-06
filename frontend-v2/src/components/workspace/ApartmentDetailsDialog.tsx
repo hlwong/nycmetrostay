@@ -23,11 +23,25 @@ import { PropertyStatsBar } from "@/components/workspace/PropertyStatsBar"
 import type { Apartment } from "@/types"
 import { buildApartmentMapsUrl } from "@/utils/google-maps-url"
 
+function extractBorough(addressNormalized: string): string {
+    const boroughs = [
+        "Manhattan",
+        "Brooklyn",
+        "Queens",
+        "Bronx",
+        "Staten Island"
+    ]
+    for (const b of boroughs) {
+        if (addressNormalized?.includes(b)) return b
+    }
+    return ""
+}
+
 type ApartmentDetailsDialogProps = {
     open: boolean
     apartment: Apartment | null
     onOpenChange: (open: boolean) => void
-    onFocusApartment: (id: string) => void
+    onFocusApartment: (id: number) => void
 }
 
 function formatRent(value: number) {
@@ -77,25 +91,32 @@ export function ApartmentDetailsDialog({
                                         <div className="flex items-start justify-between gap-3">
                                             <div className="min-w-0 space-y-1">
                                                 <CardDescription>
-                                                    {apartment.neighborhood}
+                                                    {extractBorough(
+                                                        apartment.addressNormalized
+                                                    )}
                                                 </CardDescription>
                                                 <CardTitle className="truncate text-2xl">
-                                                    {apartment.address}
+                                                    {apartment.addressInput}
                                                 </CardTitle>
                                             </div>
                                             <Badge variant="default">
-                                                {apartment.status}
+                                                {apartment.workflowStatus}
                                             </Badge>
                                         </div>
                                         <CardDescription>
-                                            {apartment.transit}
+                                            {apartment.computed
+                                                ?.nearestSubwayMinutes ?? "—"}
+                                            m subway{" · "}
+                                            {apartment.computed
+                                                ?.commuteMinutes ?? "—"}
+                                            m commute
                                         </CardDescription>
                                     </CardHeader>
                                     <CardContent className="grid gap-4 p-4">
                                         <PropertyStatsBar
                                             rent={formatRent(apartment.rent)}
-                                            beds={apartment.beds}
-                                            sqft={apartment.sqft}
+                                            bedrooms={apartment.bedrooms}
+                                            sqft={apartment.squareFeet}
                                         />
 
                                         <div className="grid gap-2 text-sm">
@@ -104,7 +125,7 @@ export function ApartmentDetailsDialog({
                                                     Score
                                                 </span>
                                                 <Badge variant="secondary">
-                                                    {apartment.score}
+                                                    {apartment.searchFitScore}
                                                 </Badge>
                                             </div>
                                             <Separator />
@@ -113,7 +134,7 @@ export function ApartmentDetailsDialog({
                                                     Why it stands out
                                                 </span>
                                                 <p className="text-sm leading-6 text-foreground/90">
-                                                    {apartment.note}
+                                                    {apartment.shortNote}
                                                 </p>
                                             </div>
                                         </div>
@@ -123,16 +144,30 @@ export function ApartmentDetailsDialog({
                                                 Amenities
                                             </span>
                                             <div className="flex flex-wrap gap-2">
-                                                {apartment.amenities.map(
-                                                    amenity => (
+                                                {[
+                                                    apartment.elevator === "yes"
+                                                        ? "Elevator"
+                                                        : null,
+                                                    apartment.laundry !== "none"
+                                                        ? "Laundry"
+                                                        : null,
+                                                    apartment.doorman === "yes"
+                                                        ? "Doorman"
+                                                        : null,
+                                                    apartment.dishwasher ===
+                                                    "yes"
+                                                        ? "Dishwasher"
+                                                        : null
+                                                ]
+                                                    .filter(Boolean)
+                                                    .map(amenity => (
                                                         <Badge
                                                             key={amenity}
                                                             variant="outline"
                                                         >
                                                             {amenity}
                                                         </Badge>
-                                                    )
-                                                )}
+                                                    ))}
                                             </div>
                                         </div>
                                     </CardContent>

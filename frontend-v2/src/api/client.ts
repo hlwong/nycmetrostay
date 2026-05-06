@@ -8,7 +8,6 @@ import {
     readSavedApartments as _readSaved,
     saveAsDemoData as _saveAsDemo
 } from "@/data/mock-apartments"
-import type { Apartment as LegacyApartment } from "@/types"
 import type {
     Apartment,
     ApartmentCreateRequest,
@@ -16,8 +15,9 @@ import type {
     MapDataResponse,
     RefreshRequest,
     RefreshResultItem,
+    ReviewUpdateRequest,
     Scoring
-} from "@/types/backend"
+} from "@/types"
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000"
 
@@ -109,14 +109,15 @@ export async function getApartment(
     return fetchJSON<Apartment>(`${BASE_URL}/api/apartments/${id}`, { signal })
 }
 
-/** Create or update an apartment. POST when isNew=true; PATCH otherwise. */
+/** Create or update an apartment. POST when isNew=true; PATCH with ID otherwise. */
 export async function saveApartment(
     body: ApartmentCreateRequest | ApartmentUpdateRequest,
     isNew = false,
+    id?: number,
     signal?: AbortSignal
-): Promise<APIEnvelope<Apartment>> {
+): Promise<Apartment> {
     if (isNew) {
-        return fetchJSON<APIEnvelope<Apartment>>(`${BASE_URL}/api/apartments`, {
+        return fetchJSON<Apartment>(`${BASE_URL}/api/apartments`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(body),
@@ -124,8 +125,21 @@ export async function saveApartment(
         })
     }
 
-    // PATCH for updates — backend matches by addressInput in the request body
-    return fetchJSON<APIEnvelope<Apartment>>(`${BASE_URL}/api/apartments`, {
+    return fetchJSON<Apartment>(`${BASE_URL}/api/apartments/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal
+    })
+}
+
+/** Review an apartment (ratings + workflow status). */
+export async function reviewApartment(
+    id: number,
+    body: ReviewUpdateRequest,
+    signal?: AbortSignal
+): Promise<Apartment> {
+    return fetchJSON<Apartment>(`${BASE_URL}/api/apartments/${id}/review`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -138,16 +152,13 @@ export async function refreshApartment(
     id: number,
     domains: RefreshRequest["domains"],
     signal?: AbortSignal
-): Promise<APIEnvelope<Partial<Apartment>>> {
-    return fetchJSON<APIEnvelope<Partial<Apartment>>>(
-        `${BASE_URL}/api/apartments/${id}/refresh`,
-        {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ domains }),
-            signal
-        }
-    )
+): Promise<Apartment> {
+    return fetchJSON<Apartment>(`${BASE_URL}/api/apartments/${id}/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ domains }),
+        signal
+    })
 }
 
 /** Refresh derived data for multiple apartments in batch. */
@@ -183,10 +194,8 @@ export async function fetchMapData(
 // =============================================================================
 
 /** Load saved scoring config from the backend. */
-export async function loadScoring(
-    signal?: AbortSignal
-): Promise<APIEnvelope<Scoring>> {
-    return fetchJSON<APIEnvelope<Scoring>>(`${BASE_URL}/api/scoring`, {
+export async function loadScoring(signal?: AbortSignal): Promise<Scoring> {
+    return fetchJSON<Scoring>(`${BASE_URL}/api/scoring`, {
         method: "GET",
         signal
     })
@@ -233,12 +242,15 @@ export async function loadApartments(
     try {
         const data = await fetchApartments(signal)
         // Secondary cache: persist API response to localStorage for offline use
-        _saveAsDemo(data as unknown as LegacyApartment[])
+        _saveAsDemo(data as unknown[] as Parameters<typeof _saveAsDemo>[0])
         return { apartments: data, source: "api" }
     } catch {
         // Fallback to demo data from localStorage
         const fallback = _readSaved()
-        return { apartments: fallback as unknown as Apartment[], source: "demo" }
+        return {
+            apartments: fallback as unknown as Apartment[],
+            source: "demo"
+        }
     }
 }
 
@@ -247,8 +259,8 @@ export async function loadScoringWithFallback(
     signal?: AbortSignal
 ): Promise<{ scoring: Scoring; source: "api" | "local" }> {
     try {
-        const result = await loadScoring(signal)
-        return { scoring: result as unknown as Scoring, source: "api" }
+        const scoring = await loadScoring(signal)
+        return { scoring, source: "api" }
     } catch {
         return { scoring: getDefaultScoring(), source: "local" }
     }
@@ -258,14 +270,15 @@ export async function loadScoringWithFallback(
 export async function saveApartmentWithResult(
     body: ApartmentCreateRequest | ApartmentUpdateRequest,
     isNew = false,
+    id?: number,
     signal?: AbortSignal
-): Promise<{ apartment: Partial<Apartment>; source: "api" | "demo" }> {
+): Promise<{ apartment: Apartment; source: "api" | "demo" }> {
     try {
-        const result = await saveApartment(body, isNew, signal)
-        return { apartment: result as unknown as Partial<Apartment>, source: "api" }
+        const result = await saveApartment(body, isNew, id, signal)
+        return { apartment: result, source: "api" }
     } catch {
         // Return the optimistic copy for caller to decide rollback
-        return { apartment: body as Partial<Apartment>, source: "demo" }
+        return { apartment: body as unknown as Apartment, source: "demo" }
     }
 }
 

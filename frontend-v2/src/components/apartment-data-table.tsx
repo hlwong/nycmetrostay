@@ -44,7 +44,7 @@ import {
     TableRow
 } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
-import type { Apartment } from "@/types"
+import type { Apartment, WorkflowStatus } from "@/types"
 
 function formatRent(value: number) {
     return new Intl.NumberFormat("en-US", {
@@ -54,7 +54,49 @@ function formatRent(value: number) {
     }).format(value)
 }
 
-function limitCompareSelection(ids: string[]) {
+function formatBedrooms(bedrooms: number): string {
+    if (bedrooms === 0) return "Studio"
+    if (bedrooms === 1) return "1BR"
+    return `${bedrooms}BR`
+}
+
+function formatTransit(apartment: Apartment): string {
+    const subway = apartment.computed?.nearestSubwayMinutes
+    const commute = apartment.computed?.commuteMinutes
+    if (subway != null && commute != null) {
+        return `${subway}m subway / ${commute}m commute`
+    }
+    if (subway != null) return `${subway}m subway`
+    if (commute != null) return `${commute}m commute`
+    return "—"
+}
+
+function extractBorough(addressNormalized: string): string {
+    const boroughs = [
+        "Manhattan",
+        "Brooklyn",
+        "Queens",
+        "Bronx",
+        "Staten Island"
+    ]
+    for (const b of boroughs) {
+        if (addressNormalized?.includes(b)) return b
+    }
+    return ""
+}
+
+const WORKFLOW_BADGE: Record<
+    WorkflowStatus,
+    { label: string; variant: "default" | "secondary" | "outline" }
+> = {
+    new: { label: "New", variant: "outline" },
+    maybe: { label: "Maybe", variant: "secondary" },
+    toured: { label: "Toured", variant: "secondary" },
+    shortlist: { label: "Shortlist", variant: "default" },
+    rejected: { label: "Rejected", variant: "outline" }
+}
+
+function limitCompareSelection(ids: number[]) {
     return Array.from(new Set(ids)).slice(-3)
 }
 
@@ -114,16 +156,16 @@ export function ApartmentDataTable({
     onPaginationChange
 }: {
     data: Apartment[]
-    selectedId: string | null
-    compareSelectedIds: string[]
-    onCompareSelectedIdsChange: (ids: string[]) => void
-    onSelect: (id: string) => void
+    selectedId: number | null
+    compareSelectedIds: number[]
+    onCompareSelectedIdsChange: (ids: number[]) => void
+    onSelect: (id: number) => void
     onCompare: () => void
     canCompare: boolean
     onAddApartment: (trigger?: HTMLElement) => void
     onEditApartment: (trigger?: HTMLElement) => void
     canEditApartment: boolean
-    onOpenDetails: (id: string) => void
+    onOpenDetails: (id: number) => void
     dockOpen: boolean
     pagination?: {
         pageIndex: number
@@ -177,7 +219,7 @@ export function ApartmentDataTable({
                     const checked = compareSelectedIds.includes(row.original.id)
                     return (
                         <Checkbox
-                            aria-label={`Select ${row.original.address} for compare`}
+                            aria-label={`Select ${row.original.addressInput} for compare`}
                             checked={checked}
                             onCheckedChange={nextChecked => {
                                 onCompareSelectedIdsChange(
@@ -196,19 +238,38 @@ export function ApartmentDataTable({
                 }
             },
             {
-                accessorKey: "address",
+                accessorKey: "addressInput",
                 header: "Apartment",
                 enableSorting: false,
-                cell: ({ row }) => (
-                    <div className="space-y-1">
-                        <div className="font-medium">
-                            {row.original.address}
+                cell: ({ row }) => {
+                    const borough = extractBorough(
+                        row.original.addressNormalized
+                    )
+                    return (
+                        <div className="space-y-1">
+                            <div className="font-medium">
+                                {row.original.addressInput}
+                            </div>
+                            {borough && (
+                                <div className="text-xs text-muted-foreground">
+                                    {borough}
+                                </div>
+                            )}
                         </div>
-                        <div className="text-xs text-muted-foreground">
-                            {row.original.neighborhood}
-                        </div>
-                    </div>
-                )
+                    )
+                }
+            },
+            {
+                accessorKey: "workflowStatus",
+                header: "Status",
+                sortingFn: (rowA: Row<Apartment>, rowB: Row<Apartment>) =>
+                    rowA.original.workflowStatus.localeCompare(
+                        rowB.original.workflowStatus
+                    ),
+                cell: ({ row }) => {
+                    const badge = WORKFLOW_BADGE[row.original.workflowStatus]
+                    return <Badge variant={badge.variant}>{badge.label}</Badge>
+                }
             },
             {
                 accessorKey: "rent",
@@ -218,45 +279,49 @@ export function ApartmentDataTable({
                 cell: ({ row }) => formatRent(row.original.rent)
             },
             {
-                accessorKey: "beds",
+                accessorKey: "bedrooms",
                 header: "Beds",
-                sortingFn: (rowA: Row<Apartment>, rowB: Row<Apartment>) => {
-                    const a = rowA.original.beds
-                    const b = rowB.original.beds
-                    const scoreA = a.includes("Studio")
-                        ? 0
-                        : a.includes("1")
-                          ? 1
-                          : a.includes("2")
-                            ? 2
-                            : 3
-                    const scoreB = b.includes("Studio")
-                        ? 0
-                        : b.includes("1")
-                          ? 1
-                          : b.includes("2")
-                            ? 2
-                            : 3
-                    return scoreA - scoreB
-                }
+                sortingFn: (rowA: Row<Apartment>, rowB: Row<Apartment>) =>
+                    rowA.original.bedrooms - rowB.original.bedrooms,
+                cell: ({ row }) => formatBedrooms(row.original.bedrooms)
             },
             {
-                accessorKey: "baths",
-                header: "Baths"
+                accessorKey: "bathrooms",
+                header: "Baths",
+                sortingFn: (rowA: Row<Apartment>, rowB: Row<Apartment>) =>
+                    rowA.original.bathrooms - rowB.original.bathrooms
             },
             {
-                accessorKey: "sqft",
+                accessorKey: "squareFeet",
                 header: "Sqft",
                 sortingFn: (rowA: Row<Apartment>, rowB: Row<Apartment>) =>
-                    rowA.original.sqft - rowB.original.sqft
+                    rowA.original.squareFeet - rowB.original.squareFeet
             },
             {
-                accessorKey: "score",
+                id: "transit",
+                header: "Transit",
+                enableSorting: false,
+                cell: ({ row }) => (
+                    <span className="text-xs text-muted-foreground">
+                        {formatTransit(row.original)}
+                    </span>
+                )
+            },
+            {
+                accessorKey: "searchFitScore",
                 header: "Score",
                 sortingFn: (rowA: Row<Apartment>, rowB: Row<Apartment>) =>
-                    rowA.original.score - rowB.original.score,
+                    (rowA.original.finalDecisionScore ??
+                        rowA.original.searchFitScore ??
+                        0) -
+                    (rowB.original.finalDecisionScore ??
+                        rowB.original.searchFitScore ??
+                        0),
                 cell: ({ row }) => (
-                    <Badge variant="secondary">{row.original.score}</Badge>
+                    <Badge variant="secondary">
+                        {row.original.finalDecisionScore ??
+                            row.original.searchFitScore}
+                    </Badge>
                 )
             }
         ],
@@ -270,13 +335,14 @@ export function ApartmentDataTable({
             sorting,
             ...(pagination != null && { pagination })
         },
-        getRowId: row => row.id,
+        getRowId: row => String(row.id),
         onSortingChange: setSorting,
         onPaginationChange: pagination != null ? onPaginationChange : undefined,
         getCoreRowModel: getCoreRowModel(),
         getPaginationRowModel: getPaginationRowModel(),
         getSortedRowModel: getSortedRowModel(),
         initialState: {
+            sorting: [{ id: "searchFitScore", desc: true }],
             pagination: {
                 pageSize: 5
             }

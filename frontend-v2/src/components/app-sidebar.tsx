@@ -106,7 +106,7 @@ export function AppSidebar({
                             id="workspace-search"
                             name="workspace-search"
                             autoComplete="off"
-                            placeholder="Address, neighborhood, or building"
+                            placeholder="Address or building"
                             value={searchQuery}
                             onChange={event =>
                                 onSearchQueryChange(event.target.value)
@@ -128,17 +128,17 @@ export function AppSidebar({
                             <SelectContent>
                                 <SelectGroup>
                                     <SelectLabel>Sort</SelectLabel>
-                                    <SelectItem value="featured">
-                                        Featured first
+                                    <SelectItem value="final-score">
+                                        Final Score
+                                    </SelectItem>
+                                    <SelectItem value="search-score">
+                                        Search Score
                                     </SelectItem>
                                     <SelectItem value="price-low">
                                         Price: low to high
                                     </SelectItem>
                                     <SelectItem value="price-high">
                                         Price: high to low
-                                    </SelectItem>
-                                    <SelectItem value="score">
-                                        Match score
                                     </SelectItem>
                                 </SelectGroup>
                             </SelectContent>
@@ -229,8 +229,8 @@ export function AppSidebar({
                                         {[
                                             "Laundry",
                                             "Elevator",
-                                            "Pets",
-                                            "Doorman"
+                                            "Doorman",
+                                            "Dishwasher"
                                         ].map(label => (
                                             <div
                                                 key={label}
@@ -263,30 +263,28 @@ export function AppSidebar({
                                 </AccordionTrigger>
                                 <AccordionContent className="px-0">
                                     <div className="flex flex-col gap-2 pb-4">
-                                        {[
-                                            "Under 10 min to subway",
-                                            "Walkable neighborhood",
-                                            "Express access"
-                                        ].map(label => (
-                                            <div
-                                                key={label}
-                                                className="flex items-center gap-3 rounded-xl border border-sidebar-border/60 bg-sidebar px-3 py-2 text-sm"
-                                            >
-                                                <Checkbox
-                                                    aria-label={`checkbox, ${label}`}
-                                                    checked={selectedTransitFilters.includes(
-                                                        label
-                                                    )}
-                                                    onCheckedChange={checked =>
-                                                        onTransitToggle(
-                                                            label,
-                                                            checked === true
-                                                        )
-                                                    }
-                                                />
-                                                <span>{label}</span>
-                                            </div>
-                                        ))}
+                                        {["Under 10 min to subway"].map(
+                                            label => (
+                                                <div
+                                                    key={label}
+                                                    className="flex items-center gap-3 rounded-xl border border-sidebar-border/60 bg-sidebar px-3 py-2 text-sm"
+                                                >
+                                                    <Checkbox
+                                                        aria-label={`checkbox, ${label}`}
+                                                        checked={selectedTransitFilters.includes(
+                                                            label
+                                                        )}
+                                                        onCheckedChange={checked =>
+                                                            onTransitToggle(
+                                                                label,
+                                                                checked === true
+                                                            )
+                                                        }
+                                                    />
+                                                    <span>{label}</span>
+                                                </div>
+                                            )
+                                        )}
                                     </div>
                                 </AccordionContent>
                             </AccordionItem>
@@ -299,12 +297,7 @@ export function AppSidebar({
                                 </AccordionTrigger>
                                 <AccordionContent className="px-0">
                                     <div className="flex flex-col gap-2 pb-4">
-                                        {[
-                                            "Walk-ups",
-                                            "No fee only",
-                                            "Short lease",
-                                            "Pets required"
-                                        ].map(label => (
+                                        {["Walk-ups"].map(label => (
                                             <div
                                                 key={label}
                                                 className="flex items-center gap-3 rounded-xl border border-sidebar-border/60 bg-sidebar px-3 py-2 text-sm"

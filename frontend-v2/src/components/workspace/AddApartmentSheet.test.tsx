@@ -1,16 +1,22 @@
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
+import { createMockApartment } from "@/test-utils/mockApartment"
 import { AddApartmentSheet } from "./AddApartmentSheet"
-import type { Apartment } from "@/types"
 
-const mockApt: Apartment = {
-    id: "apt-1", address: "201 W 72nd St", neighborhood: "Upper West Side",
-    lat: 40.7789, lng: -73.9815, rent: 4650, beds: "1 bed", baths: "1 bath",
-    sqft: 720, score: 94, transit: "4 min to 72 St", status: "Active",
-    note: "Great building.", amenities: ["Doorman", "Laundry"],
-    selected: false, nearbyPOIs: [],
-}
+const mockApt = createMockApartment({
+    id: 1,
+    addressInput: "201 W 72nd St",
+    addressNormalized: "201 West 72nd Street, Manhattan, New York, NY 10023",
+    rent: 4650,
+    bedrooms: 1,
+    bathrooms: 1,
+    squareFeet: 720,
+    searchFitScore: 94,
+    shortNote: "Great building.",
+    doorman: "yes",
+    laundry: "in_unit"
+})
 
 describe("AddApartmentSheet", () => {
     it("renders create mode form fields", () => {
@@ -24,9 +30,10 @@ describe("AddApartmentSheet", () => {
                 onSaveApartment={vi.fn()}
             />
         )
-        expect(screen.getByRole("heading", { name: "Add apartment" })).toBeInTheDocument()
+        expect(
+            screen.getByRole("heading", { name: "Add apartment" })
+        ).toBeInTheDocument()
         expect(screen.getByLabelText("Address")).toBeInTheDocument()
-        expect(screen.getByLabelText("Neighborhood")).toBeInTheDocument()
         expect(screen.getByText("Cancel")).toBeInTheDocument()
     })
 
@@ -41,7 +48,9 @@ describe("AddApartmentSheet", () => {
                 onSaveApartment={vi.fn()}
             />
         )
-        const addressInput = screen.getByLabelText("Address") as HTMLInputElement
+        const addressInput = screen.getByLabelText(
+            "Address"
+        ) as HTMLInputElement
         expect(addressInput.value).toBe("201 W 72nd St")
     })
 
@@ -76,11 +85,13 @@ describe("AddApartmentSheet", () => {
         const addressInput = screen.getByLabelText("Address")
         await userEvent.type(addressInput, "155 Mercer St")
 
-        await userEvent.click(screen.getByRole("button", { name: /Add apartment/i }))
+        await userEvent.click(
+            screen.getByRole("button", { name: /Add apartment/i })
+        )
 
         await waitFor(() => {
             expect(onSave).toHaveBeenCalledWith(
-                expect.objectContaining({ address: "155 Mercer St" })
+                expect.objectContaining({ addressInput: "155 Mercer St" })
             )
         })
     })

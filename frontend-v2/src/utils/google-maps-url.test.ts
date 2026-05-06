@@ -7,20 +7,70 @@ import {
 
 function makeApartment(overrides: Partial<Apartment> = {}): Apartment {
     return {
-        id: "test-1",
-        address: "201 W 72nd St",
-        neighborhood: "Upper West Side",
+        id: 1,
+        addressInput: "201 W 72nd St",
+        addressNormalized:
+            "201 West 72nd Street, Manhattan, New York, NY 10023",
+        listingUrl: "",
+        sourceName: "",
+        sourceListingId: "",
         rent: 4650,
-        beds: "1 bed",
-        baths: "1 bath",
-        sqft: 720,
-        score: 94,
-        status: "Top match",
-        transit: "4 min to 72 St",
-        note: "",
-        amenities: [],
-        lat: 40.7789,
-        lng: -73.9815,
+        bedrooms: 1,
+        bathrooms: 1,
+        squareFeet: 720,
+        elevator: "unknown",
+        laundry: "unknown",
+        doorman: "unknown",
+        liveInSuper: "unknown",
+        dishwasher: "unknown",
+        latitude: 40.7789,
+        longitude: -73.9815,
+        vendorPayloadJSON: "{}",
+        geocodePayloadJSON: "{}",
+        commutePayloadJSON: "{}",
+        routePolylineJSON: "{}",
+        subwayPayloadJSON: "{}",
+        poiPayloadJSON: "{}",
+        subwayScoringPayloadJSON: "{}",
+        poiScoringPayloadJSON: "{}",
+        poiDisplayPayloadJSON: "{}",
+        workflowStatus: "new",
+        positiveTags: [],
+        warningTags: [],
+        shortNote: "",
+        detailedNote: "",
+        layoutSpaceRating: 0,
+        buildingCommonRating: 0,
+        streetNoiseRating: 0,
+        valueAfterSeeingRating: 0,
+        mustHaveState: "unresolved",
+        confidence: "medium",
+        searchFitScore: 94,
+        locationFit: 0,
+        apartmentSpecFit: 0,
+        computed: {
+            commutePoints: 0,
+            subwayPoints: 0,
+            essentialsPoints: 0,
+            commuteMinutes: 0,
+            nearestSubwayMinutes: 4,
+            withinTenMinSubway: true,
+            nearbyLinesCount: 0,
+            nearestGroceryMinutes: 0,
+            nearestPharmacyMinutes: 0,
+            essentialsNearbyCount: 0,
+            displayContextStale: false,
+            budgetPoints: 0,
+            bedroomPoints: 0,
+            bathroomPoints: 0,
+            squareFootagePoints: 0,
+            elevatorPoints: 0,
+            laundryPoints: 0,
+            dishwasherPoints: 0,
+            doormanPoints: 0,
+            liveInSuperPoints: 0,
+            poiContext: { radiusMiles: 1, counts: {}, nearestMinutes: {} }
+        },
         ...overrides
     }
 }
@@ -33,7 +83,7 @@ describe("buildApartmentMapsUrl", () => {
     })
 
     it("falls back to address when coordinates are zero", () => {
-        const apt = makeApartment({ lat: 0, lng: 0 })
+        const apt = makeApartment({ latitude: 0, longitude: 0 })
         const url = buildApartmentMapsUrl(apt)
         expect(url).toContain("google.com/maps/search/")
         expect(url).toContain("201%20W%2072nd%20St")
@@ -41,8 +91,8 @@ describe("buildApartmentMapsUrl", () => {
 
     it("falls back to address when coordinates are missing", () => {
         const apt = makeApartment({
-            lat: undefined as unknown as number,
-            lng: undefined as unknown as number
+            latitude: undefined as unknown as number,
+            longitude: undefined as unknown as number
         })
         const url = buildApartmentMapsUrl(apt)
         expect(url).toContain("google.com/maps/search/")
@@ -50,9 +100,9 @@ describe("buildApartmentMapsUrl", () => {
 
     it("returns empty string when no address or coordinates", () => {
         const apt = makeApartment({
-            address: "",
-            lat: 0,
-            lng: 0
+            addressInput: "",
+            latitude: 0,
+            longitude: 0
         })
         const url = buildApartmentMapsUrl(apt)
         expect(url).toBe("")
@@ -70,7 +120,7 @@ describe("buildCommuteMapsUrl", () => {
     })
 
     it("falls back to address origin when coordinates are zero", () => {
-        const apt = makeApartment({ lat: 0, lng: 0 })
+        const apt = makeApartment({ latitude: 0, longitude: 0 })
         const url = buildCommuteMapsUrl(apt, "Grand Central")
         expect(url).toContain("origin=201%20W%2072nd%20St")
     })
@@ -83,9 +133,9 @@ describe("buildCommuteMapsUrl", () => {
 
     it("returns empty string when both coordinates and address are missing", () => {
         const apt = makeApartment({
-            address: "",
-            lat: 0,
-            lng: 0
+            addressInput: "",
+            latitude: 0,
+            longitude: 0
         })
         const url = buildCommuteMapsUrl(apt, "Grand Central")
         expect(url).toBe("")

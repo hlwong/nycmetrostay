@@ -36,13 +36,22 @@ describe("PinScoreDial", () => {
     })
 
     it("hides plus indicator when not visible even at high zoom", () => {
-        render(<PinScoreDial score={85} plusIndicatorVisible={false} zoom={15} />)
+        render(
+            <PinScoreDial score={85} plusIndicatorVisible={false} zoom={15} />
+        )
         expect(screen.queryByRole("button")).not.toBeInTheDocument()
     })
 
     it("calls onPlusClick when plus button clicked", async () => {
         const onClick = vi.fn()
-        render(<PinScoreDial score={85} plusIndicatorVisible zoom={15} onPlusClick={onClick} />)
+        render(
+            <PinScoreDial
+                score={85}
+                plusIndicatorVisible
+                zoom={15}
+                onPlusClick={onClick}
+            />
+        )
         await userEvent.click(screen.getByRole("button"))
         expect(onClick).toHaveBeenCalledOnce()
     })

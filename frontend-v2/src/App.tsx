@@ -13,7 +13,7 @@ import { ApartmentDetailsDialog } from "@/components/workspace/ApartmentDetailsD
 import { CompareSheet } from "@/components/workspace/CompareSheet"
 import { initialApartments } from "@/data/mock-apartments"
 import { useWorkspaceFilters } from "@/hooks/useWorkspaceFilters"
-import type { Apartment, ApartmentInput } from "@/types"
+import type { Apartment, ApartmentInput, SortFilter } from "@/types"
 
 function formatRent(value: number) {
     return new Intl.NumberFormat("en-US", {
@@ -27,7 +27,7 @@ function uniqueApartments(apartments: Apartment[]) {
     return Array.from(new Map(apartments.map(a => [a.id, a])).values())
 }
 
-function limitCompareSelection(ids: string[]) {
+function limitCompareSelection(ids: number[]) {
     return Array.from(new Set(ids)).slice(-3)
 }
 
@@ -69,10 +69,10 @@ function App() {
     // T5.1: Direct hook invocation — no pre-loaded argument (hook fetches itself)
     const workspace = useWorkspaceFilters(initialApartments)
 
-    const [selectedId, setSelectedId] = useState<string | null>(null)
+    const [selectedId, setSelectedId] = useState<number | null>(null)
     const [compareOpen, setCompareOpen] = useState(false)
     const [detailsOpen, setDetailsOpen] = useState(false)
-    const [detailsApartmentId, setDetailsApartmentId] = useState<string | null>(
+    const [detailsApartmentId, setDetailsApartmentId] = useState<number | null>(
         null
     )
     const [apartmentSheetOpen, setApartmentSheetOpen] = useState(false)
@@ -83,7 +83,7 @@ function App() {
         useState<Apartment | null>(null)
     const apartmentSheetReturnFocusRef = useRef<HTMLElement | null>(null)
     const [tableDockOpen, setTableDockOpen] = useState(true)
-    const [compareSelectedIds, setCompareSelectedIds] = useState<string[]>([])
+    const [compareSelectedIds, setCompareSelectedIds] = useState<number[]>([])
     const [pinsVisible, setPinsVisible] = useState(true)
     const [mapFocusMode, setMapFocusMode] = useState<"selected" | "filtered">(
         "selected"
@@ -155,9 +155,7 @@ function App() {
     }
 
     function handleSortChange(value: string) {
-        workspace.actions.setSort(
-            value as "featured" | "price-low" | "price-high" | "score"
-        )
+        workspace.actions.setSort(value as SortFilter)
         setMapFocusMode("filtered")
     }
 
@@ -200,18 +198,19 @@ function App() {
         setMapFocusMode("filtered")
     }
 
-    function handleCompareSelectedIdsChange(ids: string[]) {
+    function handleCompareSelectedIdsChange(ids: number[]) {
         setCompareSelectedIds(limitCompareSelection(ids))
     }
 
     // --- Apartment CRUD handlers (T4.1: now using hook's saveApartment) ---
 
-    // G6/G7: Async save with rollback — toasts reflect actual API outcome
     async function handleSaveApartment(apartment: ApartmentInput) {
-        const normalizedAddress = apartment.address.trim().toLowerCase()
+        const normalizedAddress = apartment.addressInput.trim().toLowerCase()
         const duplicate = apartmentList.some(current => {
             if (current.id === apartment.id) return false
-            return current.address.trim().toLowerCase() === normalizedAddress
+            return (
+                current.addressInput.trim().toLowerCase() === normalizedAddress
+            )
         })
 
         if (duplicate) {
@@ -219,36 +218,11 @@ function App() {
             return
         }
 
-        const result = await workspace.actions.saveApartment({
-            id: apartment.id,
-            address: apartment.address,
-            neighborhood: apartment.neighborhood,
-            rent: apartment.rent,
-            beds: apartment.beds,
-            baths: apartment.baths,
-            sqft: apartment.sqft,
-            score: apartment.score,
-            status: apartment.status,
-            transit: apartment.transit,
-            note: apartment.note,
-            amenities: apartment.amenities,
-            selected: apartment.selected
-        })
+        const result = await workspace.actions.saveApartment(apartment)
 
         if (!result.success) {
             toast.error(result.error ?? "Failed to save apartment.")
             return
-        }
-
-        // If the saved apartment was marked as selected, switch to it
-        if (apartment.selected) {
-            const newId =
-                apartment.id ??
-                `${apartment.address
-                    .toLowerCase()
-                    .replace(/[^a-z0-9]+/g, "-")
-                    .replace(/^-+|-+$/g, "")}-${Date.now().toString(36)}`
-            setSelectedId(newId)
         }
 
         toast.success(apartment.id ? "Apartment updated." : "Apartment added.")
@@ -283,7 +257,7 @@ function App() {
         toast.success("Filter set saved locally.")
     }
 
-    function openViewMode(apartmentId: string) {
+    function openViewMode(apartmentId: number) {
         const apartment = apartmentList.find(a => a.id === apartmentId)
         if (!apartment) return
         setApartmentSheetTarget(apartment)
@@ -291,7 +265,7 @@ function App() {
         setApartmentSheetOpen(true)
     }
 
-    function openDetails(apartmentId: string) {
+    function openDetails(apartmentId: number) {
         setDetailsApartmentId(apartmentId)
         setDetailsOpen(true)
     }
@@ -299,7 +273,7 @@ function App() {
     function handleRecenter() {
         if (!selectedApartment) return
         setMapFocusMode("selected")
-        toast.success(`Centered on ${selectedApartment.address}`)
+        toast.success(`Centered on ${selectedApartment.addressInput}`)
     }
 
     function handleTogglePins() {
@@ -375,12 +349,14 @@ function App() {
                                 workspace.derived.filteredApartments.length > 0
                                     ? Math.max(
                                           ...workspace.derived.filteredApartments.map(
-                                              a => Number((a as Record<string, unknown>).score) || 0
+                                              a => a.searchFitScore ?? 0
                                           )
                                       )
                                     : 0
                             }
-                            selectedApartment={selectedApartment?.address ?? ""}
+                            selectedApartment={
+                                selectedApartment?.addressInput ?? ""
+                            }
                         />
                     )}
 
@@ -477,7 +453,7 @@ function App() {
                     apartment={apartmentSheetTarget}
                     existingAddresses={apartmentList.map(item => ({
                         id: item.id,
-                        address: item.address
+                        address: item.addressInput
                     }))}
                     onOpenChange={handleApartmentSheetOpenChange}
                     onSaveApartment={handleSaveApartment}

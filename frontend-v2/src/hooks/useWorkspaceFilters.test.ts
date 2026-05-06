@@ -1,25 +1,34 @@
 import { describe, expect, it } from "vitest"
-import type { Apartment, BedroomFilter, SortFilter } from "@/types"
+import type { Apartment, BedroomFilter } from "@/types"
+import { createMockApartment } from "@/test-utils/mockApartment"
 
-// Import the hook and utility functions
-// Note: We test the exposed types and utilities directly since the hook
-// requires React test renderer setup. Core filtering logic is tested via
-// the pure utility functions extracted from the module.
+// Test-local copies of hook filter functions for isolated unit testing,
+// updated to use backend field names.
 
-// Replicate utility functions inline for isolated testing
 function normalizeText(value: string) {
     return value.trim().toLowerCase()
 }
 
-function sortApartments(data: Apartment[], sort: SortFilter): Apartment[] {
+function sortApartments(
+    data: Apartment[],
+    sort: "final-score" | "search-score" | "price-low" | "price-high"
+): Apartment[] {
     const sorted = [...data]
     switch (sort) {
+        case "final-score":
+            return sorted.sort(
+                (a, b) =>
+                    (b.finalDecisionScore ?? b.searchFitScore ?? 0) -
+                    (a.finalDecisionScore ?? a.searchFitScore ?? 0)
+            )
+        case "search-score":
+            return sorted.sort(
+                (a, b) => (b.searchFitScore ?? 0) - (a.searchFitScore ?? 0)
+            )
         case "price-low":
             return sorted.sort((a, b) => a.rent - b.rent)
         case "price-high":
             return sorted.sort((a, b) => b.rent - a.rent)
-        default:
-            return sorted
     }
 }
 
@@ -52,23 +61,20 @@ function matchesSearch(apartment: Apartment, query: string): boolean {
     const normalizedQuery = normalizeText(query)
     if (!normalizedQuery) return true
     return (
-        (apartment.address.toLowerCase().includes(normalizedQuery) ||
-            apartment.neighborhood?.toLowerCase().includes(normalizedQuery)) ??
+        apartment.addressInput.toLowerCase().includes(normalizedQuery) ||
+        apartment.addressNormalized?.toLowerCase().includes(normalizedQuery) ||
         false
     )
 }
 
 function matchesBedrooms(apartment: Apartment, filter: BedroomFilter): boolean {
-    const bedrooms = String(
-        (apartment as Record<string, unknown>).beds ?? apartment.beds
-    ).toLowerCase()
     switch (filter) {
         case "studio":
-            return bedrooms.includes("studio")
+            return apartment.bedrooms === 0
         case "1br":
-            return bedrooms.includes("1")
+            return apartment.bedrooms === 1
         case "2br":
-            return bedrooms.includes("2")
+            return apartment.bedrooms >= 2
         default:
             return true
     }
@@ -76,41 +82,33 @@ function matchesBedrooms(apartment: Apartment, filter: BedroomFilter): boolean {
 
 function matchesAmenities(apartment: Apartment, selected: string[]): boolean {
     if (selected.length === 0) return true
-    const amenities = Array.isArray(
-        (apartment as Record<string, unknown>).amenities
-    )
-        ? (apartment as Record<string, unknown>).amenities
-        : []
-    return selected.every(a =>
-        amenities.some(item => normalizeText(item) === normalizeText(a))
-    )
-}
-
-function parseTransitMinutes(transit: string): number {
-    const match = transit?.match(/(\d+)\s*min/i)
-    return match ? Number(match[1]) : Number.POSITIVE_INFINITY
+    return selected.every(amenity => {
+        switch (amenity) {
+            case "Laundry":
+                return apartment.laundry !== "none"
+            case "Elevator":
+                return apartment.elevator === "yes"
+            case "Doorman":
+                return apartment.doorman === "yes"
+            case "Dishwasher":
+                return apartment.dishwasher === "yes"
+            default:
+                return true
+        }
+    })
 }
 
 function matchesTransitFilters(
     apartment: Apartment,
-    selected: string[]
+    selectedTransitFilters: string[]
 ): boolean {
-    if (selected.length === 0) return true
-    const transit = (apartment as Record<string, unknown>).transit ?? ""
-    const note = (apartment as Record<string, unknown>).note ?? ""
-    return selected.every(filter => {
+    if (selectedTransitFilters.length === 0) return true
+    return selectedTransitFilters.every(filter => {
         switch (filter) {
             case "Under 10 min to subway":
-                return parseTransitMinutes(transit as string) <= 10
-            case "Walkable neighborhood":
                 return (
-                    /walk/i.test(transit as string) ||
-                    /walk/i.test(note as string)
-                )
-            case "Express access":
-                return (
-                    /express/i.test(transit as string) ||
-                    /express/i.test(note as string)
+                    apartment.computed?.nearestSubwayMinutes <= 10 ||
+                    apartment.computed?.withinTenMinSubway === true
                 )
             default:
                 return true
@@ -120,65 +118,25 @@ function matchesTransitFilters(
 
 function matchesExclusionFilters(
     apartment: Apartment,
-    selected: string[]
+    selectedExclusionFilters: string[]
 ): boolean {
-    if (selected.length === 0) return true
-    const amenities = Array.isArray(
-        (apartment as Record<string, unknown>).amenities
-    )
-        ? (apartment as Record<string, unknown>).amenities
-        : []
-    const note = (apartment as Record<string, unknown>).note ?? ""
-    const status = (apartment as Record<string, unknown>).status ?? ""
-    return selected.every(filter => {
+    if (selectedExclusionFilters.length === 0) return true
+    return selectedExclusionFilters.every(filter => {
         switch (filter) {
             case "Walk-ups":
-                return amenities.some(
-                    a => normalizeText(a as string) === "doorman"
-                )
-            case "No fee only":
-                return (
-                    /no fee/i.test(note as string) ||
-                    /no fee/i.test(status as string)
-                )
-            case "Short lease":
-                return /short lease/i.test(note as string)
-            case "Pets required":
-                return amenities.some(
-                    a => normalizeText(a as string) === "pets"
-                )
+                return apartment.doorman !== "yes"
             default:
                 return true
         }
     })
 }
 
-// --- Test data ---
-
-const mockApt = (overrides: Partial<Apartment> = {}): Apartment => ({
-    id: "test-1",
-    address: "123 Test St",
-    neighborhood: "Chelsea",
-    lat: 40.75,
-    lng: -74.0,
-    rent: 3500,
-    beds: "1 bed",
-    baths: "1 bath",
-    sqft: 700,
-    score: 85,
-    transit: "4 min to 14 St",
-    status: "Active",
-    note: "",
-    amenities: ["Doorman", "Laundry"],
-    selected: false,
-    nearbyPOIs: [],
-    ...overrides
-})
+// --- Tests ---
 
 describe("sortApartments", () => {
-    const a1 = mockApt({ id: "a", rent: 1000 })
-    const a2 = mockApt({ id: "b", rent: 3000 })
-    const a3 = mockApt({ id: "c", rent: 2000 })
+    const a1 = createMockApartment({ id: 1, rent: 1000 })
+    const a2 = createMockApartment({ id: 2, rent: 3000 })
+    const a3 = createMockApartment({ id: 3, rent: 2000 })
     const data = [a1, a2, a3]
 
     it("sorts by price low to high", () => {
@@ -191,9 +149,16 @@ describe("sortApartments", () => {
         expect(result.map(a => a.rent)).toEqual([3000, 2000, 1000])
     })
 
-    it("returns original order for 'featured'", () => {
-        const result = sortApartments(data, "featured")
-        expect(result.map(a => a.id)).toEqual(["a", "b", "c"])
+    it("sorts by search score descending", () => {
+        const result = sortApartments(
+            [
+                createMockApartment({ id: 1, searchFitScore: 80 }),
+                createMockApartment({ id: 2, searchFitScore: 90 }),
+                createMockApartment({ id: 3, searchFitScore: 85 })
+            ],
+            "search-score"
+        )
+        expect(result.map(a => a.id)).toEqual([2, 3, 1])
     })
 
     it("does not mutate input", () => {
@@ -207,16 +172,19 @@ describe("getMedianRent", () => {
     it("returns median for odd count", () => {
         expect(
             getMedianRent([
-                mockApt({ rent: 1000 }),
-                mockApt({ rent: 2000 }),
-                mockApt({ rent: 3000 })
+                createMockApartment({ rent: 1000 }),
+                createMockApartment({ rent: 2000 }),
+                createMockApartment({ rent: 3000 })
             ])
         ).toBe(2000)
     })
 
     it("returns median for even count", () => {
         expect(
-            getMedianRent([mockApt({ rent: 1000 }), mockApt({ rent: 3000 })])
+            getMedianRent([
+                createMockApartment({ rent: 1000 }),
+                createMockApartment({ rent: 3000 })
+            ])
         ).toBe(3000)
     })
 
@@ -228,7 +196,10 @@ describe("getMedianRent", () => {
 describe("getPriceBounds", () => {
     it("returns min/max floored and ceiled to 100s", () => {
         expect(
-            getPriceBounds([mockApt({ rent: 3375 }), mockApt({ rent: 4840 })])
+            getPriceBounds([
+                createMockApartment({ rent: 3375 }),
+                createMockApartment({ rent: 4840 })
+            ])
         ).toEqual([3300, 4900])
     })
 
@@ -237,7 +208,9 @@ describe("getPriceBounds", () => {
     })
 
     it("handles single apartment", () => {
-        expect(getPriceBounds([mockApt({ rent: 3500 })])).toEqual([3500, 3500])
+        expect(getPriceBounds([createMockApartment({ rent: 3500 })])).toEqual([
+            3500, 3500
+        ])
     })
 })
 
@@ -268,247 +241,168 @@ describe("clampPriceRange", () => {
 })
 
 describe("matchesSearch", () => {
-    it("matches address substring case-insensitively", () => {
-        expect(matchesSearch(mockApt({ address: "123 Test St" }), "test")).toBe(
-            true
-        )
+    it("matches addressInput substring case-insensitively", () => {
+        expect(
+            matchesSearch(
+                createMockApartment({ addressInput: "123 Test St" }),
+                "test"
+            )
+        ).toBe(true)
     })
 
-    it("matches neighborhood substring", () => {
+    it("matches addressNormalized substring", () => {
         expect(
-            matchesSearch(mockApt({ neighborhood: "Chelsea" }), "chel")
+            matchesSearch(
+                createMockApartment({
+                    addressNormalized: "Chelsea, New York, NY"
+                }),
+                "chel"
+            )
         ).toBe(true)
     })
 
     it("returns true for empty query", () => {
-        expect(matchesSearch(mockApt(), "")).toBe(true)
+        expect(matchesSearch(createMockApartment(), "")).toBe(true)
     })
 
     it("returns true for whitespace-only query", () => {
-        expect(matchesSearch(mockApt(), "   ")).toBe(true)
+        expect(matchesSearch(createMockApartment(), "   ")).toBe(true)
     })
 
     it("returns false for non-matching query", () => {
-        expect(matchesSearch(mockApt(), "brooklyn")).toBe(false)
+        expect(matchesSearch(createMockApartment(), "brooklyn")).toBe(false)
     })
 })
 
 describe("matchesBedrooms", () => {
     it("matches studio filter", () => {
-        expect(matchesBedrooms(mockApt({ beds: "Studio" }), "studio")).toBe(
-            true
-        )
-        expect(matchesBedrooms(mockApt({ beds: "1 bed" }), "studio")).toBe(
-            false
-        )
+        expect(
+            matchesBedrooms(createMockApartment({ bedrooms: 0 }), "studio")
+        ).toBe(true)
+        expect(
+            matchesBedrooms(createMockApartment({ bedrooms: 1 }), "studio")
+        ).toBe(false)
     })
 
     it("matches 1BR filter", () => {
-        expect(matchesBedrooms(mockApt({ beds: "1 bed" }), "1br")).toBe(true)
-        expect(matchesBedrooms(mockApt({ beds: "2 bed" }), "1br")).toBe(false)
+        expect(
+            matchesBedrooms(createMockApartment({ bedrooms: 1 }), "1br")
+        ).toBe(true)
+        expect(
+            matchesBedrooms(createMockApartment({ bedrooms: 2 }), "1br")
+        ).toBe(false)
     })
 
     it("matches 2BR filter", () => {
-        expect(matchesBedrooms(mockApt({ beds: "2 bed" }), "2br")).toBe(true)
+        expect(
+            matchesBedrooms(createMockApartment({ bedrooms: 2 }), "2br")
+        ).toBe(true)
     })
 
     it("all passes all", () => {
-        expect(matchesBedrooms(mockApt({ beds: "Studio" }), "all")).toBe(true)
-        expect(matchesBedrooms(mockApt({ beds: "1 bed" }), "all")).toBe(true)
+        expect(
+            matchesBedrooms(createMockApartment({ bedrooms: 0 }), "all")
+        ).toBe(true)
+        expect(
+            matchesBedrooms(createMockApartment({ bedrooms: 1 }), "all")
+        ).toBe(true)
     })
 })
 
 describe("matchesAmenities", () => {
     it("returns true when no amenities selected", () => {
-        expect(matchesAmenities(mockApt(), [])).toBe(true)
+        expect(matchesAmenities(createMockApartment(), [])).toBe(true)
     })
 
     it("matches single amenity", () => {
         expect(
-            matchesAmenities(mockApt({ amenities: ["Doorman", "Laundry"] }), [
-                "doorman"
-            ])
+            matchesAmenities(
+                createMockApartment({ doorman: "yes", laundry: "in_unit" }),
+                ["Doorman"]
+            )
         ).toBe(true)
     })
 
     it("requires all selected", () => {
         expect(
-            matchesAmenities(mockApt({ amenities: ["Doorman"] }), [
-                "doorman",
-                "laundry"
-            ])
+            matchesAmenities(
+                createMockApartment({ doorman: "yes", laundry: "none" }),
+                ["Doorman", "Laundry"]
+            )
         ).toBe(false)
     })
 
     it("matches all selected", () => {
         expect(
-            matchesAmenities(mockApt({ amenities: ["Doorman", "Laundry"] }), [
-                "doorman",
-                "laundry"
-            ])
-        ).toBe(true)
-    })
-
-    it("returns false when amenities array is missing", () => {
-        expect(
             matchesAmenities(
-                mockApt({ amenities: undefined as unknown as string[] }),
-                ["doorman"]
+                createMockApartment({ doorman: "yes", laundry: "in_unit" }),
+                ["Doorman", "Laundry"]
             )
-        ).toBe(false)
-    })
-})
-
-describe("parseTransitMinutes", () => {
-    it("parses '4 min to 14 St'", () => {
-        expect(parseTransitMinutes("4 min to 14 St")).toBe(4)
-    })
-
-    it("parses '12 min walk'", () => {
-        expect(parseTransitMinutes("12 min walk")).toBe(12)
-    })
-
-    it("returns Infinity for non-matching string", () => {
-        expect(parseTransitMinutes("walkable")).toBe(Number.POSITIVE_INFINITY)
-    })
-
-    it("returns Infinity for empty string", () => {
-        expect(parseTransitMinutes("")).toBe(Number.POSITIVE_INFINITY)
-    })
-
-    it("parses large minutes", () => {
-        expect(parseTransitMinutes("45 min to Penn Station")).toBe(45)
+        ).toBe(true)
     })
 })
 
 describe("matchesTransitFilters", () => {
     it("returns true when no filters selected", () => {
-        expect(matchesTransitFilters(mockApt(), [])).toBe(true)
+        expect(matchesTransitFilters(createMockApartment(), [])).toBe(true)
     })
 
     it("matches Under 10 min to subway", () => {
         expect(
-            matchesTransitFilters(mockApt({ transit: "4 min to 14 St" }), [
-                "Under 10 min to subway"
-            ])
+            matchesTransitFilters(
+                createMockApartment({
+                    computed: {
+                        ...createMockApartment().computed,
+                        nearestSubwayMinutes: 4
+                    }
+                }),
+                ["Under 10 min to subway"]
+            )
         ).toBe(true)
         expect(
-            matchesTransitFilters(mockApt({ transit: "15 min to 14 St" }), [
-                "Under 10 min to subway"
-            ])
+            matchesTransitFilters(
+                createMockApartment({
+                    computed: {
+                        ...createMockApartment().computed,
+                        nearestSubwayMinutes: 15,
+                        withinTenMinSubway: false
+                    }
+                }),
+                ["Under 10 min to subway"]
+            )
         ).toBe(false)
     })
 
-    it("matches Walkable neighborhood from transit", () => {
+    it("unknown filter values are no-ops", () => {
         expect(
-            matchesTransitFilters(mockApt({ transit: "12 min walk" }), [
+            matchesTransitFilters(createMockApartment(), [
                 "Walkable neighborhood"
             ])
-        ).toBe(true)
-    })
-
-    it("matches Walkable neighborhood from note", () => {
-        expect(
-            matchesTransitFilters(
-                mockApt({ transit: "12 min", note: "Walkable area" }),
-                ["Walkable neighborhood"]
-            )
-        ).toBe(true)
-    })
-
-    it("matches Express access", () => {
-        expect(
-            matchesTransitFilters(mockApt({ transit: "Express to midtown" }), [
-                "Express access"
-            ])
-        ).toBe(true)
-    })
-
-    it("requires all filters to match", () => {
-        expect(
-            matchesTransitFilters(
-                mockApt({ transit: "4 min to 14 St", note: "Express line" }),
-                ["Under 10 min to subway", "Express access"]
-            )
         ).toBe(true)
     })
 })
 
 describe("matchesExclusionFilters", () => {
     it("returns true when no filters selected", () => {
-        expect(matchesExclusionFilters(mockApt(), [])).toBe(true)
+        expect(matchesExclusionFilters(createMockApartment(), [])).toBe(true)
     })
 
-    it("Walk-ups requires Doorman amenity", () => {
+    it("Walk-ups matches apartments without doorman", () => {
         expect(
-            matchesExclusionFilters(mockApt({ amenities: ["Doorman"] }), [
+            matchesExclusionFilters(createMockApartment({ doorman: "no" }), [
                 "Walk-ups"
             ])
         ).toBe(true)
         expect(
-            matchesExclusionFilters(mockApt({ amenities: ["Laundry"] }), [
+            matchesExclusionFilters(createMockApartment({ doorman: "yes" }), [
                 "Walk-ups"
             ])
         ).toBe(false)
     })
 
-    it("No fee only matches note", () => {
+    it("unknown filter values are no-ops", () => {
         expect(
-            matchesExclusionFilters(mockApt({ note: "No fee rental" }), [
-                "No fee only"
-            ])
-        ).toBe(true)
-        expect(
-            matchesExclusionFilters(mockApt({ note: "Broker fee applies" }), [
-                "No fee only"
-            ])
-        ).toBe(false)
-    })
-
-    it("No fee only matches status", () => {
-        expect(
-            matchesExclusionFilters(mockApt({ status: "No fee" }), [
-                "No fee only"
-            ])
-        ).toBe(true)
-    })
-
-    it("Short lease matches note", () => {
-        expect(
-            matchesExclusionFilters(
-                mockApt({ note: "Short lease available" }),
-                ["Short lease"]
-            )
-        ).toBe(true)
-        expect(
-            matchesExclusionFilters(mockApt({ note: "12 month lease" }), [
-                "Short lease"
-            ])
-        ).toBe(false)
-    })
-
-    it("Pets required matches amenity", () => {
-        expect(
-            matchesExclusionFilters(mockApt({ amenities: ["Pets"] }), [
-                "Pets required"
-            ])
-        ).toBe(true)
-        expect(
-            matchesExclusionFilters(mockApt({ amenities: ["Doorman"] }), [
-                "Pets required"
-            ])
-        ).toBe(false)
-    })
-
-    it("requires all filters to match", () => {
-        expect(
-            matchesExclusionFilters(
-                mockApt({
-                    amenities: ["Doorman", "Pets"],
-                    note: "No fee, short lease OK"
-                }),
-                ["Walk-ups", "No fee only", "Pets required", "Short lease"]
-            )
+            matchesExclusionFilters(createMockApartment(), ["No fee only"])
         ).toBe(true)
     })
 })

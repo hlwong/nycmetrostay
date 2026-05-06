@@ -1,5 +1,5 @@
-import { http, HttpResponse } from "msw"
-import { describe, expect, it, vi, beforeAll, beforeEach, afterEach, afterAll } from "vitest"
+import { HttpResponse, http } from "msw"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { server } from "@/mocks/server"
 
 beforeAll(() => server.listen())
@@ -7,15 +7,16 @@ afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 
 import {
-    loadApartments,
     fetchApartments,
-    loadScoringWithFallback,
-    saveScoring,
     fetchMapData,
+    getDefaultScoring,
+    loadApartments,
+    loadScoringWithFallback,
     refreshBatch,
     saveApartmentWithResult,
-    getDefaultScoring,
+    saveScoring
 } from "@/api/client"
+import type { RefreshDomain } from "@/types"
 
 // --- Direct MSW smoke test ---
 
@@ -51,7 +52,7 @@ describe("fetchApartments", () => {
         server.use(
             http.get("http://localhost:8000/api/apartments", () => {
                 return new HttpResponse("error", { status: 500 })
-            }),
+            })
         )
         await expect(fetchApartments()).rejects.toMatchObject({ status: 500 })
     })
@@ -70,7 +71,7 @@ describe("loadApartments", () => {
         server.use(
             http.get("http://localhost:8000/api/apartments", () => {
                 return HttpResponse.error()
-            }),
+            })
         )
         const result = await loadApartments()
         expect(result.source).toBe("demo")
@@ -92,7 +93,7 @@ describe("loadScoringWithFallback", () => {
         server.use(
             http.get("http://localhost:8000/api/scoring", () => {
                 return HttpResponse.error()
-            }),
+            })
         )
         const result = await loadScoringWithFallback()
         expect(result.source).toBe("local")
@@ -103,9 +104,8 @@ describe("loadScoringWithFallback", () => {
 
 describe("saveScoring", () => {
     it("sends PUT via MSW", async () => {
-        await expect(
-            saveScoring({ budgetMin: 3000 }),
-        ).resolves.toBeUndefined()
+        const fullScoring = getDefaultScoring()
+        await expect(saveScoring(fullScoring)).resolves.toBeUndefined()
     })
 })
 
@@ -114,15 +114,15 @@ describe("saveScoring", () => {
 describe("fetchMapData", () => {
     it("fetches map data via MSW", async () => {
         const result = await fetchMapData()
-        expect(result.apartments).toBeDefined()
-        expect(result.transitStops).toBeDefined()
+        expect(result.data).toBeDefined()
+        expect(Array.isArray(result.data)).toBe(true)
     })
 
     it("handles 500 error", async () => {
         server.use(
             http.get("http://localhost:8000/api/map-data", () => {
                 return new HttpResponse(null, { status: 500 })
-            }),
+            })
         )
         await expect(fetchMapData()).rejects.toMatchObject({ status: 500 })
     })
@@ -132,9 +132,10 @@ describe("fetchMapData", () => {
 
 describe("refreshBatch", () => {
     it("sends POST with apartment IDs via MSW", async () => {
-        const result = await refreshBatch([1, 2], undefined)
+        const domains: RefreshDomain[] = ["vendor"]
+        const result = await refreshBatch([1, 2], domains)
         expect(Array.isArray(result)).toBe(true)
-        expect(result[0].apartmentId).toBe(1)
+        expect(result[0].id).toBe(1)
     })
 })
 
@@ -144,7 +145,7 @@ describe("saveApartmentWithResult", () => {
     it("creates new apartment via MSW", async () => {
         const result = await saveApartmentWithResult(
             { addressInput: "New Apt", listingUrl: "", rent: 4000 },
-            true,
+            true
         )
         expect(result.source).toBe("api")
         expect(result.apartment).toHaveProperty("addressInput", "New Apt")
@@ -153,7 +154,7 @@ describe("saveApartmentWithResult", () => {
     it("updates existing via MSW", async () => {
         const result = await saveApartmentWithResult(
             { addressInput: "201 W 72nd St", listingUrl: "", rent: 4800 },
-            false,
+            false
         )
         expect(result.source).toBe("api")
     })
@@ -162,11 +163,11 @@ describe("saveApartmentWithResult", () => {
         server.use(
             http.post("http://localhost:8000/api/apartments", () => {
                 return HttpResponse.error()
-            }),
+            })
         )
         const result = await saveApartmentWithResult(
             { addressInput: "Test", listingUrl: "" },
-            true,
+            true
         )
         expect(result.source).toBe("demo")
     })

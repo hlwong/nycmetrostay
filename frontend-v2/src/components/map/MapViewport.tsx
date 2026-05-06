@@ -19,7 +19,7 @@ import {
     MapTooltip
 } from "@/components/ui/map"
 
-import type { NearbyPOI, POICategory } from "@/types"
+import type { Apartment, POIPoint } from "@/types"
 import { PinScoreDial } from "./PinScoreDial"
 import { POILegend } from "./POILegend"
 
@@ -30,9 +30,6 @@ function MapEmptySpaceHandler({
 }) {
     useMapEvents({
         click: e => {
-            // Leaflet propagates click events from child layers (markers) to the map.
-            // If e.propagatedFrom is set, the click was on a marker, not empty space.
-            // We only want to deselect on genuine empty-space clicks.
             if (e.propagatedFrom) return
             onEmptySpaceClick()
         }
@@ -60,12 +57,22 @@ function MapZoomTracker({
     return null
 }
 
-const POI_COLORS: Record<POICategory, string> = {
-    transit: "#3b82f6", // blue-500
-    dining: "#f97316", // orange-500
-    shopping: "#a855f7", // purple-500
-    parks: "#22c55e", // green-500
-    healthcare: "#ef4444" // red-500
+const POI_COLORS: Record<string, string> = {
+    transit: "#3b82f6",
+    subway: "#3b82f6",
+    dining: "#f97316",
+    restaurant: "#f97316",
+    shopping: "#a855f7",
+    supermarket: "#a855f7",
+    pharmacy: "#22c55e",
+    parks: "#22c55e",
+    park: "#22c55e",
+    healthcare: "#ef4444",
+    hospital: "#ef4444"
+}
+
+function getPOIColor(type: string): string {
+    return POI_COLORS[type] ?? "#6b7280"
 }
 
 function formatRent(value: number) {
@@ -76,49 +83,39 @@ function formatRent(value: number) {
     }).format(value)
 }
 
+function formatBedrooms(bedrooms: number): string {
+    if (bedrooms === 0) return "Studio"
+    if (bedrooms === 1) return "1BR"
+    return `${bedrooms}BR`
+}
+
+function extractBorough(addressNormalized: string): string {
+    const boroughs = [
+        "Manhattan",
+        "Brooklyn",
+        "Queens",
+        "Bronx",
+        "Staten Island"
+    ]
+    for (const b of boroughs) {
+        if (addressNormalized?.includes(b)) return b
+    }
+    return ""
+}
+
 type MapViewportProps = {
-    apartment: {
-        id: string
-        address: string
-        neighborhood: string
-        rent: number
-        beds: string
-        baths: string
-        sqft: number
-        score: number
-        status: string
-        transit: string
-        note: string
-        amenities: string[]
-        lat: number
-        lng: number
-        nearbyPOIs?: NearbyPOI[]
-    } | null
-    apartments: Array<{
-        id: string
-        address: string
-        neighborhood: string
-        rent: number
-        beds: string
-        baths: string
-        sqft: number
-        score: number
-        status: string
-        transit: string
-        lat: number
-        lng: number
-        amenities: string[]
-    }>
-    onSelectApartment: (id: string | null) => void
+    apartment: Apartment | null
+    apartments: Apartment[]
+    onSelectApartment: (id: number | null) => void
     pinsVisible: boolean
     onTogglePins: () => void
     onRecenter: () => void
     mapFocusLabel: string
     zoom?: number
-    compareSelectedIds?: string[]
-    onCompareAdd?: (id: string) => void
-    onOpenViewMode?: (id: string) => void
-    selectedApartmentId?: string | null
+    compareSelectedIds?: number[]
+    onCompareAdd?: (id: number) => void
+    onOpenViewMode?: (id: number) => void
+    selectedApartmentId?: number | null
 }
 
 function POICircleMarker({
@@ -126,14 +123,14 @@ function POICircleMarker({
     color,
     showLabel
 }: {
-    poi: NearbyPOI
+    poi: POIPoint
     color: string
     showLabel?: boolean
 }) {
     return (
         <MapMarker
             pane="overlayPane"
-            position={[poi.lat, poi.lng]}
+            position={[poi.latitude, poi.longitude]}
             icon={
                 <div className="flex items-center gap-1">
                     <div
@@ -153,9 +150,9 @@ function POICircleMarker({
                     <span className="font-medium">{poi.name}</span>
                     <span className="text-muted-foreground">
                         {" · "}
-                        {poi.distanceMeters < 1000
-                            ? `${poi.distanceMeters}m`
-                            : `${(poi.distanceMeters / 1000).toFixed(1)}km`}
+                        {poi.distanceM < 1000
+                            ? `${poi.distanceM}m`
+                            : `${(poi.distanceM / 1000).toFixed(1)}km`}
                     </span>
                 </div>
             </MapTooltip>
@@ -173,7 +170,7 @@ function MapCenterController({
     // biome-ignore lint/correctness/useExhaustiveDependencies: fly only on apt change
     useEffect(() => {
         if (!apartment) return
-        map.flyTo([apartment.lat, apartment.lng], map.getZoom(), {
+        map.flyTo([apartment.latitude, apartment.longitude], map.getZoom(), {
             duration: 0.8
         })
     }, [apartment?.id, map])
@@ -195,12 +192,10 @@ export function MapViewport({
     onOpenViewMode,
     selectedApartmentId
 }: MapViewportProps) {
-    // Center the map on selected apartment, or NYC center when nothing selected
     const center: [number, number] = apartment
-        ? [apartment.lat, apartment.lng]
+        ? [apartment.latitude, apartment.longitude]
         : [40.758, -73.9855]
 
-    // Radius tier: hybrid zoom-derived + interactive expansion
     const getZoomDefaultRadius = useCallback((z: number) => {
         if (z >= 14) return 1600
         if (z >= 13) return 800
@@ -212,13 +207,14 @@ export function MapViewport({
         getZoomDefaultRadius(currentZoom)
     )
 
-    // Delayed legend exit — stays visible during quick apartment switches
+    // POI data — stubbed for Phase 2 wiring, using empty array
+    const nearbyPOIs: POIPoint[] = []
+
     const shouldShowLegend =
         pinsVisible &&
         currentZoom >= 13 &&
-        selectedApartmentId &&
-        apartment?.nearbyPOIs &&
-        apartment.nearbyPOIs.length > 0
+        !!selectedApartmentId &&
+        nearbyPOIs.length > 0
     const [showLegend, setShowLegend] = useState(shouldShowLegend)
     useEffect(() => {
         if (shouldShowLegend) {
@@ -229,8 +225,6 @@ export function MapViewport({
         }
     }, [shouldShowLegend])
 
-    // Smooth POI zone transitions — CSS fades overlay pane, delayed state
-    // prevents premature DOM removal while the transition plays
     const hasEnteredZone = currentZoom >= 13
     const [showPOIZone, setShowPOIZone] = useState(hasEnteredZone)
 
@@ -246,7 +240,6 @@ export function MapViewport({
         }
     }, [hasEnteredZone])
 
-    // Reset radius on selection change
     useEffect(() => {
         setPoiRadiusTier(getZoomDefaultRadius(currentZoom))
     }, [currentZoom, getZoomDefaultRadius]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -262,36 +255,35 @@ export function MapViewport({
         })
     }
 
-    // Derive POI sets and limits
     const { transitPOIs, otherPOIs } = useMemo(() => {
-        if (!apartment?.nearbyPOIs?.length) {
+        if (!nearbyPOIs.length) {
             return { transitPOIs: [], otherPOIs: [] }
         }
 
-        const filtered = apartment.nearbyPOIs.filter(
-            poi => poi.distanceMeters <= poiRadiusTier
+        const filtered = nearbyPOIs.filter(
+            poi => poi.distanceM <= poiRadiusTier
         )
 
-        const transit: NearbyPOI[] = []
-        const other: NearbyPOI[] = []
+        const transit: POIPoint[] = []
+        const other: POIPoint[] = []
         const categoryCounts: Record<string, number> = {}
 
         for (const poi of filtered) {
-            if (poi.category === "transit") {
+            const isTransit = poi.type === "transit" || poi.type === "subway"
+            if (isTransit) {
                 transit.push(poi)
             } else {
-                const count = categoryCounts[poi.category] ?? 0
+                const count = categoryCounts[poi.type] ?? 0
                 if (count < 3) {
                     other.push(poi)
-                    categoryCounts[poi.category] = count + 1
+                    categoryCounts[poi.type] = count + 1
                 }
             }
         }
 
         return { transitPOIs: transit, otherPOIs: other }
-    }, [apartment?.nearbyPOIs, poiRadiusTier])
+    }, [nearbyPOIs, poiRadiusTier])
 
-    // Memoized POI markers — only re-create when crossing zoom-13 threshold or POI data changes
     const poizone = showPOIZone
     const poiShowLabels = currentZoom >= 14
 
@@ -319,7 +311,7 @@ export function MapViewport({
                             <POICircleMarker
                                 key={`transit-${poi.name}`}
                                 poi={poi}
-                                color={POI_COLORS.transit}
+                                color={getPOIColor("transit")}
                                 showLabel={poiShowLabels}
                             />
                         ))}
@@ -328,51 +320,47 @@ export function MapViewport({
 
                 {otherPOIs.map(poi => (
                     <POICircleMarker
-                        key={`${poi.category}-${poi.name}`}
+                        key={`${poi.type}-${poi.name}`}
                         poi={poi}
-                        color={POI_COLORS[poi.category]}
+                        color={getPOIColor(poi.type)}
                     />
                 ))}
             </>
         )
     }, [pinsVisible, poiShowLabels, transitPOIs, otherPOIs, poizone])
 
-    // Click-timing refs for single/double-click detection
     const lastClickTimeRef = useRef<Record<string, number>>({})
     const pendingTimerRef = useRef<
         Record<string, ReturnType<typeof setTimeout>>
     >({})
 
-    function handlePinClick(apartmentId: string) {
+    function handlePinClick(apartmentId: number) {
+        const key = String(apartmentId)
         const now = Date.now()
-        const lastTime = lastClickTimeRef.current[apartmentId] ?? 0
+        const lastTime = lastClickTimeRef.current[key] ?? 0
         const gap = now - lastTime
 
         if (gap > 300) {
-            // Single click — select the apartment
             onSelectApartment(apartmentId)
-            lastClickTimeRef.current[apartmentId] = now
+            lastClickTimeRef.current[key] = now
 
-            // Schedule cleanup to reset after gap window closes
             const timer = window.setTimeout(() => {
-                delete lastClickTimeRef.current[apartmentId]
+                delete lastClickTimeRef.current[key]
             }, 320)
-            pendingTimerRef.current[apartmentId] = timer
+            pendingTimerRef.current[key] = timer
         } else if (gap <= 300) {
-            // Double click — open view mode
-            if (pendingTimerRef.current[apartmentId]) {
-                clearTimeout(pendingTimerRef.current[apartmentId])
-                delete pendingTimerRef.current[apartmentId]
+            if (pendingTimerRef.current[key]) {
+                clearTimeout(pendingTimerRef.current[key])
+                delete pendingTimerRef.current[key]
             }
             onOpenViewMode?.(apartmentId)
-            lastClickTimeRef.current[apartmentId] = now
+            lastClickTimeRef.current[key] = now
             window.setTimeout(() => {
-                delete lastClickTimeRef.current[apartmentId]
+                delete lastClickTimeRef.current[key]
             }, 320)
         }
     }
 
-    // Clean up pending timers on unmount
     useEffect(() => {
         return () => {
             Object.values(pendingTimerRef.current).forEach(clearTimeout)
@@ -382,7 +370,7 @@ export function MapViewport({
     function handleRecenter() {
         if (!apartment) return
         onRecenter()
-        toast.success(`Centered on ${apartment.address}`)
+        toast.success(`Centered on ${apartment.addressInput}`)
     }
 
     return (
@@ -397,14 +385,13 @@ export function MapViewport({
                 <div className="flex items-center gap-2">
                     {apartment && (
                         <Badge variant="secondary">
-                            {apartment.score} score
+                            {apartment.searchFitScore} score
                         </Badge>
                     )}
                 </div>
             </CardHeader>
 
             <CardContent className="relative min-h-0 flex-1 p-0">
-                {/* Map container */}
                 <div className="absolute inset-0 z-10">
                     <MapContainer center={center} zoom={zoom}>
                         <MapTileLayer name="OSM" />
@@ -420,11 +407,14 @@ export function MapViewport({
                                 return (
                                     <MapMarker
                                         key={item.id}
-                                        position={[item.lat, item.lng]}
+                                        position={[
+                                            item.latitude,
+                                            item.longitude
+                                        ]}
                                         iconAnchor={[16, 16]}
                                         icon={
                                             <PinScoreDial
-                                                score={item.score}
+                                                score={item.searchFitScore}
                                                 selected={
                                                     item.id ===
                                                     selectedApartmentId
@@ -445,21 +435,25 @@ export function MapViewport({
                                 )
                             })}
 
-                        {/* Popup for selected apartment — only show when truly selected, not fallback */}
                         {apartment &&
                             selectedApartmentId &&
                             apartment.id === selectedApartmentId && (
                                 <MapPopup
                                     key={apartment.id}
-                                    position={[apartment.lat, apartment.lng]}
+                                    position={[
+                                        apartment.latitude,
+                                        apartment.longitude
+                                    ]}
                                 >
                                     <div className="space-y-3">
                                         <div>
                                             <div className="font-semibold text-sm">
-                                                {apartment.address}
+                                                {apartment.addressInput}
                                             </div>
                                             <div className="text-xs text-muted-foreground">
-                                                {apartment.neighborhood}
+                                                {extractBorough(
+                                                    apartment.addressNormalized
+                                                )}
                                             </div>
                                         </div>
                                         <div className="flex items-center gap-3 text-sm">
@@ -467,10 +461,12 @@ export function MapViewport({
                                                 {formatRent(apartment.rent)}
                                             </span>
                                             <span className="text-muted-foreground">
-                                                {apartment.beds}
+                                                {formatBedrooms(
+                                                    apartment.bedrooms
+                                                )}
                                             </span>
                                             <span className="text-muted-foreground">
-                                                {apartment.baths}
+                                                {apartment.bathrooms}
                                             </span>
                                         </div>
                                         <div className="flex items-center justify-between">
@@ -479,10 +475,13 @@ export function MapViewport({
                                                     variant="secondary"
                                                     className="text-[11px] px-2 py-0.5"
                                                 >
-                                                    {apartment.score}
+                                                    {apartment.searchFitScore}
                                                 </Badge>
                                                 <span className="text-xs text-muted-foreground">
-                                                    {apartment.transit}
+                                                    {apartment.computed
+                                                        ?.nearestSubwayMinutes ??
+                                                        "—"}
+                                                    m subway
                                                 </span>
                                             </div>
                                             <Button
@@ -530,19 +529,16 @@ export function MapViewport({
                                 </MapPopup>
                             )}
 
-                        {/* Memoized POI markers — only re-create on threshold crossing */}
                         {poiMarkersMemo}
                     </MapContainer>
                 </div>
 
-                {/* State label badge - top-left */}
                 <div className="absolute top-3 left-3 z-20">
                     <Badge variant="secondary" className="text-xs px-2 py-0.5">
                         {mapFocusLabel}
                     </Badge>
                 </div>
 
-                {/* POI legend - bottom-left — delayed exit for smooth apartment switching */}
                 {showLegend && (
                     <div
                         className={`absolute bottom-3 left-3 z-20 transition-opacity duration-300 ${
@@ -555,7 +551,6 @@ export function MapViewport({
                     </div>
                 )}
 
-                {/* Controls - top-right */}
                 <div className="absolute top-3 right-3 z-20 flex gap-1.5">
                     <Button
                         variant="outline"

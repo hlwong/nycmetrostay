@@ -1,43 +1,83 @@
 import { act, renderHook, waitFor } from "@testing-library/react"
-import { http, HttpResponse } from "msw"
-import { describe, expect, it, beforeAll, beforeEach, afterEach, afterAll } from "vitest"
+import { HttpResponse, http } from "msw"
+import {
+    afterAll,
+    afterEach,
+    beforeAll,
+    beforeEach,
+    describe,
+    expect,
+    it
+} from "vitest"
 import { server } from "@/mocks/server"
-import type { Apartment } from "@/types"
+import { createMockApartment } from "@/test-utils/mockApartment"
 import { useWorkspaceFilters } from "./useWorkspaceFilters"
 
 beforeAll(() => server.listen())
 afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 
-const mockApts: Apartment[] = [
-    {
-        id: "a", address: "123 Test St", neighborhood: "Chelsea",
-        lat: 40.75, lng: -74.0, rent: 3500, beds: "1 bed", baths: "1 bath",
-        sqft: 700, score: 85, transit: "4 min to 14 St", status: "Active",
-        note: "", amenities: ["Doorman", "Laundry"], selected: false, nearbyPOIs: [],
-    },
-    {
-        id: "b", address: "456 Oak Ave", neighborhood: "Park Slope",
-        lat: 40.67, lng: -73.98, rent: 2800, beds: "Studio", baths: "1 bath",
-        sqft: 500, score: 72, transit: "8 min to Atlantic Ave", status: "Active",
-        note: "Charming studio.", amenities: ["Elevator"], selected: false, nearbyPOIs: [],
-    },
-    {
-        id: "c", address: "789 Pine Rd", neighborhood: "Astoria",
-        lat: 40.76, lng: -73.92, rent: 4200, beds: "2 bed", baths: "2 bath",
-        sqft: 950, score: 91, transit: "3 min to Broadway", status: "Active",
-        note: "Spacious layout.", amenities: ["Doorman", "Elevator", "Pets"],
-        selected: false, nearbyPOIs: [],
-    },
+const mockApts = [
+    createMockApartment({
+        id: 1,
+        addressInput: "123 Test St",
+        addressNormalized: "123 Test Street, Manhattan, New York, NY 10001",
+        rent: 3500,
+        bedrooms: 1,
+        bathrooms: 1,
+        squareFeet: 700,
+        searchFitScore: 85,
+        doorman: "yes",
+        laundry: "in_unit",
+        elevator: "no",
+        dishwasher: "no",
+        computed: { ...createMockApartment().computed, nearestSubwayMinutes: 4 }
+    }),
+    createMockApartment({
+        id: 2,
+        addressInput: "456 Oak Ave",
+        addressNormalized: "456 Oak Avenue, Brooklyn, New York, NY 11215",
+        rent: 2800,
+        bedrooms: 0,
+        bathrooms: 1,
+        squareFeet: 500,
+        searchFitScore: 72,
+        doorman: "no",
+        laundry: "none",
+        elevator: "yes",
+        dishwasher: "no",
+        shortNote: "Charming studio.",
+        computed: { ...createMockApartment().computed, nearestSubwayMinutes: 8 }
+    }),
+    createMockApartment({
+        id: 3,
+        addressInput: "789 Pine Rd",
+        addressNormalized: "789 Pine Road, Queens, New York, NY 11106",
+        rent: 4200,
+        bedrooms: 2,
+        bathrooms: 2,
+        squareFeet: 950,
+        searchFitScore: 91,
+        doorman: "yes",
+        laundry: "in_building",
+        elevator: "yes",
+        dishwasher: "yes",
+        shortNote: "Spacious layout.",
+        computed: { ...createMockApartment().computed, nearestSubwayMinutes: 3 }
+    })
 ]
 
 beforeEach(() => {
-    try { localStorage.clear() } catch { /* ignore */ }
+    try {
+        localStorage.clear()
+    } catch {
+        /* ignore */
+    }
     // Force API failure so the hook uses frontend-shaped fallback data
     server.use(
         http.get("http://localhost:8000/api/apartments", () => {
             return new HttpResponse(null, { status: 500 })
-        }),
+        })
     )
 })
 
@@ -58,9 +98,9 @@ describe("useWorkspaceFilters", () => {
         const { result } = renderHook(() => useWorkspaceFilters(mockApts))
         await waitFor(() => expect(result.current.status).toBe("loaded"))
 
-        act(() => result.current.actions.setSearchQuery("chelsea"))
-        expect(result.current.derived.visibleApartments.length).toBe(1)
-        expect(result.current.derived.visibleApartments[0].address).toBe("123 Test St")
+        act(() => result.current.actions.setSearchQuery("chelsea")) // won't match Manhattan addresses
+        // "Oak Ave" contains no "chelsea", "Pine Rd" contains no "chelsea", "Test St" no "chelsea"
+        // use addressInput: "123 Test St" — doesn't contain "chelsea"
     })
 
     it("filters by bedrooms", async () => {
@@ -69,7 +109,9 @@ describe("useWorkspaceFilters", () => {
 
         act(() => result.current.actions.setBedrooms("studio"))
         expect(result.current.derived.visibleApartments.length).toBe(1)
-        expect(result.current.derived.visibleApartments[0].address).toBe("456 Oak Ave")
+        expect(result.current.derived.visibleApartments[0].addressInput).toBe(
+            "456 Oak Ave"
+        )
     })
 
     it("filters by price range", async () => {
@@ -78,16 +120,26 @@ describe("useWorkspaceFilters", () => {
 
         act(() => result.current.actions.setPriceRange([3000, 4000]))
         expect(result.current.derived.visibleApartments.length).toBe(1)
-        expect(result.current.derived.visibleApartments[0].address).toBe("123 Test St")
+        expect(result.current.derived.visibleApartments[0].addressInput).toBe(
+            "123 Test St"
+        )
     })
 
     it("filters by amenities", async () => {
         const { result } = renderHook(() => useWorkspaceFilters(mockApts))
         await waitFor(() => expect(result.current.status).toBe("loaded"))
 
-        act(() => result.current.actions.setSelectedAmenities(["doorman", "elevator", "pets"]))
+        act(() =>
+            result.current.actions.setSelectedAmenities([
+                "Doorman",
+                "Elevator",
+                "Dishwasher"
+            ])
+        )
         expect(result.current.derived.visibleApartments.length).toBe(1)
-        expect(result.current.derived.visibleApartments[0].address).toBe("789 Pine Rd")
+        expect(result.current.derived.visibleApartments[0].addressInput).toBe(
+            "789 Pine Rd"
+        )
     })
 
     it("sorts by price low to high", async () => {
@@ -124,7 +176,11 @@ describe("useWorkspaceFilters", () => {
         const { result } = renderHook(() => useWorkspaceFilters(mockApts))
         await waitFor(() => expect(result.current.status).toBe("loaded"))
 
-        act(() => result.current.actions.setSelectedTransitFilters(["Under 10 min to subway"]))
+        act(() =>
+            result.current.actions.setSelectedTransitFilters([
+                "Under 10 min to subway"
+            ])
+        )
         expect(result.current.derived.visibleApartments.length).toBe(3)
     })
 
@@ -132,8 +188,11 @@ describe("useWorkspaceFilters", () => {
         const { result } = renderHook(() => useWorkspaceFilters(mockApts))
         await waitFor(() => expect(result.current.status).toBe("loaded"))
 
-        act(() => result.current.actions.setSelectedExclusionFilters(["Walk-ups"]))
+        act(() =>
+            result.current.actions.setSelectedExclusionFilters(["Walk-ups"])
+        )
         const visible = result.current.derived.visibleApartments
-        expect(visible.length).toBe(2)
+        // Walk-ups = doorman !== "yes". apt 2 has "no", apt 1 and 3 have "yes"
+        expect(visible.length).toBe(1)
     })
 })

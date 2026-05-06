@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { loadApartments, saveApartmentWithResult } from "@/api/client"
-import type { Apartment, BedroomFilter, SortFilter } from "@/types"
 import type {
+    Apartment,
     ApartmentCreateRequest,
-    ApartmentUpdateRequest
-} from "@/types/backend"
+    ApartmentUpdateRequest,
+    BedroomFilter,
+    SortFilter
+} from "@/types"
 
 const FILTER_STORAGE_KEY = "frontend-v2:workspace-filters"
 
@@ -38,12 +40,20 @@ function normalizeText(value: string) {
 function sortApartments(data: Apartment[], sort: SortFilter): Apartment[] {
     const sorted = [...data]
     switch (sort) {
+        case "final-score":
+            return sorted.sort(
+                (a, b) =>
+                    (b.finalDecisionScore ?? b.searchFitScore ?? 0) -
+                    (a.finalDecisionScore ?? a.searchFitScore ?? 0)
+            )
+        case "search-score":
+            return sorted.sort(
+                (a, b) => (b.searchFitScore ?? 0) - (a.searchFitScore ?? 0)
+            )
         case "price-low":
             return sorted.sort((a, b) => a.rent - b.rent)
         case "price-high":
             return sorted.sort((a, b) => b.rent - a.rent)
-        default:
-            return sorted
     }
 }
 
@@ -78,23 +88,21 @@ function matchesSearch(apartment: Apartment, query: string): boolean {
     const normalizedQuery = normalizeText(query)
     if (!normalizedQuery) return true
     return (
-        (apartment.address.toLowerCase().includes(normalizedQuery) ||
-            apartment.neighborhood?.toLowerCase().includes(normalizedQuery)) ??
+        apartment.addressInput.toLowerCase().includes(normalizedQuery) ||
+        apartment.addressNormalized?.toLowerCase().includes(normalizedQuery) ||
         false
     )
 }
 
 function matchesBedrooms(apartment: Apartment, filter: BedroomFilter): boolean {
-    const bedrooms = String(
-        (apartment as Record<string, unknown>).beds ?? apartment.beds
-    ).toLowerCase()
+    const bedrooms = apartment.bedrooms
     switch (filter) {
         case "studio":
-            return bedrooms.includes("studio")
+            return bedrooms === 0
         case "1br":
-            return bedrooms.includes("1")
+            return bedrooms === 1
         case "2br":
-            return bedrooms.includes("2")
+            return bedrooms >= 2
         default:
             return true
     }
@@ -105,16 +113,20 @@ function matchesAmenities(
     selectedAmenities: string[]
 ): boolean {
     if (selectedAmenities.length === 0) return true
-    const raw = (apartment as Record<string, unknown>).amenities
-    const amenities: string[] = Array.isArray(raw) ? (raw as string[]) : []
-    return selectedAmenities.every(amenity =>
-        amenities.some(item => normalizeText(item) === normalizeText(amenity))
-    )
-}
-
-function parseTransitMinutes(transit: string): number {
-    const match = transit?.match(/(\d+)\s*min/i)
-    return match ? Number(match[1]) : Number.POSITIVE_INFINITY
+    return selectedAmenities.every(amenity => {
+        switch (amenity) {
+            case "Laundry":
+                return apartment.laundry !== "none"
+            case "Elevator":
+                return apartment.elevator === "yes"
+            case "Doorman":
+                return apartment.doorman === "yes"
+            case "Dishwasher":
+                return apartment.dishwasher === "yes"
+            default:
+                return true // unknown filter → no-op
+        }
+    })
 }
 
 function matchesTransitFilters(
@@ -122,18 +134,15 @@ function matchesTransitFilters(
     selectedTransitFilters: string[]
 ): boolean {
     if (selectedTransitFilters.length === 0) return true
-    const transit = String((apartment as Record<string, unknown>).transit ?? "")
-    const note = String((apartment as Record<string, unknown>).note ?? "")
     return selectedTransitFilters.every(filter => {
         switch (filter) {
             case "Under 10 min to subway":
-                return parseTransitMinutes(transit) <= 10
-            case "Walkable neighborhood":
-                return /walk/i.test(transit) || /walk/i.test(note)
-            case "Express access":
-                return /express/i.test(transit) || /express/i.test(note)
+                return (
+                    apartment.computed?.nearestSubwayMinutes <= 10 ||
+                    apartment.computed?.withinTenMinSubway === true
+                )
             default:
-                return true
+                return true // unknown filter → no-op
         }
     })
 }
@@ -143,26 +152,12 @@ function matchesExclusionFilters(
     selectedExclusionFilters: string[]
 ): boolean {
     if (selectedExclusionFilters.length === 0) return true
-    const raw = (apartment as Record<string, unknown>).amenities
-    const amenities: string[] = Array.isArray(raw) ? (raw as string[]) : []
-    const note = String((apartment as Record<string, unknown>).note ?? "")
-    const status = String((apartment as Record<string, unknown>).status ?? "")
     return selectedExclusionFilters.every(filter => {
         switch (filter) {
             case "Walk-ups":
-                return amenities.some(
-                    amenity => normalizeText(amenity) === "doorman"
-                )
-            case "No fee only":
-                return /no fee/i.test(note) || /no fee/i.test(status)
-            case "Short lease":
-                return /short lease/i.test(note)
-            case "Pets required":
-                return amenities.some(
-                    amenity => normalizeText(amenity) === "pets"
-                )
+                return apartment.doorman !== "yes"
             default:
-                return true
+                return true // unknown filter → no-op
         }
     })
 }
@@ -187,7 +182,7 @@ function readSavedWorkspaceFilters(
             searchQuery: "",
             bedrooms: "all",
             priceRange: defaultPriceRange,
-            sort: "featured",
+            sort: "final-score",
             selectedAmenities: [],
             selectedTransitFilters: [],
             selectedExclusionFilters: []
@@ -220,11 +215,14 @@ function readSavedWorkspaceFilters(
                           defaultPriceRange
                       )
                     : defaultPriceRange,
-            sort: ["featured", "price-low", "price-high", "score"].includes(
-                parsed.sort ?? ""
-            )
+            sort: [
+                "final-score",
+                "search-score",
+                "price-low",
+                "price-high"
+            ].includes(parsed.sort ?? "")
                 ? (parsed.sort as SortFilter)
-                : "featured",
+                : "final-score",
             selectedAmenities: Array.isArray(parsed.selectedAmenities)
                 ? parsed.selectedAmenities
                 : [],
@@ -242,7 +240,7 @@ function readSavedWorkspaceFilters(
             searchQuery: "",
             bedrooms: "all",
             priceRange: defaultPriceRange,
-            sort: "featured",
+            sort: "final-score",
             selectedAmenities: [],
             selectedTransitFilters: [],
             selectedExclusionFilters: []
@@ -260,7 +258,7 @@ function saveWorkspaceFilters(filters: SavedWorkspaceFilters) {
 export function useWorkspaceFilters(allApartments?: Apartment[]) {
     const fallbackData: Apartment[] = allApartments ?? []
 
-    // T4.2: Internal apartment CRUD state (moved from App.tsx useState)
+    // Internal apartment CRUD state (moved from App.tsx useState)
     const [apartments, setApartments] = useState<Apartment[]>(
         fallbackData.length > 0 ? fallbackData : []
     )
@@ -294,11 +292,11 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
         string[]
     >(savedFilters.selectedExclusionFilters)
 
-    // T3.1: Lifecycle state (idle → loading → loaded + optional error)
+    // Lifecycle state (idle → loading → loaded + optional error)
     const [status, setStatus] = useState<HookStatus>("idle")
     const [error, setError] = useState<string>()
 
-    // G2: API loading — attempt real data on mount, fall back to provided mock data
+    // API loading — attempt real data on mount, fall back to provided mock data
     // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only effect
     useEffect(() => {
         let cancelled = false
@@ -308,7 +306,7 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
             .then(result => {
                 if (cancelled) return
                 if (result.source === "api") {
-                    setApartments(result.apartments as unknown as Apartment[])
+                    setApartments(result.apartments)
                 } else if (apartments.length === 0 && allApartments?.length) {
                     // API returned demo data — use provided fallback
                     setApartments(allApartments)
@@ -335,21 +333,16 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
     const effectiveApartments =
         status === "loaded" || apartments.length > 0 ? apartments : []
 
-    // T3.3: Return empty arrays during idle/loading; real data only in loaded state
+    // Return empty arrays during idle/loading; real data only in loaded state
     const filteredApartments = useMemo(() => {
         if (status === "idle" || status === "loading") return [] as Apartment[]
         return effectiveApartments.filter(
             apartment =>
                 matchesSearch(apartment, searchQuery) &&
                 matchesBedrooms(apartment, bedrooms) &&
-                ((apartment as Record<string, unknown>).rent === 0 ||
-                    (typeof (apartment as Record<string, unknown>).rent ===
-                    "number"
-                        ? Number((apartment as Record<string, unknown>).rent) >=
-                              priceRange[0] &&
-                          Number((apartment as Record<string, unknown>).rent) <=
-                              priceRange[1]
-                        : true)) &&
+                (apartment.rent === 0 ||
+                    (apartment.rent >= priceRange[0] &&
+                        apartment.rent <= priceRange[1])) &&
                 matchesAmenities(apartment, selectedAmenities) &&
                 matchesTransitFilters(apartment, selectedTransitFilters) &&
                 matchesExclusionFilters(apartment, selectedExclusionFilters)
@@ -372,101 +365,78 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
 
     const medianRent = getMedianRent(filteredApartments)
 
-    // Snapshot ref for rollback on save failure (G7)
+    // Snapshot ref for rollback on save failure
     const apartmentsSnapshotRef = useRef<Apartment[]>([])
 
-    // T4.1: Mutation actions (moved from App.tsx)
-    // G6/G7: isNew-aware with optimistic rollback — calls API, reverts on failure
-    const saveApartment = useCallback(
+    // Mutation actions (moved from App.tsx)
+    // isNew-aware with optimistic rollback — calls API, reverts on failure
+    const saveApartmentAction = useCallback(
         async (
-            newApt: Omit<Apartment, "lat" | "lng" | "id"> & { id?: string }
+            input: (ApartmentCreateRequest | ApartmentUpdateRequest) & {
+                id?: number
+            }
         ): Promise<{ success: boolean; error?: string }> => {
             // Snapshot current state for rollback
             apartmentsSnapshotRef.current = apartments
-            const isNew = !newApt.id
+            const isNew = !input.id
 
             // Optimistic update
             setApartments(current => {
-                if (newApt.id) {
+                if (input.id) {
                     return current.map(item =>
-                        item.id === newApt.id
-                            ? ({ ...item, ...newApt } as Apartment)
+                        item.id === input.id
+                            ? ({ ...item, ...input } as Apartment)
                             : item
                     )
                 }
-                const nextApartment: Apartment = {
-                    ...(newApt as Record<string, unknown>),
-                    id: `${String(newApt.address)
-                        .toLowerCase()
-                        .replace(/[^a-z0-9]+/g, "-")
-                        .replace(/^-+|-+$/g, "")}-${Date.now().toString(36)}`,
-                    address: newApt.address,
-                    lat: 40.7306,
-                    lng: -73.9967
+                const optimistic: Apartment = {
+                    ...input,
+                    id: -Date.now() // temporary negative ID for new apartments
                 } as Apartment
-                return [nextApartment, ...current]
+                return [optimistic, ...current]
             })
 
-            // G6: Attempt API save with isNew routing (POST vs PATCH)
-            // G8 (type drift) blocks full wiring — map legacy fields → backend fields
             try {
                 const apiBody: ApartmentCreateRequest | ApartmentUpdateRequest =
                     {
-                        addressInput: newApt.address,
-                        listingUrl: "",
-                        rent: newApt.rent || undefined,
-                        shortNote: newApt.note || undefined
+                        addressInput: input.addressInput,
+                        listingUrl: input.listingUrl ?? "",
+                        rent: input.rent,
+                        bedrooms: input.bedrooms,
+                        bathrooms: input.bathrooms,
+                        squareFeet: input.squareFeet,
+                        elevator: input.elevator,
+                        laundry: input.laundry,
+                        doorman: input.doorman,
+                        liveInSuper: input.liveInSuper,
+                        dishwasher: input.dishwasher,
+                        workflowStatus: input.workflowStatus,
+                        positiveTags: input.positiveTags,
+                        warningTags: input.warningTags,
+                        shortNote: input.shortNote,
+                        detailedNote: input.detailedNote,
+                        sourceName: (input as ApartmentUpdateRequest)
+                            .sourceName,
+                        sourceListingId: (input as ApartmentUpdateRequest)
+                            .sourceListingId
                     }
-                const result = await saveApartmentWithResult(apiBody, isNew)
+                const result = await saveApartmentWithResult(
+                    apiBody,
+                    isNew,
+                    input.id
+                )
 
                 if (result.source === "api") {
-                    // Server responded — replace optimistic data with server version
                     setApartments(current => {
-                        const serverApt = result.apartment as Record<
-                            string,
-                            unknown
-                        >
+                        const serverApt = result.apartment
                         if (isNew) {
-                            // New apartment: find by generated ID and replace
-                            // (Server ID is numeric; keep legacy string ID for now — see G8)
-                            const generatedId =
-                                newApt.id ??
-                                `${String(newApt.address)
-                                    .toLowerCase()
-                                    .replace(/[^a-z0-9]+/g, "-")
-                                    .replace(
-                                        /^-+|-+$/g,
-                                        ""
-                                    )}-${Date.now().toString(36)}`
-                            return current.map(item =>
-                                item.id === generatedId
-                                    ? ({
-                                          ...item,
-                                          address:
-                                              (serverApt.addressInput as string) ??
-                                              item.address,
-                                          rent:
-                                              (serverApt.rent as number) ??
-                                              item.rent
-                                      } as Apartment)
-                                    : item
-                            )
+                            return [
+                                serverApt,
+                                ...current.filter(a => a.id !== -Date.now())
+                            ]
                         }
-                        // Update: find by address (legacy string ID won't match numeric backend ID)
                         return current.map(item =>
-                            item.id === newApt.id ||
-                            item.address.trim().toLowerCase() ===
-                                newApt.address.trim().toLowerCase()
-                                ? ({
-                                      ...item,
-                                      address:
-                                          (serverApt.addressInput as string) ??
-                                          item.address,
-                                      rent:
-                                          (serverApt.rent as number) ??
-                                          item.rent
-                                  } as Apartment)
-                                : item
+                            item.id === serverApt.id ? serverApt : item
                         )
                     })
                     return { success: true }
@@ -475,7 +445,7 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
                 // API returned demo data (backend unreachable) — keep optimistic update
                 return { success: true }
             } catch (err) {
-                // G7: Rollback on failure — revert to snapshot
+                // Rollback on failure — revert to snapshot
                 const message =
                     err instanceof Error ? err.message : "Save failed"
                 setApartments(apartmentsSnapshotRef.current)
@@ -493,7 +463,7 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
     }, [])
 
     return {
-        // Lifecycle state (T3.1: idle | loading | loaded + optional error)
+        // Lifecycle state (idle | loading | loaded + optional error)
         status,
         error,
 
@@ -526,7 +496,7 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
             setSelectedAmenities,
             setSelectedTransitFilters,
             setSelectedExclusionFilters,
-            saveApartment,
+            saveApartment: saveApartmentAction,
             openAddApartment,
             openEditApartment,
             saveFilters: () =>

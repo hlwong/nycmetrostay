@@ -3,14 +3,20 @@ import { cn } from "@/lib/utils"
 
 type PropertyStatsBarProps = {
     rent: string
-    beds: string
+    bedrooms: number
     sqft: number
     variant?: "card" | "bare"
 }
 
+function formatBedrooms(bedrooms: number): string {
+    if (bedrooms === 0) return "Studio"
+    if (bedrooms === 1) return "1 BR"
+    return `${bedrooms} BR`
+}
+
 export function PropertyStatsBar({
     rent,
-    beds,
+    bedrooms,
     sqft,
     variant = "card"
 }: PropertyStatsBarProps) {
@@ -26,7 +32,9 @@ export function PropertyStatsBar({
                 <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
                     Beds
                 </span>
-                <span className="text-sm font-medium">{beds}</span>
+                <span className="text-sm font-medium">
+                    {formatBedrooms(bedrooms)}
+                </span>
             </div>
             <div className="grid gap-0.5 px-3 py-2.5">
                 <span className="text-[11px] uppercase tracking-wide text-muted-foreground">

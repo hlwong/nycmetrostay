@@ -6,14 +6,22 @@ import { afterEach, vi } from "vitest"
 
 afterEach(() => {
     cleanup()
-    try { localStorage.clear() } catch { /* ignore */ }
+    try {
+        localStorage.clear()
+    } catch {
+        /* ignore */
+    }
 })
 
 // --- Cleanup ---
 
 afterEach(() => {
     cleanup()
-    try { localStorage.clear() } catch { /* ignore */ }
+    try {
+        localStorage.clear()
+    } catch {
+        /* ignore */
+    }
 })
 
 // --- Leaflet & react-leaflet mocks ---
@@ -303,4 +311,3 @@ if (!window.cancelAnimationFrame) {
     window.cancelAnimationFrame = (handle: number) =>
         window.clearTimeout(handle)
 }
-

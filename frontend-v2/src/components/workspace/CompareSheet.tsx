@@ -25,7 +25,21 @@ type CompareSheetProps = {
     open: boolean
     onOpenChange: (open: boolean) => void
     apartments: Apartment[]
-    onSelectApartment: (id: string) => void
+    onSelectApartment: (id: number) => void
+}
+
+function extractBorough(addressNormalized: string): string {
+    const boroughs = [
+        "Manhattan",
+        "Brooklyn",
+        "Queens",
+        "Bronx",
+        "Staten Island"
+    ]
+    for (const b of boroughs) {
+        if (addressNormalized?.includes(b)) return b
+    }
+    return ""
 }
 
 function formatRent(value: number) {
@@ -57,15 +71,17 @@ function ApartmentPanel({
                             {rank === 0 ? "Selected" : `Alternative ${rank}`}
                         </CardDescription>
                         <CardTitle className="truncate text-lg">
-                            {apartment.address}
+                            {apartment.addressInput}
                         </CardTitle>
                     </div>
                     <Badge variant={rank === 0 ? "default" : "outline"}>
-                        {apartment.status}
+                        {apartment.workflowStatus}
                     </Badge>
                 </div>
                 <CardDescription>
-                    {apartment.neighborhood} · {apartment.transit}
+                    {extractBorough(apartment.addressNormalized)}
+                    {" · "}
+                    {apartment.computed?.nearestSubwayMinutes ?? "—"}m subway
                 </CardDescription>
             </CardHeader>
 
@@ -74,8 +90,8 @@ function ApartmentPanel({
                     <div className="grid gap-4 p-4">
                         <PropertyStatsBar
                             rent={formatRent(apartment.rent)}
-                            beds={apartment.beds}
-                            sqft={apartment.sqft}
+                            bedrooms={apartment.bedrooms}
+                            sqft={apartment.squareFeet}
                         />
 
                         <div className="grid gap-2 text-sm">
@@ -84,7 +100,7 @@ function ApartmentPanel({
                                     Score
                                 </span>
                                 <Badge variant="secondary">
-                                    {apartment.score}
+                                    {apartment.searchFitScore}
                                 </Badge>
                             </div>
                             <Separator />
@@ -93,30 +109,37 @@ function ApartmentPanel({
                                     Baths
                                 </span>
                                 <span className="font-medium">
-                                    {apartment.baths}
+                                    {apartment.bathrooms}
                                 </span>
                             </div>
                             <Separator />
                             <div className="grid gap-1.5">
                                 <span className="text-muted-foreground">
-                                    Why it stands out
+                                    Note
                                 </span>
                                 <p className="text-sm leading-6 text-foreground/90">
-                                    {apartment.note}
+                                    {apartment.shortNote}
                                 </p>
                             </div>
                         </div>
 
                         <div className="grid gap-2">
                             <span className="text-sm text-muted-foreground">
-                                Amenities
+                                Features
                             </span>
                             <div className="flex flex-wrap gap-2">
-                                {apartment.amenities.map(amenity => (
-                                    <Badge key={amenity} variant="outline">
-                                        {amenity}
-                                    </Badge>
-                                ))}
+                                {apartment.elevator === "yes" && (
+                                    <Badge variant="outline">Elevator</Badge>
+                                )}
+                                {apartment.laundry !== "none" && (
+                                    <Badge variant="outline">Laundry</Badge>
+                                )}
+                                {apartment.doorman === "yes" && (
+                                    <Badge variant="outline">Doorman</Badge>
+                                )}
+                                {apartment.dishwasher === "yes" && (
+                                    <Badge variant="outline">Dishwasher</Badge>
+                                )}
                             </div>
                         </div>
                     </div>

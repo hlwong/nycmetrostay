@@ -1,27 +1,23 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
+import { createMockApartment } from "@/test-utils/mockApartment"
 import { ApartmentDetailsDialog } from "./ApartmentDetailsDialog"
-import type { Apartment } from "@/types"
 
-const mockApartment: Apartment = {
-    id: "apt-1",
-    address: "201 W 72nd St",
-    neighborhood: "Upper West Side",
-    lat: 40.7789,
-    lng: -73.9815,
+const mockApartment = createMockApartment({
+    id: 1,
+    addressInput: "201 W 72nd St",
+    addressNormalized: "201 West 72nd Street, Manhattan, New York, NY 10023",
     rent: 4650,
-    beds: "1 bed",
-    baths: "1 bath",
-    sqft: 720,
-    score: 94,
-    transit: "4 min to 72 St",
-    status: "Active",
-    note: "Doorman building with great light.",
-    amenities: ["Doorman", "Laundry", "Elevator"],
-    selected: false,
-    nearbyPOIs: [],
-}
+    bedrooms: 1,
+    bathrooms: 1,
+    squareFeet: 720,
+    searchFitScore: 94,
+    shortNote: "Doorman building with great light.",
+    doorman: "yes",
+    laundry: "in_unit",
+    elevator: "yes"
+})
 
 describe("ApartmentDetailsDialog", () => {
     it("renders header and badges when open with null apartment", () => {
@@ -49,7 +45,7 @@ describe("ApartmentDetailsDialog", () => {
             />
         )
         expect(screen.getByText("201 W 72nd St")).toBeInTheDocument()
-        expect(screen.getByText("Upper West Side")).toBeInTheDocument()
+        expect(screen.getByText("Manhattan")).toBeInTheDocument()
         expect(screen.getByText("$4,650")).toBeInTheDocument()
         expect(screen.getByText("94")).toBeInTheDocument()
         expect(screen.getByText("Doorman")).toBeInTheDocument()
@@ -68,7 +64,7 @@ describe("ApartmentDetailsDialog", () => {
             />
         )
         await userEvent.click(screen.getByText("Focus this apartment"))
-        expect(onFocus).toHaveBeenCalledWith("apt-1")
+        expect(onFocus).toHaveBeenCalledWith(1)
     })
 
     it("calls onOpenChange(false) when close clicked", async () => {
@@ -116,7 +112,9 @@ describe("ApartmentDetailsDialog", () => {
                 onFocusApartment={vi.fn()}
             />
         )
-        expect(screen.queryByText("Focus this apartment")).not.toBeInTheDocument()
+        expect(
+            screen.queryByText("Focus this apartment")
+        ).not.toBeInTheDocument()
     })
 
     it("shows apartment note in dialog", () => {
@@ -128,6 +126,8 @@ describe("ApartmentDetailsDialog", () => {
                 onFocusApartment={vi.fn()}
             />
         )
-        expect(screen.getByText("Doorman building with great light.")).toBeInTheDocument()
+        expect(
+            screen.getByText("Doorman building with great light.")
+        ).toBeInTheDocument()
     })
 })

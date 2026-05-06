@@ -1,28 +1,39 @@
-import type { POICategory } from "@/types"
-
-const POI_COLORS: Record<POICategory, string> = {
+const POI_COLORS: Record<string, string> = {
+    subway: "#3b82f6",
     transit: "#3b82f6",
     dining: "#f97316",
+    restaurant: "#f97316",
     shopping: "#a855f7",
+    supermarket: "#a855f7",
+    pharmacy: "#22c55e",
+    park: "#22c55e",
     parks: "#22c55e",
+    hospital: "#ef4444",
     healthcare: "#ef4444"
 }
 
-const CATEGORY_LABELS: Record<POICategory, string> = {
+const CATEGORY_LABELS: Record<string, string> = {
     transit: "Transit",
+    subway: "Transit",
     dining: "Dining",
+    restaurant: "Dining",
     shopping: "Shopping",
+    supermarket: "Shopping",
     parks: "Parks",
-    healthcare: "Health"
+    park: "Parks",
+    healthcare: "Health",
+    hospital: "Health",
+    pharmacy: "Pharmacy"
 }
 
-const CATEGORIES: POICategory[] = [
+const CATEGORIES = [
     "transit",
     "dining",
     "shopping",
     "parks",
-    "healthcare"
-]
+    "healthcare",
+    "pharmacy"
+] as const
 
 export function POILegend() {
     return (
