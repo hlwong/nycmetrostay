@@ -64,7 +64,7 @@ describe("loadApartments", () => {
     it("returns api source via MSW", async () => {
         const result = await loadApartments()
         expect(result.source).toBe("api")
-        expect(result.apartments.length).toBe(3)
+        expect(result.apartments.length).toBe(8)
     })
 
     it("falls back to demo on API error", async () => {
@@ -154,7 +154,8 @@ describe("saveApartmentWithResult", () => {
     it("updates existing via MSW", async () => {
         const result = await saveApartmentWithResult(
             { addressInput: "201 W 72nd St", listingUrl: "", rent: 4800 },
-            false
+            false,
+            1
         )
         expect(result.source).toBe("api")
     })

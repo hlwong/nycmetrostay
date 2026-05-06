@@ -477,37 +477,50 @@ export function MapViewport({
                         <MapCenterController apartment={apartment} />
 
                         {pinsVisible &&
-                            apartments.map(item => {
-                                return (
-                                    <MapMarker
-                                        key={item.id}
-                                        position={[
-                                            item.latitude,
-                                            item.longitude
-                                        ]}
-                                        iconAnchor={[16, 16]}
-                                        icon={
-                                            <PinScoreDial
-                                                score={item.searchFitScore}
-                                                selected={
-                                                    item.id ===
-                                                    selectedApartmentId
-                                                }
-                                                zoom={zoom}
-                                                plusIndicatorVisible={
-                                                    item.id ===
-                                                        selectedApartmentId &&
-                                                    canExpandRadius
-                                                }
-                                                onPlusClick={handlePlusClick}
-                                            />
-                                        }
-                                        eventHandlers={{
-                                            click: () => handlePinClick(item.id)
-                                        }}
-                                    />
+                            apartments
+                                .filter(
+                                    item =>
+                                        item.latitude != null &&
+                                        item.latitude !== 0 &&
+                                        Number.isFinite(item.latitude) &&
+                                        item.longitude != null &&
+                                        item.longitude !== 0 &&
+                                        Number.isFinite(item.longitude)
                                 )
-                            })}
+                                .map(item => {
+                                    return (
+                                        <MapMarker
+                                            key={item.id}
+                                            position={[
+                                                item.latitude,
+                                                item.longitude
+                                            ]}
+                                            iconAnchor={[16, 16]}
+                                            icon={
+                                                <PinScoreDial
+                                                    score={item.searchFitScore}
+                                                    selected={
+                                                        item.id ===
+                                                        selectedApartmentId
+                                                    }
+                                                    zoom={zoom}
+                                                    plusIndicatorVisible={
+                                                        item.id ===
+                                                            selectedApartmentId &&
+                                                        canExpandRadius
+                                                    }
+                                                    onPlusClick={
+                                                        handlePlusClick
+                                                    }
+                                                />
+                                            }
+                                            eventHandlers={{
+                                                click: () =>
+                                                    handlePinClick(item.id)
+                                            }}
+                                        />
+                                    )
+                                })}
 
                         {apartment &&
                             selectedApartmentId &&

@@ -1,7 +1,12 @@
 import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { describe, expect, it } from "vitest"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
+import { server } from "@/mocks/server"
 import App from "./App"
+
+beforeAll(() => server.listen())
+afterEach(() => server.resetHandlers())
+afterAll(() => server.close())
 
 function getCompareCountText() {
     return screen.getByText(/\/3 checked/i).textContent ?? ""
@@ -78,7 +83,9 @@ describe("workspace slide-over", () => {
             screen.getByLabelText("Select 201 W 72nd St for compare")
         )
         await user.click(
-            screen.getByLabelText("Select 118 Wythe Ave for compare")
+            screen.getByLabelText(
+                "Select 145 Bergen St, Brooklyn, NY for compare"
+            )
         )
         expect(getCompareCountText()).toContain("2/3 checked")
 
@@ -118,7 +125,9 @@ describe("workspace slide-over", () => {
             screen.getByLabelText("Select 201 W 72nd St for compare")
         )
         await user.click(
-            screen.getByLabelText("Select 118 Wythe Ave for compare")
+            screen.getByLabelText(
+                "Select 145 Bergen St, Brooklyn, NY for compare"
+            )
         )
         expect(getCompareCountText()).toContain("2/3 checked")
 

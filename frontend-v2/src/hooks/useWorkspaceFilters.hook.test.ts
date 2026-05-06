@@ -7,11 +7,15 @@ import {
     beforeEach,
     describe,
     expect,
-    it
+    it,
+    vi
 } from "vitest"
 import { server } from "@/mocks/server"
 import { createMockApartment } from "@/test-utils/mockApartment"
 import { useWorkspaceFilters } from "./useWorkspaceFilters"
+
+// Spy on fetch to detect telemetry POST calls
+let fetchSpy: ReturnType<typeof vi.spyOn>
 
 beforeAll(() => server.listen())
 afterEach(() => server.resetHandlers())
@@ -73,12 +77,18 @@ beforeEach(() => {
     } catch {
         /* ignore */
     }
+    // Spy on fetch to detect telemetry calls
+    fetchSpy = vi.spyOn(globalThis, "fetch")
     // Force API failure so the hook uses frontend-shaped fallback data
     server.use(
         http.get("http://localhost:8000/api/apartments", () => {
             return new HttpResponse(null, { status: 500 })
         })
     )
+})
+
+afterEach(() => {
+    fetchSpy?.mockRestore()
 })
 
 describe("useWorkspaceFilters", () => {
@@ -194,5 +204,73 @@ describe("useWorkspaceFilters", () => {
         const visible = result.current.derived.visibleApartments
         // Walk-ups = doorman !== "yes". apt 2 has "no", apt 1 and 3 have "yes"
         expect(visible.length).toBe(1)
+    })
+
+    // --- Telemetry tests ---
+
+    function getTelemetryCalls() {
+        return fetchSpy.mock.calls.filter(
+            ([url]: [string | URL | Request]) =>
+                typeof url === "string" && url.includes("/api/telemetry")
+        )
+    }
+
+    it("emits telemetry on apartment load fallback", async () => {
+        renderHook(() => useWorkspaceFilters(mockApts))
+        await waitFor(() => {
+            expect(getTelemetryCalls().length).toBeGreaterThan(0)
+        })
+    })
+
+    it("emits telemetry on apartment save fallback", async () => {
+        const { result } = renderHook(() => useWorkspaceFilters(mockApts))
+        await waitFor(() => expect(result.current.status).toBe("loaded"))
+
+        const priorCount = getTelemetryCalls().length
+
+        // Force POST /api/apartments to fail so save falls back
+        server.use(
+            http.post("http://localhost:8000/api/apartments", () => {
+                return new HttpResponse(null, { status: 500 })
+            })
+        )
+
+        await act(async () => {
+            await result.current.actions.saveApartment({
+                addressInput: "New Apt",
+                listingUrl: "",
+                rent: 4000
+            })
+        })
+
+        expect(getTelemetryCalls().length).toBeGreaterThan(priorCount)
+    })
+
+    it("sendTelemetry does not throw on transport failure and completes fire-and-forget", async () => {
+        renderHook(() => useWorkspaceFilters(mockApts))
+        await waitFor(() => {
+            expect(getTelemetryCalls().length).toBeGreaterThan(0)
+        })
+        // Test completes without errors → fire-and-forget working
+    })
+
+    it("does not emit telemetry for low-level filter mutations", async () => {
+        const { result } = renderHook(() => useWorkspaceFilters(mockApts))
+        await waitFor(() => expect(result.current.status).toBe("loaded"))
+
+        const mountCount = getTelemetryCalls().length
+        expect(mountCount).toBeGreaterThan(0)
+
+        // Low-level filter mutations — should NOT emit additional telemetry
+        act(() => result.current.actions.setSearchQuery(""))
+        act(() => result.current.actions.setSort("final-score"))
+        act(() => result.current.actions.setBedrooms("all"))
+        act(() => result.current.actions.setSelectedAmenities([]))
+        act(() => result.current.actions.setSelectedTransitFilters([]))
+        act(() => result.current.actions.setSelectedExclusionFilters([]))
+
+        // The hook itself should not emit telemetry for any of these —
+        // telemetry calls only come from App.tsx handler wrappers
+        expect(getTelemetryCalls().length).toBe(mountCount)
     })
 })

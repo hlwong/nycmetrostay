@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { loadApartments, saveApartmentWithResult } from "@/api/client"
+import {
+    loadApartments,
+    saveApartmentWithResult,
+    sendTelemetry
+} from "@/api/client"
 import type {
     Apartment,
     ApartmentCreateRequest,
@@ -64,7 +68,10 @@ function getMedianRent(data: Apartment[]): number {
 
 function getPriceBounds(apartments: Apartment[]): [number, number] {
     if (apartments.length === 0) return [2500, 4000] // default from Go backend
-    const rents = apartments.map(a => a.rent)
+    const rents = apartments
+        .map(a => a.rent)
+        .filter((r): r is number => r != null && Number.isFinite(r))
+    if (rents.length === 0) return [2500, 4000]
     const min = Math.floor(Math.min(...rents) / 100) * 100
     const max = Math.ceil(Math.max(...rents) / 100) * 100
     return [min, max] as [number, number]
@@ -307,9 +314,17 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
                 if (cancelled) return
                 if (result.source === "api") {
                     setApartments(result.apartments)
-                } else if (apartments.length === 0 && allApartments?.length) {
+                } else {
                     // API returned demo data — use provided fallback
-                    setApartments(allApartments)
+                    sendTelemetry({
+                        event_name: "apartment_load_fallback",
+                        flow_name: "fallback_demo",
+                        outcome: "fallback",
+                        context: "Loaded apartments from demo data"
+                    }).catch(() => {})
+                    if (apartments.length === 0 && allApartments?.length) {
+                        setApartments(allApartments)
+                    }
                 }
                 setStatus("loaded")
             })
@@ -321,6 +336,12 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
                 } else if (apartments.length === 0) {
                     setError("Failed to load apartments.")
                 }
+                sendTelemetry({
+                    event_name: "apartment_load_failed",
+                    flow_name: "apartment_load",
+                    outcome: "failure",
+                    context: "Network unreachable — using cached data"
+                }).catch(() => {})
                 setStatus("loaded")
             })
 
@@ -381,6 +402,7 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
             const isNew = !input.id
 
             // Optimistic update
+            const tempId = -Date.now() // stable temp ID for cleanup
             setApartments(current => {
                 if (input.id) {
                     return current.map(item =>
@@ -391,7 +413,7 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
                 }
                 const optimistic: Apartment = {
                     ...input,
-                    id: -Date.now() // temporary negative ID for new apartments
+                    id: tempId
                 } as Apartment
                 return [optimistic, ...current]
             })
@@ -432,7 +454,7 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
                         if (isNew) {
                             return [
                                 serverApt,
-                                ...current.filter(a => a.id !== -Date.now())
+                                ...current.filter(a => a.id !== tempId)
                             ]
                         }
                         return current.map(item =>
@@ -443,12 +465,26 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
                 }
 
                 // API returned demo data (backend unreachable) — keep optimistic update
+                sendTelemetry({
+                    event_name: "apartment_save_fallback",
+                    flow_name: "apartment_save",
+                    outcome: "fallback",
+                    context: isNew
+                        ? "Create fell back to demo"
+                        : "Update fell back to demo"
+                }).catch(() => {})
                 return { success: true }
             } catch (err) {
                 // Rollback on failure — revert to snapshot
                 const message =
                     err instanceof Error ? err.message : "Save failed"
                 setApartments(apartmentsSnapshotRef.current)
+                sendTelemetry({
+                    event_name: "apartment_save_failed",
+                    flow_name: "apartment_save",
+                    outcome: "failure",
+                    context: message
+                }).catch(() => {})
                 return { success: false, error: message }
             }
         },

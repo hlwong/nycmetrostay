@@ -701,7 +701,7 @@ func isAllowedTelemetryOutcome(value string) bool {
 
 func isAllowedTelemetryFlow(value string) bool {
 	switch strings.TrimSpace(value) {
-	case "apartment_load", "apartment_save", "refresh", "scoring_save", "map_refresh", "runtime_error", "fallback_cache", "fallback_demo":
+	case "apartment_load", "apartment_save", "refresh", "scoring_save", "map_refresh", "runtime_error", "fallback_cache", "fallback_demo", "workspace_interaction", "external_handoff":
 		return true
 	default:
 		return false

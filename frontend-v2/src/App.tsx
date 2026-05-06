@@ -1,6 +1,7 @@
 import { type CSSProperties, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 
+import { sendTelemetry } from "@/api/client"
 import { ApartmentDataTable } from "@/components/apartment-data-table"
 import { AppSidebar } from "@/components/app-sidebar"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
@@ -143,16 +144,38 @@ function App() {
     function handleSearchQueryChange(value: string) {
         workspace.actions.setSearchQuery(value)
         setMapFocusMode("filtered")
+        if (value.trim()) {
+            sendTelemetry({
+                event_name: "viewport_search",
+                flow_name: "workspace_interaction",
+                outcome: "success",
+                context: `search: ${value.slice(0, 80)}`
+            }).catch(() => {})
+        }
     }
 
     function handleBedroomsChange(value: "all" | "studio" | "1br" | "2br") {
         workspace.actions.setBedrooms(value)
         setMapFocusMode("filtered")
+        if (value !== "all") {
+            sendTelemetry({
+                event_name: "viewport_search",
+                flow_name: "workspace_interaction",
+                outcome: "success",
+                context: `bedrooms: ${value}`
+            }).catch(() => {})
+        }
     }
 
     function handlePriceRangeChange(value: [number, number]) {
         workspace.actions.setPriceRange(value)
         setMapFocusMode("filtered")
+        sendTelemetry({
+            event_name: "viewport_search",
+            flow_name: "workspace_interaction",
+            outcome: "success",
+            context: `price: $${value[0]}-$${value[1]}`
+        }).catch(() => {})
     }
 
     function handleSortChange(value: string) {
@@ -199,8 +222,42 @@ function App() {
         setMapFocusMode("filtered")
     }
 
+    function handleSelectApartment(id: number | null) {
+        setSelectedId(id)
+        if (id !== null) {
+            sendTelemetry({
+                event_name: "apartment_focus_changed",
+                flow_name: "workspace_interaction",
+                outcome: "success",
+                context: `selected apartment ${id}`
+            }).catch(() => {})
+        }
+    }
+
     function handleCompareSelectedIdsChange(ids: number[]) {
+        const previous = compareSelectedIds
         setCompareSelectedIds(limitCompareSelection(ids))
+        if (
+            ids.length !== previous.length ||
+            ids.some((id, i) => id !== previous[i])
+        ) {
+            sendTelemetry({
+                event_name: "compare_set_changed",
+                flow_name: "workspace_interaction",
+                outcome: "success",
+                context: `compare_count: ${Math.min(ids.length, 3)}`
+            }).catch(() => {})
+        }
+    }
+
+    function handleCompareOpenChange(open: boolean) {
+        setCompareOpen(open)
+        sendTelemetry({
+            event_name: open ? "compare_mode_entered" : "compare_mode_exited",
+            flow_name: "workspace_interaction",
+            outcome: "success",
+            context: `compare_count: ${normalizedCompareSelectedIds.length}`
+        }).catch(() => {})
     }
 
     // --- Apartment CRUD handlers (T4.1: now using hook's saveApartment) ---
@@ -378,7 +435,7 @@ function App() {
                                     apartments={
                                         workspace.derived.visibleApartments
                                     }
-                                    onSelectApartment={setSelectedId}
+                                    onSelectApartment={handleSelectApartment}
                                     pinsVisible={pinsVisible}
                                     onTogglePins={handleTogglePins}
                                     onRecenter={handleRecenter}
@@ -390,14 +447,20 @@ function App() {
                                     compareSelectedIds={
                                         normalizedCompareSelectedIds
                                     }
-                                    onCompareAdd={id =>
+                                    onCompareAdd={id => {
                                         setCompareSelectedIds(prev =>
                                             prev.length < 3 &&
                                             !prev.includes(id)
                                                 ? [...prev, id]
                                                 : prev
                                         )
-                                    }
+                                        sendTelemetry({
+                                            event_name: "compare_set_changed",
+                                            flow_name: "workspace_interaction",
+                                            outcome: "success",
+                                            context: "surface: map_popup"
+                                        }).catch(() => {})
+                                    }}
                                     onOpenViewMode={openViewMode}
                                     selectedApartmentId={selectedId}
                                 />
@@ -429,10 +492,18 @@ function App() {
                                             onCompareSelectedIdsChange={
                                                 handleCompareSelectedIdsChange
                                             }
-                                            onSelect={setSelectedId}
-                                            onCompare={() =>
+                                            onSelect={handleSelectApartment}
+                                            onCompare={() => {
                                                 setCompareOpen(true)
-                                            }
+                                                sendTelemetry({
+                                                    event_name:
+                                                        "compare_mode_entered",
+                                                    flow_name:
+                                                        "workspace_interaction",
+                                                    outcome: "success",
+                                                    context: `compare_count: ${normalizedCompareSelectedIds.length}`
+                                                }).catch(() => {})
+                                            }}
                                             onAddApartment={openAddApartment}
                                             onEditApartment={openEditApartment}
                                             canEditApartment={Boolean(
@@ -452,16 +523,16 @@ function App() {
                     </div>
                     <CompareSheet
                         open={compareOpen}
-                        onOpenChange={setCompareOpen}
+                        onOpenChange={handleCompareOpenChange}
                         apartments={compareApartments}
-                        onSelectApartment={setSelectedId}
+                        onSelectApartment={handleSelectApartment}
                     />
                     <ApartmentDetailsDialog
                         open={detailsOpen}
                         apartment={detailsApartment}
                         onOpenChange={setDetailsOpen}
                         onFocusApartment={id => {
-                            setSelectedId(id)
+                            handleSelectApartment(id)
                             setDetailsOpen(false)
                         }}
                     />
