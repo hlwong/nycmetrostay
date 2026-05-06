@@ -7,10 +7,10 @@ export function SiteHeader({ totalListings }: SiteHeaderProps) {
         <header className="flex h-(--header-height) shrink-0 items-center border-b transition-[width,height] ease-linear group-has-data-[collapsible=icon]/sidebar-wrapper:h-(--header-height)">
             <div className="flex w-full items-center justify-between gap-3 px-4 lg:px-6">
                 <div className="space-y-0.5">
-                    <div className="text-base font-medium">
+                    <div className="font-medium text-base">
                         Apartment search
                     </div>
-                    <div className="text-xs text-muted-foreground">
+                    <div className="text-muted-foreground text-xs">
                         {totalListings} listings
                     </div>
                 </div>

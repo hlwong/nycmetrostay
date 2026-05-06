@@ -1,11 +1,11 @@
 import type * as React from "react"
+import { ScoringConfigPanel } from "@/components/ScoringConfigPanel"
 import {
     Accordion,
     AccordionContent,
     AccordionItem,
     AccordionTrigger
 } from "@/components/ui/accordion"
-import { ScoringConfigPanel } from "@/components/ScoringConfigPanel"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
@@ -86,10 +86,10 @@ export function AppSidebar({
             <SidebarHeader>
                 <div className="rounded-2xl border border-sidebar-border bg-sidebar-accent/30 p-4">
                     <div className="flex flex-col gap-1">
-                        <div className="text-sm font-semibold">
+                        <div className="font-semibold text-sm">
                             Apartment Desk
                         </div>
-                        <div className="text-xs text-sidebar-foreground/70">
+                        <div className="text-sidebar-foreground/70 text-xs">
                             Quiet control rail
                         </div>
                     </div>
@@ -153,7 +153,7 @@ export function AppSidebar({
                     <SidebarGroupLabel>Core filters</SidebarGroupLabel>
                     <SidebarGroupContent className="grid gap-4">
                         <div className="grid gap-2">
-                            <Label className="text-xs uppercase tracking-wide text-sidebar-foreground/60">
+                            <Label className="text-sidebar-foreground/60 text-xs uppercase tracking-wide">
                                 Bedrooms
                             </Label>
                             <ToggleGroup
@@ -183,10 +183,10 @@ export function AppSidebar({
 
                         <div className="grid gap-3">
                             <div className="flex items-center justify-between gap-3">
-                                <Label className="text-xs uppercase tracking-wide text-sidebar-foreground/60">
+                                <Label className="text-sidebar-foreground/60 text-xs uppercase tracking-wide">
                                     Cost
                                 </Label>
-                                <div className="text-xs text-sidebar-foreground/70">
+                                <div className="text-sidebar-foreground/70 text-xs">
                                     {formatCurrency(priceRange[0])} -{" "}
                                     {formatCurrency(priceRange[1])}
                                 </div>
@@ -209,7 +209,7 @@ export function AppSidebar({
                 <SidebarSeparator />
 
                 <SidebarGroup>
-                    <SidebarGroupLabel className="text-[11px] uppercase tracking-[0.18em] text-sidebar-foreground/55">
+                    <SidebarGroupLabel className="text-[11px] text-sidebar-foreground/55 uppercase tracking-[0.18em]">
                         Secondary filters
                     </SidebarGroupLabel>
                     <SidebarGroupContent className="grid gap-2">
@@ -220,9 +220,9 @@ export function AppSidebar({
                         >
                             <AccordionItem
                                 value="amenities"
-                                className="border-b border-sidebar-border/60 data-open:bg-transparent"
+                                className="border-sidebar-border/60 border-b data-open:bg-transparent"
                             >
-                                <AccordionTrigger className="px-0 py-1.5 text-[11px] font-medium tracking-wide text-sidebar-foreground/70 hover:no-underline">
+                                <AccordionTrigger className="px-0 py-1.5 font-medium text-[11px] text-sidebar-foreground/70 tracking-wide hover:no-underline">
                                     Amenities
                                 </AccordionTrigger>
                                 <AccordionContent className="px-0">
@@ -257,9 +257,9 @@ export function AppSidebar({
                             </AccordionItem>
                             <AccordionItem
                                 value="transit"
-                                className="border-b border-sidebar-border/60 data-open:bg-transparent"
+                                className="border-sidebar-border/60 border-b data-open:bg-transparent"
                             >
-                                <AccordionTrigger className="px-0 py-1.5 text-[11px] font-medium tracking-wide text-sidebar-foreground/70 hover:no-underline">
+                                <AccordionTrigger className="px-0 py-1.5 font-medium text-[11px] text-sidebar-foreground/70 tracking-wide hover:no-underline">
                                     Transit
                                 </AccordionTrigger>
                                 <AccordionContent className="px-0">
@@ -291,9 +291,9 @@ export function AppSidebar({
                             </AccordionItem>
                             <AccordionItem
                                 value="exclusions"
-                                className="border-b border-sidebar-border/60 data-open:bg-transparent"
+                                className="border-sidebar-border/60 border-b data-open:bg-transparent"
                             >
-                                <AccordionTrigger className="px-0 py-1.5 text-[11px] font-medium tracking-wide text-sidebar-foreground/70 hover:no-underline">
+                                <AccordionTrigger className="px-0 py-1.5 font-medium text-[11px] text-sidebar-foreground/70 tracking-wide hover:no-underline">
                                     Exclusions
                                 </AccordionTrigger>
                                 <AccordionContent className="px-0">
@@ -327,7 +327,7 @@ export function AppSidebar({
             </SidebarContent>
 
             <SidebarGroup>
-                <SidebarGroupLabel className="text-[11px] uppercase tracking-[0.18em] text-sidebar-foreground/55">
+                <SidebarGroupLabel className="text-[11px] text-sidebar-foreground/55 uppercase tracking-[0.18em]">
                     Scoring Config
                 </SidebarGroupLabel>
                 <SidebarGroupContent>

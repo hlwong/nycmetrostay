@@ -26,7 +26,7 @@ export class ErrorBoundary extends Component<Props, State> {
             flow_name: "runtime_error",
             outcome: "error",
             error_message: error.message,
-            component_stack: info.componentStack?.slice(0, 1000),
+            component_stack: info.componentStack?.slice(0, 1000)
         }).catch(() => {
             // fire-and-forget — don't re-throw telemetry failures
         })
@@ -40,16 +40,16 @@ export class ErrorBoundary extends Component<Props, State> {
         if (this.state.hasError) {
             return (
                 <div className="flex h-screen flex-col items-center justify-center gap-4 p-8">
-                    <div className="max-w-md text-center space-y-4">
-                        <h1 className="text-xl font-semibold">
+                    <div className="max-w-md space-y-4 text-center">
+                        <h1 className="font-semibold text-xl">
                             Something went wrong
                         </h1>
-                        <p className="text-sm text-muted-foreground">
+                        <p className="text-muted-foreground text-sm">
                             An unexpected error occurred. The error has been
                             logged and we'll look into it.
                         </p>
                         {this.state.error && (
-                            <pre className="max-h-32 overflow-auto rounded-md bg-muted p-3 text-xs text-muted-foreground">
+                            <pre className="max-h-32 overflow-auto rounded-md bg-muted p-3 text-muted-foreground text-xs">
                                 {this.state.error.message}
                             </pre>
                         )}

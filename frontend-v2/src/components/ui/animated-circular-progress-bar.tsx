@@ -23,7 +23,7 @@ export function AnimatedCircularProgressBar({
 
     return (
         <div
-            className={cn("relative size-40 text-2xl font-semibold", className)}
+            className={cn("relative size-40 font-semibold text-2xl", className)}
             style={
                 {
                     "--circle-size": "100px",
@@ -101,7 +101,7 @@ export function AnimatedCircularProgressBar({
             </svg>
             <span
                 data-current-value={currentPercent}
-                className="animate-in fade-in absolute inset-0 m-auto size-fit delay-(--delay) duration-(--transition-length) ease-linear"
+                className="fade-in absolute inset-0 m-auto size-fit animate-in delay-(--delay) duration-(--transition-length) ease-linear"
             >
                 {currentPercent}
             </span>

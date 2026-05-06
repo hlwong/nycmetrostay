@@ -24,10 +24,10 @@ export function SectionCards({
                 <CardContent className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
                     <div className="flex items-center gap-3">
                         <div className="grid gap-0.5">
-                            <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                            <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
                                 Listings
                             </span>
-                            <span className="text-sm font-semibold tabular-nums">
+                            <span className="font-semibold text-sm tabular-nums">
                                 {totalListings}
                             </span>
                         </div>
@@ -41,10 +41,10 @@ export function SectionCards({
 
                     <div className="flex items-center gap-3">
                         <div className="grid gap-0.5">
-                            <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                            <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
                                 Median rent
                             </span>
-                            <span className="text-sm font-semibold tabular-nums">
+                            <span className="font-semibold text-sm tabular-nums">
                                 {medianRent}
                             </span>
                         </div>
@@ -58,10 +58,10 @@ export function SectionCards({
 
                     <div className="flex items-center gap-3">
                         <div className="grid gap-0.5">
-                            <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                            <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
                                 Best score
                             </span>
-                            <span className="text-sm font-semibold tabular-nums">
+                            <span className="font-semibold text-sm tabular-nums">
                                 {bestScore}
                             </span>
                         </div>
@@ -75,10 +75,10 @@ export function SectionCards({
 
                     <div className="flex min-w-0 items-center gap-3">
                         <div className="grid gap-0.5">
-                            <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                            <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
                                 Selected
                             </span>
-                            <span className="truncate text-sm font-semibold">
+                            <span className="truncate font-semibold text-sm">
                                 {selectedApartment}
                             </span>
                         </div>
@@ -92,10 +92,10 @@ export function SectionCards({
 
                     <div className="flex items-center gap-3">
                         <div className="grid gap-0.5">
-                            <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                            <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
                                 Workspace status
                             </span>
-                            <span className="text-sm font-semibold">
+                            <span className="font-semibold text-sm">
                                 Cache-first
                             </span>
                         </div>

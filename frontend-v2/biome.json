@@ -29,6 +29,14 @@
                     "options": { "allow": ["log"] }
                 }
             },
+            "nursery": {
+                "useSortedClasses": {
+                    "level": "error",
+                    "options": {
+                        "functions": ["clsx", "cva", "cn", "tw"]
+                    }
+                }
+            },
             "style": {
                 "noNonNullAssertion": "error"
             }

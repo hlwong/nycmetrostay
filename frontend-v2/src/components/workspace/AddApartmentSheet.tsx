@@ -198,7 +198,7 @@ function ApartmentViewForm(
                 <div className="flex flex-col gap-5">
                     <div className="flex flex-col gap-2">
                         <Label htmlFor="view-address">Address</Label>
-                        <span className="text-sm text-foreground">
+                        <span className="text-foreground text-sm">
                             {apartment.addressInput}
                         </span>
                     </div>
@@ -206,7 +206,7 @@ function ApartmentViewForm(
                     {borough && (
                         <div className="flex flex-col gap-2">
                             <Label>Borough</Label>
-                            <span className="text-sm text-foreground">
+                            <span className="text-foreground text-sm">
                                 {borough}
                             </span>
                         </div>
@@ -215,19 +215,19 @@ function ApartmentViewForm(
                     <div className="grid gap-4 md:grid-cols-3">
                         <div className="flex flex-col gap-1">
                             <Label>Beds</Label>
-                            <span className="text-sm text-foreground">
+                            <span className="text-foreground text-sm">
                                 {formatBedrooms(apartment.bedrooms)}
                             </span>
                         </div>
                         <div className="flex flex-col gap-1">
                             <Label>Baths</Label>
-                            <span className="text-sm text-foreground">
+                            <span className="text-foreground text-sm">
                                 {apartment.bathrooms}
                             </span>
                         </div>
                         <div className="flex flex-col gap-1">
                             <Label>Sqft</Label>
-                            <span className="text-sm text-foreground">
+                            <span className="text-foreground text-sm">
                                 {apartment.squareFeet.toLocaleString()} ft²
                             </span>
                         </div>
@@ -237,7 +237,7 @@ function ApartmentViewForm(
                     <div className="grid gap-4 md:grid-cols-2">
                         <div className="flex flex-col gap-1">
                             <Label>Rent</Label>
-                            <span className="text-sm font-semibold text-foreground">
+                            <span className="font-semibold text-foreground text-sm">
                                 {formatRent(apartment.rent)}
                             </span>
                         </div>
@@ -259,13 +259,13 @@ function ApartmentViewForm(
                     <div className="grid grid-cols-2 gap-4">
                         <div className="flex flex-col gap-1">
                             <Label>Score</Label>
-                            <span className="text-sm text-foreground">
+                            <span className="text-foreground text-sm">
                                 {apartment.searchFitScore}
                             </span>
                         </div>
                         <div className="flex flex-col gap-1">
                             <Label>Final Score</Label>
-                            <span className="text-sm text-foreground">
+                            <span className="text-foreground text-sm">
                                 {apartment.finalDecisionScore ?? "—"}
                             </span>
                         </div>
@@ -276,7 +276,7 @@ function ApartmentViewForm(
                             <Separator />
                             <div className="flex flex-col gap-2">
                                 <Label>Note</Label>
-                                <span className="text-sm text-muted-foreground leading-relaxed">
+                                <span className="text-muted-foreground text-sm leading-relaxed">
                                     {apartment.shortNote}
                                 </span>
                             </div>
@@ -423,7 +423,7 @@ function ApartmentEditorForm(props: AddApartmentSheetProps) {
                             placeholder="92 E 7th St"
                         />
                         {duplicateAddress ? (
-                            <p className="text-sm text-destructive">
+                            <p className="text-destructive text-sm">
                                 That address already exists.
                             </p>
                         ) : null}

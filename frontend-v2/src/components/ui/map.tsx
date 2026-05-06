@@ -625,7 +625,7 @@ function MapCircle({
     return (
         <LeafletCircle
             className={cn(
-                "fill-foreground stroke-foreground stroke-2",
+                "fill-foreground stroke-2 stroke-foreground",
                 className
             )}
             {...props}
@@ -640,7 +640,7 @@ function MapCircleMarker({
     return (
         <LeafletCircleMarker
             className={cn(
-                "fill-foreground stroke-foreground stroke-2",
+                "fill-foreground stroke-2 stroke-foreground",
                 className
             )}
             {...props}
@@ -655,7 +655,7 @@ function MapPolyline({
     return (
         <LeafletPolyline
             className={cn(
-                "fill-foreground stroke-foreground stroke-2",
+                "fill-foreground stroke-2 stroke-foreground",
                 className
             )}
             {...props}
@@ -670,7 +670,7 @@ function MapPolygon({
     return (
         <LeafletPolygon
             className={cn(
-                "fill-foreground stroke-foreground stroke-2",
+                "fill-foreground stroke-2 stroke-foreground",
                 className
             )}
             {...props}
@@ -685,7 +685,7 @@ function MapRectangle({
     return (
         <LeafletRectangle
             className={cn(
-                "fill-foreground stroke-foreground stroke-2",
+                "fill-foreground stroke-2 stroke-foreground",
                 className
             )}
             {...props}
@@ -700,7 +700,7 @@ function MapPopup({
     return (
         <LeafletPopup
             className={cn(
-                "bg-popover text-popover-foreground animate-in fade-out-0 fade-in-0 zoom-out-95 zoom-in-95 slide-in-from-bottom-2 z-50 w-72 rounded-md border p-4 font-sans shadow-md outline-hidden",
+                "fade-out-0 fade-in-0 zoom-out-95 zoom-in-95 slide-in-from-bottom-2 z-50 w-72 animate-in rounded-md border bg-popover p-4 font-sans text-popover-foreground shadow-md outline-hidden",
                 className
             )}
             {...props}
@@ -735,7 +735,7 @@ function MapTooltip({
     return (
         <LeafletTooltip
             className={cn(
-                "animate-in fade-in-0 zoom-in-95 fade-out-0 zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 relative z-50 w-fit text-xs text-balance transition-opacity",
+                "fade-in-0 zoom-in-95 fade-out-0 zoom-out-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 relative z-50 w-fit animate-in text-balance text-xs transition-opacity",
                 className
             )}
             data-side={side}
@@ -747,7 +747,7 @@ function MapTooltip({
             {children}
             <div
                 className={cn(
-                    "bg-foreground fill-foreground absolute z-50 size-2.5 rotate-45 rounded-[2px]",
+                    "absolute z-50 size-2.5 rotate-45 rounded-[2px] bg-foreground fill-foreground",
                     ARROW_POSITION_CLASSES[side]
                 )}
             />
@@ -862,8 +862,8 @@ function MapFullscreenControl({
 function MapLocatePulseIcon() {
     return (
         <div className="absolute -top-1 -right-1 flex size-3 rounded-full">
-            <div className="bg-primary absolute inline-flex size-full animate-ping rounded-full opacity-75" />
-            <div className="bg-primary relative inline-flex size-3 rounded-full" />
+            <div className="absolute inline-flex size-full animate-ping rounded-full bg-primary opacity-75" />
+            <div className="relative inline-flex size-3 rounded-full bg-primary" />
         </div>
     )
 }
@@ -1360,10 +1360,10 @@ function MapDrawEdit({
         }
     }, [
         mapDrawHandleIcon,
-        L!.Edit.SimpleShape.mergeOptions,
-        L!.drawLocal.edit.handlers.edit,
-        L!.drawLocal.edit.handlers.remove,
-        L!.Edit.PolyVerticesEdit.mergeOptions,
+        L?.Edit.SimpleShape.mergeOptions,
+        L?.drawLocal.edit.handlers.edit,
+        L?.drawLocal.edit.handlers.remove,
+        L?.Edit.PolyVerticesEdit.mergeOptions,
         L
     ])
 
@@ -1476,7 +1476,7 @@ function useMapDrawHandleIcon() {
     return L.divIcon({
         iconAnchor: [8, 8],
         html: renderToString(
-            <CircleIcon className="fill-primary stroke-primary size-4 transition-transform hover:scale-110" />
+            <CircleIcon className="size-4 fill-primary stroke-primary transition-transform hover:scale-110" />
         )
     })
 }

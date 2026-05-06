@@ -133,14 +133,14 @@ export function ApartmentDetailsDialog({
                                                 <span className="text-muted-foreground">
                                                     Why it stands out
                                                 </span>
-                                                <p className="text-sm leading-6 text-foreground/90">
+                                                <p className="text-foreground/90 text-sm leading-6">
                                                     {apartment.shortNote}
                                                 </p>
                                             </div>
                                         </div>
 
                                         <div className="grid gap-2">
-                                            <span className="text-sm text-muted-foreground">
+                                            <span className="text-muted-foreground text-sm">
                                                 Amenities
                                             </span>
                                             <div className="flex flex-wrap gap-2">

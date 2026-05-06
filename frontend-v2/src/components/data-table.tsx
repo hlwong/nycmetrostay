@@ -223,7 +223,7 @@ const columns: ColumnDef<z.infer<typeof schema>>[] = [
                     Target
                 </Label>
                 <Input
-                    className="h-8 w-16 border-transparent bg-transparent text-right shadow-none hover:bg-input/30 focus-visible:border focus-visible:bg-background dark:bg-transparent dark:hover:bg-input/30 dark:focus-visible:bg-input/30"
+                    className="h-8 w-16 border-transparent bg-transparent text-right shadow-none hover:bg-input/30 focus-visible:border focus-visible:bg-background dark:bg-transparent dark:focus-visible:bg-input/30 dark:hover:bg-input/30"
                     defaultValue={row.original.target}
                     id={`${row.original.id}-target`}
                 />
@@ -251,7 +251,7 @@ const columns: ColumnDef<z.infer<typeof schema>>[] = [
                     Limit
                 </Label>
                 <Input
-                    className="h-8 w-16 border-transparent bg-transparent text-right shadow-none hover:bg-input/30 focus-visible:border focus-visible:bg-background dark:bg-transparent dark:hover:bg-input/30 dark:focus-visible:bg-input/30"
+                    className="h-8 w-16 border-transparent bg-transparent text-right shadow-none hover:bg-input/30 focus-visible:border focus-visible:bg-background dark:bg-transparent dark:focus-visible:bg-input/30 dark:hover:bg-input/30"
                     defaultValue={row.original.limit}
                     id={`${row.original.id}-limit`}
                 />
@@ -426,7 +426,7 @@ export function DataTable({
                 </Label>
                 <Select defaultValue="outline">
                     <SelectTrigger
-                        className="flex w-fit @4xl/main:hidden"
+                        className="flex @4xl/main:hidden w-fit"
                         size="sm"
                         id="view-selector"
                     >
@@ -447,7 +447,7 @@ export function DataTable({
                         </SelectGroup>
                     </SelectContent>
                 </Select>
-                <TabsList className="hidden **:data-[slot=badge]:size-5 **:data-[slot=badge]:rounded-full **:data-[slot=badge]:bg-muted-foreground/30 **:data-[slot=badge]:px-1 @4xl/main:flex">
+                <TabsList className="@4xl/main:flex hidden **:data-[slot=badge]:size-5 **:data-[slot=badge]:rounded-full **:data-[slot=badge]:bg-muted-foreground/30 **:data-[slot=badge]:px-1">
                     <TabsTrigger value="outline">Outline</TabsTrigger>
                     <TabsTrigger value="past-performance">
                         Past Performance <Badge variant="secondary">3</Badge>
@@ -562,7 +562,7 @@ export function DataTable({
                     </DndContext>
                 </div>
                 <div className="flex items-center justify-between px-4">
-                    <div className="hidden flex-1 text-sm text-muted-foreground lg:flex">
+                    <div className="hidden flex-1 text-muted-foreground text-sm lg:flex">
                         {table.getFilteredSelectedRowModel().rows.length} of{" "}
                         {table.getFilteredRowModel().rows.length} row(s)
                         selected.
@@ -571,7 +571,7 @@ export function DataTable({
                         <div className="hidden items-center gap-2 lg:flex">
                             <Label
                                 htmlFor="rows-per-page"
-                                className="text-sm font-medium"
+                                className="font-medium text-sm"
                             >
                                 Rows per page
                             </Label>
@@ -606,7 +606,7 @@ export function DataTable({
                                 </SelectContent>
                             </Select>
                         </div>
-                        <div className="flex w-fit items-center justify-center text-sm font-medium">
+                        <div className="flex w-fit items-center justify-center font-medium text-sm">
                             Page {table.getState().pagination.pageIndex + 1} of{" "}
                             {table.getPageCount()}
                         </div>
@@ -771,7 +771,7 @@ function TableCellViewer({ item }: { item: z.infer<typeof schema> }) {
                             </ChartContainer>
                             <Separator />
                             <div className="grid gap-2">
-                                <div className="flex gap-2 leading-none font-medium">
+                                <div className="flex gap-2 font-medium leading-none">
                                     Trending up by 5.2% this month{" "}
                                     <TrendUpIcon className="size-4" />
                                 </div>

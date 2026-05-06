@@ -63,7 +63,7 @@ export function ScoringConfigPanel() {
 
     if (loading) {
         return (
-            <div className="p-4 text-sm text-muted-foreground">
+            <div className="p-4 text-muted-foreground text-sm">
                 Loading scoring config...
             </div>
         )
@@ -71,7 +71,7 @@ export function ScoringConfigPanel() {
 
     if (!config) {
         return (
-            <div className="p-4 text-sm text-muted-foreground">
+            <div className="p-4 text-muted-foreground text-sm">
                 Unable to load scoring config.
                 <Button
                     variant="outline"
@@ -141,10 +141,7 @@ export function ScoringConfigPanel() {
                         step="0.5"
                         value={config.bathroomsMin}
                         onChange={e =>
-                            updateField(
-                                "bathroomsMin",
-                                Number(e.target.value)
-                            )
+                            updateField("bathroomsMin", Number(e.target.value))
                         }
                     />
                 </div>
@@ -155,10 +152,7 @@ export function ScoringConfigPanel() {
                         step="0.5"
                         value={config.bathroomsMax}
                         onChange={e =>
-                            updateField(
-                                "bathroomsMax",
-                                Number(e.target.value)
-                            )
+                            updateField("bathroomsMax", Number(e.target.value))
                         }
                     />
                 </div>
@@ -171,10 +165,7 @@ export function ScoringConfigPanel() {
                         type="number"
                         value={config.squareFeetMin}
                         onChange={e =>
-                            updateField(
-                                "squareFeetMin",
-                                Number(e.target.value)
-                            )
+                            updateField("squareFeetMin", Number(e.target.value))
                         }
                     />
                 </div>
@@ -195,17 +186,19 @@ export function ScoringConfigPanel() {
 
             <Separator />
 
-            <div className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+            <div className="font-medium text-muted-foreground text-xs uppercase tracking-wide">
                 Feature Importance
             </div>
 
-            {([
-                ["elevatorImportance", "Elevator"],
-                ["laundryImportance", "Laundry"],
-                ["doormanImportance", "Doorman"],
-                ["liveInSuperImportance", "Live-in Super"],
-                ["dishwasherImportance", "Dishwasher"],
-            ] as const).map(([key, label]) => (
+            {(
+                [
+                    ["elevatorImportance", "Elevator"],
+                    ["laundryImportance", "Laundry"],
+                    ["doormanImportance", "Doorman"],
+                    ["liveInSuperImportance", "Live-in Super"],
+                    ["dishwasherImportance", "Dishwasher"]
+                ] as const
+            ).map(([key, label]) => (
                 <div
                     key={key}
                     className="flex items-center justify-between gap-3"

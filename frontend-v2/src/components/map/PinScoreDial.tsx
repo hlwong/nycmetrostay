@@ -49,15 +49,15 @@ export function PinScoreDial({
         <div className="relative size-8">
             <Badge
                 className={cn(
-                    "flex size-8 items-center justify-center rounded-full p-0 font-mono text-sm font-bold text-white shadow-md ring-1 ring-white/30",
-                    selected && "ring-2 ring-offset-1 ring-primary"
+                    "flex size-8 items-center justify-center rounded-full p-0 font-bold font-mono text-sm text-white shadow-md ring-1 ring-white/30",
+                    selected && "ring-2 ring-primary ring-offset-1"
                 )}
                 style={{ backgroundColor: bgColor }}
             >
                 {score}
             </Badge>
             {showAddress && address ? (
-                <span className="absolute left-1/2 top-full mt-0.5 -translate-x-1/2 max-w-[80px] truncate text-center text-[9px] text-foreground/70 whitespace-nowrap">
+                <span className="absolute top-full left-1/2 mt-0.5 max-w-[80px] -translate-x-1/2 truncate whitespace-nowrap text-center text-[9px] text-foreground/70">
                     {address}
                 </span>
             ) : null}
@@ -66,7 +66,7 @@ export function PinScoreDial({
                     type="button"
                     onClick={onPlusClick}
                     className={cn(
-                        "absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold leading-none text-primary-foreground shadow-sm",
+                        "absolute -top-1 -right-1 flex size-4 items-center justify-center rounded-full bg-primary font-bold text-[10px] text-primary-foreground leading-none shadow-sm",
                         onPlusClick && "cursor-pointer hover:opacity-80"
                     )}
                 >

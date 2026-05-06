@@ -117,14 +117,14 @@ function ApartmentPanel({
                                 <span className="text-muted-foreground">
                                     Note
                                 </span>
-                                <p className="text-sm leading-6 text-foreground/90">
+                                <p className="text-foreground/90 text-sm leading-6">
                                     {apartment.shortNote}
                                 </p>
                             </div>
                         </div>
 
                         <div className="grid gap-2">
-                            <span className="text-sm text-muted-foreground">
+                            <span className="text-muted-foreground text-sm">
                                 Features
                             </span>
                             <div className="flex flex-wrap gap-2">
@@ -216,7 +216,7 @@ export function CompareSheet({
 
                 <DialogFooter className="border-t px-6 py-4">
                     <div className="flex w-full items-center justify-between gap-3">
-                        <span className="text-sm text-muted-foreground">
+                        <span className="text-muted-foreground text-sm">
                             Compare selected rows without leaving the map view.
                         </span>
                         <Button

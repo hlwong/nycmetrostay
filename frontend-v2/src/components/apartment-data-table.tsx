@@ -1,4 +1,5 @@
 import {
+    ArrowCounterClockwise,
     ArrowDown,
     ArrowsInSimpleIcon,
     ArrowsOutSimpleIcon,
@@ -7,9 +8,6 @@ import {
     PencilSimpleIcon,
     PlusIcon
 } from "@phosphor-icons/react"
-import { ArrowCounterClockwise } from "@phosphor-icons/react"
-import { refreshApartment, refreshBatch } from "@/api/client"
-import { toast } from "sonner"
 import {
     type ColumnDef,
     flexRender,
@@ -23,6 +21,8 @@ import {
     useReactTable
 } from "@tanstack/react-table"
 import { useMemo, useState } from "react"
+import { toast } from "sonner"
+import { refreshApartment, refreshBatch } from "@/api/client"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -214,7 +214,7 @@ export function ApartmentDataTable({
                             }}
                         />
                     ) : (
-                        <span className="text-xs uppercase tracking-wide text-muted-foreground">
+                        <span className="text-muted-foreground text-xs uppercase tracking-wide">
                             Compare
                         </span>
                     )
@@ -252,18 +252,16 @@ export function ApartmentDataTable({
                         onClick={async () => {
                             const ids = data.map(a => a.id)
                             if (ids.length === 0) return
-                            ids.forEach(id =>
-                                setRefreshingIds(prev =>
-                                    new Set(prev).add(id)
-                                )
-                            )
+                            ids.forEach(id => {
+                                setRefreshingIds(prev => new Set(prev).add(id))
+                            })
                             try {
                                 await refreshBatch(ids, [
                                     "vendor",
                                     "geocode",
                                     "commute",
                                     "subway",
-                                    "poi",
+                                    "poi"
                                 ])
                                 toast.success(
                                     `Refreshed ${ids.length} apartment${ids.length !== 1 ? "s" : ""}`
@@ -290,16 +288,14 @@ export function ApartmentDataTable({
                             onClick={async e => {
                                 e.stopPropagation()
                                 const id = row.original.id
-                                setRefreshingIds(prev =>
-                                    new Set(prev).add(id)
-                                )
+                                setRefreshingIds(prev => new Set(prev).add(id))
                                 try {
                                     await refreshApartment(id, [
                                         "vendor",
                                         "geocode",
                                         "commute",
                                         "subway",
-                                        "poi",
+                                        "poi"
                                     ])
                                     toast.success("Apartment refreshed")
                                 } catch {
@@ -337,7 +333,7 @@ export function ApartmentDataTable({
                                 {row.original.addressInput}
                             </div>
                             {borough && (
-                                <div className="text-xs text-muted-foreground">
+                                <div className="text-muted-foreground text-xs">
                                     {borough}
                                 </div>
                             )}
@@ -388,7 +384,7 @@ export function ApartmentDataTable({
                 header: "Transit",
                 enableSorting: false,
                 cell: ({ row }) => (
-                    <span className="text-xs text-muted-foreground">
+                    <span className="text-muted-foreground text-xs">
                         {formatTransit(row.original)}
                     </span>
                 )
@@ -411,7 +407,13 @@ export function ApartmentDataTable({
                 )
             }
         ],
-        [data.length, compareSelectedIds, onCompareSelectedIdsChange, data.map, refreshingIds]
+        [
+            data.length,
+            compareSelectedIds,
+            onCompareSelectedIdsChange,
+            data.map,
+            refreshingIds
+        ]
     )
 
     const table = useReactTable({
@@ -599,7 +601,7 @@ export function ApartmentDataTable({
                 </CardContent>
 
                 <CardFooter className="border-t px-4 py-3">
-                    <div className="flex w-full items-center justify-between gap-3 text-sm text-muted-foreground">
+                    <div className="flex w-full items-center justify-between gap-3 text-muted-foreground text-sm">
                         <div className="flex items-center gap-2">
                             <Badge variant="outline">
                                 {compareSelectedIds.length}/3 checked

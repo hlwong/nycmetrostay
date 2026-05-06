@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useMap, useMapEvents } from "react-leaflet"
 import { toast } from "sonner"
+import { fetchMapData } from "@/api/client"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -18,8 +19,6 @@ import {
     MapTileLayer,
     MapTooltip
 } from "@/components/ui/map"
-
-import { fetchMapData } from "@/api/client"
 import type { Apartment, MapDataApartment, POIPoint } from "@/types"
 import { PinScoreDial } from "./PinScoreDial"
 import { POILegend } from "./POILegend"
@@ -135,11 +134,11 @@ function POICircleMarker({
             icon={
                 <div className="flex items-center gap-1">
                     <div
-                        className="size-3 shrink-0 rounded-full ring-1 ring-white shadow-sm"
+                        className="size-3 shrink-0 rounded-full shadow-sm ring-1 ring-white"
                         style={{ backgroundColor: color }}
                     />
                     {showLabel && (
-                        <span className="max-w-[100px] truncate text-[10px] font-medium text-foreground/80 whitespace-nowrap">
+                        <span className="max-w-[100px] truncate whitespace-nowrap font-medium text-[10px] text-foreground/80">
                             {poi.name}
                         </span>
                     )}
@@ -230,8 +229,7 @@ export function MapViewport({
         return () => {
             cancelled = true
         }
-        // biome-ignore lint/correctness/useExhaustiveDependencies: fetch once on mount
-    }, [])
+    }, [mapDataByApartment])
 
     // Derive POI data for selected apartment
     const nearbyPOIs: POIPoint[] = apartment
@@ -336,7 +334,7 @@ export function MapViewport({
                                 "fill-foreground/20 stroke-foreground/40 stroke-1"
                         }}
                         icon={count => (
-                            <div className="flex size-5 items-center justify-center rounded-full bg-muted-foreground/40 text-[10px] font-semibold text-white shadow-sm ring-1 ring-white/20">
+                            <div className="flex size-5 items-center justify-center rounded-full bg-muted-foreground/40 font-semibold text-[10px] text-white shadow-sm ring-1 ring-white/20">
                                 {count}
                             </div>
                         )}
@@ -409,7 +407,7 @@ export function MapViewport({
 
     return (
         <Card className="flex h-full flex-col overflow-hidden">
-            <CardHeader className="flex-row items-start justify-between gap-3 border-b py-3 px-4">
+            <CardHeader className="flex-row items-start justify-between gap-3 border-b px-4 py-3">
                 <div className="space-y-1">
                     <CardTitle className="text-base">Map viewport</CardTitle>
                     <CardDescription>
@@ -484,7 +482,7 @@ export function MapViewport({
                                             <div className="font-semibold text-sm">
                                                 {apartment.addressInput}
                                             </div>
-                                            <div className="text-xs text-muted-foreground">
+                                            <div className="text-muted-foreground text-xs">
                                                 {extractBorough(
                                                     apartment.addressNormalized
                                                 )}
@@ -507,11 +505,11 @@ export function MapViewport({
                                             <div className="flex items-center gap-2">
                                                 <Badge
                                                     variant="secondary"
-                                                    className="text-[11px] px-2 py-0.5"
+                                                    className="px-2 py-0.5 text-[11px]"
                                                 >
                                                     {apartment.searchFitScore}
                                                 </Badge>
-                                                <span className="text-xs text-muted-foreground">
+                                                <span className="text-muted-foreground text-xs">
                                                     {apartment.computed
                                                         ?.nearestSubwayMinutes ??
                                                         "—"}
@@ -568,7 +566,7 @@ export function MapViewport({
                 </div>
 
                 <div className="absolute top-3 left-3 z-20">
-                    <Badge variant="secondary" className="text-xs px-2 py-0.5">
+                    <Badge variant="secondary" className="px-2 py-0.5 text-xs">
                         {mapFocusLabel}
                     </Badge>
                 </div>
@@ -578,7 +576,7 @@ export function MapViewport({
                         className={`absolute bottom-3 left-3 z-20 transition-opacity duration-300 ${
                             shouldShowLegend
                                 ? "opacity-100"
-                                : "opacity-0 pointer-events-none"
+                                : "pointer-events-none opacity-0"
                         }`}
                     >
                         <POILegend />

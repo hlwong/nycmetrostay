@@ -23,24 +23,24 @@ export function PropertyStatsBar({
     const content = (
         <div className="grid grid-cols-3 divide-x divide-border/70">
             <div className="grid gap-0.5 px-3 py-2.5">
-                <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
                     Rent
                 </span>
-                <span className="text-sm font-medium tabular-nums">{rent}</span>
+                <span className="font-medium text-sm tabular-nums">{rent}</span>
             </div>
             <div className="grid gap-0.5 px-3 py-2.5">
-                <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
                     Beds
                 </span>
-                <span className="text-sm font-medium">
+                <span className="font-medium text-sm">
                     {formatBedrooms(bedrooms)}
                 </span>
             </div>
             <div className="grid gap-0.5 px-3 py-2.5">
-                <span className="text-[11px] uppercase tracking-wide text-muted-foreground">
+                <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
                     Sqft
                 </span>
-                <span className="text-sm font-medium tabular-nums">{sqft}</span>
+                <span className="font-medium text-sm tabular-nums">{sqft}</span>
             </div>
         </div>
     )

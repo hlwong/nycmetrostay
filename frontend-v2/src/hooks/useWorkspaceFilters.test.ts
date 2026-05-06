@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
-import type { Apartment, BedroomFilter } from "@/types"
 import { createMockApartment } from "@/test-utils/mockApartment"
+import type { Apartment, BedroomFilter } from "@/types"
 
 // Test-local copies of hook filter functions for isolated unit testing,
 // updated to use backend field names.
