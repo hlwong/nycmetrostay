@@ -170,6 +170,7 @@ function MapCenterController({
 }) {
     const map = useMap()
 
+    // biome-ignore lint/correctness/useExhaustiveDependencies: fly only on apt change
     useEffect(() => {
         if (!apartment) return
         map.flyTo([apartment.lat, apartment.lng], map.getZoom(), {

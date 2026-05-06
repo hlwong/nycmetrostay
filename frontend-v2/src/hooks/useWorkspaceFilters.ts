@@ -305,6 +305,7 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
     const [error, setError] = useState<string>()
 
     // G2: API loading — attempt real data on mount, fall back to provided mock data
+    // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only effect
     useEffect(() => {
         let cancelled = false
         setStatus("loading")
