@@ -132,7 +132,7 @@ func (s *Store) migrate(ctx context.Context) error {
 			poi_refreshed_at text,
 			reviewed_at text
 		);`,
-		`create table if not exists preferences (
+		`create table if not exists scoring (
 			id integer primary key check (id = 1),
 			budget_min real not null,
 			budget_max real not null,
@@ -223,7 +223,7 @@ func (s *Store) ensureScoring(ctx context.Context) error {
 		observeDB(ctx, "ensure_scoring", start, err)
 	}()
 	var count int
-	if err = s.db.QueryRowContext(ctx, `select count(*) from preferences where id = 1`).Scan(&count); err != nil {
+	if err = s.db.QueryRowContext(ctx, `select count(*) from scoring where id = 1`).Scan(&count); err != nil {
 		return err
 	}
 	if count > 0 {
@@ -239,7 +239,7 @@ func (s *Store) SaveScoring(ctx context.Context, prefs models.Scoring) error {
 	defer func() {
 		observeDB(ctx, "save_scoring", start, err)
 	}()
-	_, err = s.db.ExecContext(ctx, `insert into preferences (
+	_, err = s.db.ExecContext(ctx, `insert into scoring (
 		id, budget_min, budget_max, square_feet_min, square_feet_ideal, bedrooms_min, bedrooms_max, bathrooms_min, bathrooms_max,
 		elevator_importance, laundry_importance, laundry_in_unit_preferred, doorman_importance, live_in_super_importance, dishwasher_importance,
 		poi_radius_miles, commute_destination, commute_arrive_by_hour, commute_arrive_by_minute
@@ -278,7 +278,7 @@ func (s *Store) GetScoring(ctx context.Context) (models.Scoring, error) {
 	}()
 	row := s.db.QueryRowContext(ctx, `select budget_min, budget_max, square_feet_min, square_feet_ideal, bedrooms_min, bedrooms_max, bathrooms_min, bathrooms_max,
 		elevator_importance, laundry_importance, laundry_in_unit_preferred, doorman_importance, live_in_super_importance, dishwasher_importance,
-		poi_radius_miles, commute_destination, commute_arrive_by_hour, commute_arrive_by_minute from preferences where id = 1`)
+		poi_radius_miles, commute_destination, commute_arrive_by_hour, commute_arrive_by_minute from scoring where id = 1`)
 	prefs := models.Scoring{}
 	var laundryPref int
 	err = row.Scan(&prefs.BudgetMin, &prefs.BudgetMax, &prefs.SquareFeetMin, &prefs.SquareFeetIdeal, &prefs.BedroomsMin, &prefs.BedroomsMax,
