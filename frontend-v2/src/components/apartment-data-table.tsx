@@ -13,6 +13,8 @@ import {
     getCoreRowModel,
     getPaginationRowModel,
     getSortedRowModel,
+    type OnChangeFn,
+    type PaginationState,
     type Row,
     type SortingState,
     useReactTable
@@ -127,10 +129,7 @@ export function ApartmentDataTable({
         pageIndex: number
         pageSize: number
     }
-    onPaginationChange?: (pagination: {
-        pageIndex: number
-        pageSize: number
-    }) => void
+    onPaginationChange?: OnChangeFn<PaginationState>
 }) {
     const [sorting, setSorting] = useState<SortingState>([])
 

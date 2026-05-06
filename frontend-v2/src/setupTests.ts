@@ -2,11 +2,18 @@ import { cleanup } from "@testing-library/react"
 import "@testing-library/jest-dom/vitest"
 import { afterEach, vi } from "vitest"
 
+// --- Cleanup ---
+
 afterEach(() => {
     cleanup()
-    if (typeof window.localStorage?.clear === "function") {
-        window.localStorage.clear()
-    }
+    try { localStorage.clear() } catch { /* ignore */ }
+})
+
+// --- Cleanup ---
+
+afterEach(() => {
+    cleanup()
+    try { localStorage.clear() } catch { /* ignore */ }
 })
 
 // --- Leaflet & react-leaflet mocks ---
@@ -296,3 +303,4 @@ if (!window.cancelAnimationFrame) {
     window.cancelAnimationFrame = (handle: number) =>
         window.clearTimeout(handle)
 }
+

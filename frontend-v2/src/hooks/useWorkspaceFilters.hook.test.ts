@@ -1,14 +1,13 @@
 import { act, renderHook, waitFor } from "@testing-library/react"
-import { describe, expect, it, vi, beforeEach } from "vitest"
+import { http, HttpResponse } from "msw"
+import { describe, expect, it, beforeAll, beforeEach, afterEach, afterAll } from "vitest"
+import { server } from "@/mocks/server"
 import type { Apartment } from "@/types"
-
-vi.mock("@/api/client", () => ({
-    loadApartments: vi.fn(),
-    saveApartmentWithResult: vi.fn(),
-}))
-
-import { loadApartments } from "@/api/client"
 import { useWorkspaceFilters } from "./useWorkspaceFilters"
+
+beforeAll(() => server.listen())
+afterEach(() => server.resetHandlers())
+afterAll(() => server.close())
 
 const mockApts: Apartment[] = [
     {
@@ -33,11 +32,13 @@ const mockApts: Apartment[] = [
 ]
 
 beforeEach(() => {
-    vi.clearAllMocks()
-    vi.mocked(loadApartments).mockResolvedValue({
-        apartments: mockApts as unknown as never[],
-        source: "api" as const,
-    })
+    try { localStorage.clear() } catch { /* ignore */ }
+    // Force API failure so the hook uses frontend-shaped fallback data
+    server.use(
+        http.get("http://localhost:8000/api/apartments", () => {
+            return new HttpResponse(null, { status: 500 })
+        }),
+    )
 })
 
 describe("useWorkspaceFilters", () => {
@@ -47,7 +48,7 @@ describe("useWorkspaceFilters", () => {
         await waitFor(() => expect(result.current.status).toBe("loaded"))
     })
 
-    it("uses fallback apartments when provided", async () => {
+    it("uses fallback apartments when API fails", async () => {
         const { result } = renderHook(() => useWorkspaceFilters(mockApts))
         await waitFor(() => expect(result.current.status).toBe("loaded"))
         expect(result.current.apartments.length).toBe(3)
@@ -76,9 +77,8 @@ describe("useWorkspaceFilters", () => {
         await waitFor(() => expect(result.current.status).toBe("loaded"))
 
         act(() => result.current.actions.setPriceRange([3000, 4000]))
-        const visible = result.current.derived.visibleApartments
-        expect(visible.length).toBe(1)
-        expect(visible[0].address).toBe("123 Test St")
+        expect(result.current.derived.visibleApartments.length).toBe(1)
+        expect(result.current.derived.visibleApartments[0].address).toBe("123 Test St")
     })
 
     it("filters by amenities", async () => {
@@ -86,9 +86,8 @@ describe("useWorkspaceFilters", () => {
         await waitFor(() => expect(result.current.status).toBe("loaded"))
 
         act(() => result.current.actions.setSelectedAmenities(["doorman", "elevator", "pets"]))
-        const visible = result.current.derived.visibleApartments
-        expect(visible.length).toBe(1)
-        expect(visible[0].address).toBe("789 Pine Rd")
+        expect(result.current.derived.visibleApartments.length).toBe(1)
+        expect(result.current.derived.visibleApartments[0].address).toBe("789 Pine Rd")
     })
 
     it("sorts by price low to high", async () => {

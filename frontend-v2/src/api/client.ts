@@ -262,7 +262,7 @@ export async function saveApartmentWithResult(
 ): Promise<{ apartment: Partial<Apartment>; source: "api" | "demo" }> {
     try {
         const result = await saveApartment(body, isNew, signal)
-        return { apartment: result.data, source: "api" }
+        return { apartment: result as unknown as Partial<Apartment>, source: "api" }
     } catch {
         // Return the optimistic copy for caller to decide rollback
         return { apartment: body as Partial<Apartment>, source: "demo" }

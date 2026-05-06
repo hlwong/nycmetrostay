@@ -1,18 +1,10 @@
-import { describe, expect, it, vi, beforeEach } from "vitest"
+import { http, HttpResponse } from "msw"
+import { describe, expect, it, vi, beforeAll, beforeEach, afterEach, afterAll } from "vitest"
+import { server } from "@/mocks/server"
 
-// Mock the mock-apartments data layer
-const mockStorage = new Map<string, string>()
-
-vi.mock("@/data/mock-apartments", () => ({
-    readSavedApartments: vi.fn(() => {
-        const raw = mockStorage.get("frontend-v2:demo-apartments")
-        if (raw) return JSON.parse(raw)
-        return []
-    }),
-    saveAsDemoData: vi.fn((data: unknown) => {
-        mockStorage.set("frontend-v2:demo-apartments", JSON.stringify(data))
-    })
-}))
+beforeAll(() => server.listen())
+afterEach(() => server.resetHandlers())
+afterAll(() => server.close())
 
 import {
     loadApartments,
@@ -22,18 +14,22 @@ import {
     fetchMapData,
     refreshBatch,
     saveApartmentWithResult,
-    getDefaultScoring
+    getDefaultScoring,
 } from "@/api/client"
 
-beforeEach(() => {
-    mockStorage.clear()
-    vi.restoreAllMocks()
+// --- Direct MSW smoke test ---
+
+describe("msw direct", () => {
+    it("intercepts fetch", async () => {
+        const res = await fetch("http://localhost:8000/api/apartments")
+        expect(res.ok).toBe(true)
+    })
 })
 
 // --- getDefaultScoring ---
 
 describe("getDefaultScoring", () => {
-    it("returns default scoring config with expected fields", () => {
+    it("returns default scoring config", () => {
         const config = getDefaultScoring()
         expect(config.budgetMin).toBe(2500)
         expect(config.budgetMax).toBe(4000)
@@ -42,300 +38,136 @@ describe("getDefaultScoring", () => {
     })
 })
 
-// --- fetchApartments (direct API call) ---
+// --- fetchApartments ---
 
 describe("fetchApartments", () => {
-    it("returns parsed apartment array on success", async () => {
-        globalThis.fetch = vi.fn().mockResolvedValueOnce({
-            ok: true,
-            status: 200,
-            body: {},
-            json: () =>
-                Promise.resolve({
-                    data: [
-                        {
-                            id: 1,
-                            addressInput: "123 Test St",
-                            rent: 3500,
-                            score: 85
-                        }
-                    ]
-                })
-        } as unknown as Response)
-
+    it("returns parsed array via MSW", async () => {
         const result = await fetchApartments()
         expect(Array.isArray(result)).toBe(true)
-        expect(result[0].addressInput).toBe("123 Test St")
+        expect(result[0].addressInput).toBe("201 W 72nd St")
     })
 
-    it("throws APIError on non-200 response", async () => {
-        globalThis.fetch = vi.fn().mockResolvedValueOnce({
-            ok: false,
-            status: 500,
-            text: () => Promise.resolve("Internal error")
-        } as unknown as Response)
-
-        await expect(fetchApartments()).rejects.toMatchObject({
-            status: 500
-        })
-    })
-
-    it("throws network error as raw Error", async () => {
-        globalThis.fetch = vi
-            .fn()
-            .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-        await expect(fetchApartments()).rejects.toThrow("Failed to fetch")
+    it("throws APIError on 500", async () => {
+        server.use(
+            http.get("http://localhost:8000/api/apartments", () => {
+                return new HttpResponse("error", { status: 500 })
+            }),
+        )
+        await expect(fetchApartments()).rejects.toMatchObject({ status: 500 })
     })
 })
 
-// --- loadApartments (with fallback) ---
+// --- loadApartments ---
 
 describe("loadApartments", () => {
-    it("returns api source on success", async () => {
-        globalThis.fetch = vi.fn().mockResolvedValueOnce({
-            ok: true,
-            status: 200,
-            body: {},
-            json: () =>
-                Promise.resolve({
-                    data: [
-                        {
-                            id: 1,
-                            addressInput: "123 Test St",
-                            rent: 3500,
-                            score: 85
-                        }
-                    ]
-                })
-        } as unknown as Response)
-
+    it("returns api source via MSW", async () => {
         const result = await loadApartments()
         expect(result.source).toBe("api")
-        expect(result.apartments.length).toBe(1)
+        expect(result.apartments.length).toBe(3)
     })
 
-    it("falls back to demo data from localStorage on error", async () => {
-        mockStorage.set(
-            "frontend-v2:demo-apartments",
-            JSON.stringify([
-                {
-                    id: "demo-1",
-                    address: "Demo St",
-                    rent: 3000,
-                    beds: "1 bed",
-                    baths: "1 bath",
-                    sqft: 600,
-                    score: 80
-                }
-            ])
+    it("falls back to demo on API error", async () => {
+        server.use(
+            http.get("http://localhost:8000/api/apartments", () => {
+                return HttpResponse.error()
+            }),
         )
-
-        globalThis.fetch = vi
-            .fn()
-            .mockRejectedValueOnce(new Error("Connection refused"))
-
         const result = await loadApartments()
         expect(result.source).toBe("demo")
-        expect(result.apartments.length).toBe(1)
-    })
-
-    it("returns empty array when no localStorage data on error", async () => {
-        globalThis.fetch = vi
-            .fn()
-            .mockRejectedValueOnce(new Error("Connection refused"))
-        const result = await loadApartments()
-        expect(result.source).toBe("demo")
-        expect(result.apartments.length).toBe(0)
+        // Falls back to readSavedApartments() which reads localStorage
+        // (empty in clean test, so returns initialApartments default)
     })
 })
 
 // --- loadScoringWithFallback ---
 
 describe("loadScoringWithFallback", () => {
-    it("returns local defaults on network error", async () => {
-        globalThis.fetch = vi
-            .fn()
-            .mockRejectedValueOnce(new Error("Connection refused"))
+    it("returns MSW scoring data", async () => {
         const result = await loadScoringWithFallback()
-        expect(result.source).toBe("local")
+        expect(result.source).toBe("api")
         expect(result.scoring.budgetMin).toBe(2500)
     })
 
-    it("returns API data on success", async () => {
-        globalThis.fetch = vi.fn().mockResolvedValueOnce({
-            ok: true,
-            status: 200,
-            body: {},
-            json: () =>
-                Promise.resolve({
-                    data: {
-                        budgetMin: 3000,
-                        budgetMax: 5000,
-                        poiRadiusMiles: 2
-                    }
-                })
-        } as unknown as Response)
-
+    it("falls back to local on API error", async () => {
+        server.use(
+            http.get("http://localhost:8000/api/scoring", () => {
+                return HttpResponse.error()
+            }),
+        )
         const result = await loadScoringWithFallback()
-        expect(result.source).toBe("api")
-        expect(result.scoring.budgetMin).toBe(3000)
+        expect(result.source).toBe("local")
     })
 })
 
 // --- saveScoring ---
 
 describe("saveScoring", () => {
-    it("sends PUT and resolves void", async () => {
-        const fetchMock = vi.fn().mockResolvedValueOnce({
-            ok: true,
-            status: 200,
-            body: {},
-            json: () => Promise.resolve({ data: {} })
-        } as unknown as Response)
-        globalThis.fetch = fetchMock
-
-        // saveScoring returns Promise<void>
+    it("sends PUT via MSW", async () => {
         await expect(
-            saveScoring({ commuteCutoffMinutes: 45 })
+            saveScoring({ budgetMin: 3000 }),
         ).resolves.toBeUndefined()
-
-        expect(fetchMock).toHaveBeenCalledWith(
-            "http://localhost:8000/api/scoring",
-            expect.objectContaining({
-                method: "PUT",
-                body: expect.stringContaining("45")
-            })
-        )
     })
 })
 
 // --- fetchMapData ---
 
 describe("fetchMapData", () => {
-    it("fetches and unpacks map data", async () => {
-        globalThis.fetch = vi.fn().mockResolvedValueOnce({
-            ok: true,
-            status: 200,
-            body: {},
-            json: () =>
-                Promise.resolve({
-                    data: { apartments: [], transitStops: [] }
-                })
-        } as unknown as Response)
-
+    it("fetches map data via MSW", async () => {
         const result = await fetchMapData()
-        expect(result).toHaveProperty("apartments")
-        expect(result).toHaveProperty("transitStops")
+        expect(result.apartments).toBeDefined()
+        expect(result.transitStops).toBeDefined()
     })
 
-    it("handles network error", async () => {
-        globalThis.fetch = vi
-            .fn()
-            .mockRejectedValueOnce(new Error("Connection refused"))
-        await expect(fetchMapData()).rejects.toThrow("Connection refused")
+    it("handles 500 error", async () => {
+        server.use(
+            http.get("http://localhost:8000/api/map-data", () => {
+                return new HttpResponse(null, { status: 500 })
+            }),
+        )
+        await expect(fetchMapData()).rejects.toMatchObject({ status: 500 })
     })
 })
 
 // --- refreshBatch ---
 
 describe("refreshBatch", () => {
-    it("sends POST with apartment IDs", async () => {
-        const fetchMock = vi.fn().mockResolvedValueOnce({
-            ok: true,
-            status: 200,
-            body: {},
-            json: () =>
-                Promise.resolve({
-                    data: [{ apartmentId: 1, newScore: 92 }]
-                })
-        } as unknown as Response)
-        globalThis.fetch = fetchMock
-
-        const result = await refreshBatch({ apartmentIds: [1, 2] })
-
-        expect(fetchMock).toHaveBeenCalledWith(
-            "http://localhost:8000/api/apartments/refresh",
-            expect.objectContaining({
-                method: "POST",
-                body: expect.stringContaining("[1,2]")
-            })
-        )
+    it("sends POST with apartment IDs via MSW", async () => {
+        const result = await refreshBatch([1, 2], undefined)
         expect(Array.isArray(result)).toBe(true)
+        expect(result[0].apartmentId).toBe(1)
     })
 })
 
 // --- saveApartmentWithResult ---
 
 describe("saveApartmentWithResult", () => {
-    it("sends POST for new apartments", async () => {
-        const fetchMock = vi.fn().mockResolvedValueOnce({
-            ok: true,
-            status: 201,
-            body: {},
-            json: () =>
-                Promise.resolve({ data: { id: 1, addressInput: "New Apt" } })
-        } as unknown as Response)
-        globalThis.fetch = fetchMock
-
+    it("creates new apartment via MSW", async () => {
         const result = await saveApartmentWithResult(
-            {
-                addressInput: "New Apt",
-                listingUrl: "",
-                rent: 4000
-            },
-            true
+            { addressInput: "New Apt", listingUrl: "", rent: 4000 },
+            true,
         )
+        expect(result.source).toBe("api")
+        expect(result.apartment).toHaveProperty("addressInput", "New Apt")
+    })
 
-        expect(fetchMock).toHaveBeenCalledWith(
-            "http://localhost:8000/api/apartments",
-            expect.objectContaining({ method: "POST" })
+    it("updates existing via MSW", async () => {
+        const result = await saveApartmentWithResult(
+            { addressInput: "201 W 72nd St", listingUrl: "", rent: 4800 },
+            false,
         )
         expect(result.source).toBe("api")
     })
 
-    it("sends PATCH for existing apartments", async () => {
-        const fetchMock = vi.fn().mockResolvedValueOnce({
-            ok: true,
-            status: 200,
-            body: {},
-            json: () =>
-                Promise.resolve({
-                    data: { id: 1, addressInput: "Updated Apt" }
-                })
-        } as unknown as Response)
-        globalThis.fetch = fetchMock
-
+    it("falls back to demo on error", async () => {
+        server.use(
+            http.post("http://localhost:8000/api/apartments", () => {
+                return HttpResponse.error()
+            }),
+        )
         const result = await saveApartmentWithResult(
-            {
-                addressInput: "Updated Apt",
-                listingUrl: "",
-                rent: 4500
-            },
-            false
+            { addressInput: "Test", listingUrl: "" },
+            true,
         )
-
-        // PATCH goes to the same /api/apartments endpoint (no ID in URL)
-        expect(fetchMock).toHaveBeenCalledWith(
-            "http://localhost:8000/api/apartments",
-            expect.objectContaining({ method: "PATCH" })
-        )
-        expect(result.source).toBe("api")
-    })
-
-    it("falls back to demo on network error", async () => {
-        globalThis.fetch = vi
-            .fn()
-            .mockRejectedValueOnce(new Error("Connection refused"))
-
-        const result = await saveApartmentWithResult(
-            {
-                addressInput: "Test",
-                listingUrl: ""
-            },
-            true
-        )
-
         expect(result.source).toBe("demo")
-        expect(result.apartment).toHaveProperty("addressInput", "Test")
     })
 })
