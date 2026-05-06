@@ -13,6 +13,7 @@ import { ApartmentDetailsDialog } from "@/components/workspace/ApartmentDetailsD
 import { CompareSheet } from "@/components/workspace/CompareSheet"
 import { initialApartments } from "@/data/mock-apartments"
 import { useWorkspaceFilters } from "@/hooks/useWorkspaceFilters"
+import { ErrorBoundary } from "@/components/ErrorBoundary"
 import type { Apartment, ApartmentInput, SortFilter } from "@/types"
 
 function formatRent(value: number) {
@@ -289,6 +290,7 @@ function App() {
         workspace.error !== undefined && workspace.error.length > 0
 
     return (
+        <ErrorBoundary>
         <SidebarProvider
             style={
                 {
@@ -460,6 +462,7 @@ function App() {
                 />
             </SidebarInset>
         </SidebarProvider>
+        </ErrorBoundary>
     )
 }
 

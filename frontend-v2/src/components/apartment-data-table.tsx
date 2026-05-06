@@ -7,6 +7,9 @@ import {
     PencilSimpleIcon,
     PlusIcon
 } from "@phosphor-icons/react"
+import { ArrowCounterClockwise } from "@phosphor-icons/react"
+import { refreshApartment, refreshBatch } from "@/api/client"
+import { toast } from "sonner"
 import {
     type ColumnDef,
     flexRender,
@@ -174,6 +177,7 @@ export function ApartmentDataTable({
     onPaginationChange?: OnChangeFn<PaginationState>
 }) {
     const [sorting, setSorting] = useState<SortingState>([])
+    const [refreshingIds, setRefreshingIds] = useState<Set<number>>(new Set())
 
     const columns = useMemo<ColumnDef<Apartment>[]>(
         () => [
@@ -234,6 +238,88 @@ export function ApartmentDataTable({
                                 )
                             }}
                         />
+                    )
+                }
+            },
+            {
+                id: "actions",
+                header: () => (
+                    <Button
+                        variant="ghost"
+                        size="xs"
+                        className="h-6 w-6 p-0"
+                        title="Refresh all visible"
+                        onClick={async () => {
+                            const ids = data.map(a => a.id)
+                            if (ids.length === 0) return
+                            ids.forEach(id =>
+                                setRefreshingIds(prev =>
+                                    new Set(prev).add(id)
+                                )
+                            )
+                            try {
+                                await refreshBatch(ids, [
+                                    "vendor",
+                                    "geocode",
+                                    "commute",
+                                    "subway",
+                                    "poi",
+                                ])
+                                toast.success(
+                                    `Refreshed ${ids.length} apartment${ids.length !== 1 ? "s" : ""}`
+                                )
+                            } catch {
+                                toast.error("Batch refresh failed")
+                            } finally {
+                                setRefreshingIds(new Set())
+                            }
+                        }}
+                    >
+                        <ArrowCounterClockwise className="size-3" />
+                    </Button>
+                ),
+                cell: ({ row }) => {
+                    const isRefreshing = refreshingIds.has(row.original.id)
+                    return (
+                        <Button
+                            variant="ghost"
+                            size="xs"
+                            className="h-6 w-6 p-0"
+                            disabled={isRefreshing}
+                            title="Refresh apartment"
+                            onClick={async e => {
+                                e.stopPropagation()
+                                const id = row.original.id
+                                setRefreshingIds(prev =>
+                                    new Set(prev).add(id)
+                                )
+                                try {
+                                    await refreshApartment(id, [
+                                        "vendor",
+                                        "geocode",
+                                        "commute",
+                                        "subway",
+                                        "poi",
+                                    ])
+                                    toast.success("Apartment refreshed")
+                                } catch {
+                                    toast.error("Refresh failed")
+                                } finally {
+                                    setRefreshingIds(prev => {
+                                        const next = new Set(prev)
+                                        next.delete(id)
+                                        return next
+                                    })
+                                }
+                            }}
+                        >
+                            <ArrowCounterClockwise
+                                className={cn(
+                                    "size-3",
+                                    isRefreshing && "animate-spin"
+                                )}
+                            />
+                        </Button>
                     )
                 }
             },
@@ -325,7 +411,7 @@ export function ApartmentDataTable({
                 )
             }
         ],
-        [data.length, compareSelectedIds, onCompareSelectedIdsChange, data.map]
+        [data.length, compareSelectedIds, onCompareSelectedIdsChange, data.map, refreshingIds]
     )
 
     const table = useReactTable({

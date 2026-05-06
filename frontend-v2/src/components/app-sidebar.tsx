@@ -5,6 +5,7 @@ import {
     AccordionItem,
     AccordionTrigger
 } from "@/components/ui/accordion"
+import { ScoringConfigPanel } from "@/components/ScoringConfigPanel"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
@@ -324,6 +325,15 @@ export function AppSidebar({
                     </SidebarGroupContent>
                 </SidebarGroup>
             </SidebarContent>
+
+            <SidebarGroup>
+                <SidebarGroupLabel className="text-[11px] uppercase tracking-[0.18em] text-sidebar-foreground/55">
+                    Scoring Config
+                </SidebarGroupLabel>
+                <SidebarGroupContent>
+                    <ScoringConfigPanel />
+                </SidebarGroupContent>
+            </SidebarGroup>
 
             <SidebarFooter>
                 <Button

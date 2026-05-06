@@ -19,7 +19,8 @@ import {
     MapTooltip
 } from "@/components/ui/map"
 
-import type { Apartment, POIPoint } from "@/types"
+import { fetchMapData } from "@/api/client"
+import type { Apartment, MapDataApartment, POIPoint } from "@/types"
 import { PinScoreDial } from "./PinScoreDial"
 import { POILegend } from "./POILegend"
 
@@ -207,8 +208,41 @@ export function MapViewport({
         getZoomDefaultRadius(currentZoom)
     )
 
-    // POI data — stubbed for Phase 2 wiring, using empty array
-    const nearbyPOIs: POIPoint[] = []
+    // Map data fetch — POI points + route polylines from API
+    const [mapDataByApartment, setMapDataByApartment] = useState<
+        Map<number, MapDataApartment>
+    >(new Map())
+
+    useEffect(() => {
+        let cancelled = false
+        fetchMapData()
+            .then(response => {
+                if (cancelled) return
+                const map = new Map(mapDataByApartment)
+                for (const item of response.data) {
+                    map.set(item.id, item)
+                }
+                setMapDataByApartment(map)
+            })
+            .catch(() => {
+                // silently ignore — POI markers won't render
+            })
+        return () => {
+            cancelled = true
+        }
+        // biome-ignore lint/correctness/useExhaustiveDependencies: fetch once on mount
+    }, [])
+
+    // Derive POI data for selected apartment
+    const nearbyPOIs: POIPoint[] = apartment
+        ? (mapDataByApartment.get(apartment.id)?.poiPoints ?? [])
+        : []
+
+    // Route polyline for selected apartment (available for future rendering)
+    const _routePolyline = apartment
+        ? mapDataByApartment.get(apartment.id)?.routePolyline
+        : undefined
+    void _routePolyline
 
     const shouldShowLegend =
         pinsVisible &&
