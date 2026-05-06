@@ -75,13 +75,25 @@ function ApartmentPanel({
                         </CardTitle>
                     </div>
                     <Badge variant={rank === 0 ? "default" : "outline"}>
-                        {apartment.workflowStatus}
+                        {apartment.workflowStatus.charAt(0).toUpperCase() +
+                            apartment.workflowStatus.slice(1)}
                     </Badge>
                 </div>
                 <CardDescription>
                     {extractBorough(apartment.addressNormalized)}
                     {" · "}
-                    {apartment.computed?.nearestSubwayMinutes ?? "—"}m subway
+                    {(() => {
+                        const subway =
+                            apartment.computed?.nearestSubwayMinutes ?? null
+                        const commute =
+                            apartment.computed?.commuteMinutes ?? null
+                        if (subway != null && commute != null) {
+                            return `${subway}m subway / ${commute}m commute`
+                        }
+                        if (subway != null) return `${subway}m subway`
+                        if (commute != null) return `${commute}m commute`
+                        return "—"
+                    })()}
                 </CardDescription>
             </CardHeader>
 

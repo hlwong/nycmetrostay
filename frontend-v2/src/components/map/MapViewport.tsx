@@ -264,7 +264,6 @@ export function MapViewport({
         return () => {
             cancelled = true
         }
-        // biome-ignore lint/correctness/useExhaustiveDependencies: only recheck on selection change
     }, [selectedApartmentId, mapDataByApartment.get])
 
     // Derive POI data for selected apartment
@@ -466,7 +465,7 @@ export function MapViewport({
                 </div>
             </CardHeader>
 
-            <CardContent className="relative min-h-0 flex-1 p-0">
+            <CardContent className="relative min-h-96 flex-1 p-0">
                 <div className="absolute inset-0 z-10">
                     <MapContainer center={center} zoom={zoom}>
                         <MapTileLayer name="OSM" />
@@ -553,10 +552,24 @@ export function MapViewport({
                                                     {apartment.searchFitScore}
                                                 </Badge>
                                                 <span className="text-muted-foreground text-xs">
-                                                    {apartment.computed
-                                                        ?.nearestSubwayMinutes ??
-                                                        "—"}
-                                                    m subway
+                                                    {(() => {
+                                                        const s =
+                                                            apartment.computed
+                                                                ?.nearestSubwayMinutes
+                                                        const c =
+                                                            apartment.computed
+                                                                ?.commuteMinutes
+                                                        if (
+                                                            s != null &&
+                                                            c != null
+                                                        )
+                                                            return `${s}m subway / ${c}m commute`
+                                                        if (s != null)
+                                                            return `${s}m subway`
+                                                        if (c != null)
+                                                            return `${c}m commute`
+                                                        return "—"
+                                                    })()}
                                                 </span>
                                             </div>
                                             <Button
