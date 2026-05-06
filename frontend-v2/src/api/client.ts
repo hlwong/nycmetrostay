@@ -248,7 +248,7 @@ export async function loadScoringWithFallback(
 ): Promise<{ scoring: Scoring; source: "api" | "local" }> {
     try {
         const result = await loadScoring(signal)
-        return { scoring: result.data, source: "api" }
+        return { scoring: result as unknown as Scoring, source: "api" }
     } catch {
         return { scoring: getDefaultScoring(), source: "local" }
     }
