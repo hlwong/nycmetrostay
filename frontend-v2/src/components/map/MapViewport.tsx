@@ -163,6 +163,23 @@ function POICircleMarker({
     )
 }
 
+function MapCenterController({
+    apartment
+}: {
+    apartment: MapViewportProps["apartment"]
+}) {
+    const map = useMap()
+
+    useEffect(() => {
+        if (!apartment) return
+        map.flyTo([apartment.lat, apartment.lng], map.getZoom(), {
+            duration: 0.8
+        })
+    }, [apartment?.id, map])
+
+    return null
+}
+
 export function MapViewport({
     apartment,
     apartments,
@@ -177,8 +194,10 @@ export function MapViewport({
     onOpenViewMode,
     selectedApartmentId
 }: MapViewportProps) {
-    // Center the map on selected apartment
-    const center = [apartment.lat, apartment.lng] as [number, number]
+    // Center the map on selected apartment, or NYC center when nothing selected
+    const center: [number, number] = apartment
+        ? [apartment.lat, apartment.lng]
+        : [40.758, -73.9855]
 
     // Radius tier: hybrid zoom-derived + interactive expansion
     const getZoomDefaultRadius = useCallback((z: number) => {
@@ -197,7 +216,7 @@ export function MapViewport({
         pinsVisible &&
         currentZoom >= 13 &&
         selectedApartmentId &&
-        apartment.nearbyPOIs &&
+        apartment?.nearbyPOIs &&
         apartment.nearbyPOIs.length > 0
     const [showLegend, setShowLegend] = useState(shouldShowLegend)
     useEffect(() => {
@@ -244,7 +263,7 @@ export function MapViewport({
 
     // Derive POI sets and limits
     const { transitPOIs, otherPOIs } = useMemo(() => {
-        if (!apartment.nearbyPOIs?.length) {
+        if (!apartment?.nearbyPOIs?.length) {
             return { transitPOIs: [], otherPOIs: [] }
         }
 
@@ -269,7 +288,7 @@ export function MapViewport({
         }
 
         return { transitPOIs: transit, otherPOIs: other }
-    }, [apartment.nearbyPOIs, poiRadiusTier])
+    }, [apartment?.nearbyPOIs, poiRadiusTier])
 
     // Memoized POI markers — only re-create when crossing zoom-13 threshold or POI data changes
     const poizone = showPOIZone
@@ -360,6 +379,7 @@ export function MapViewport({
     }, [])
 
     function handleRecenter() {
+        if (!apartment) return
         onRecenter()
         toast.success(`Centered on ${apartment.address}`)
     }
@@ -374,7 +394,11 @@ export function MapViewport({
                     </CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
-                    <Badge variant="secondary">{apartment.score} score</Badge>
+                    {apartment && (
+                        <Badge variant="secondary">
+                            {apartment.score} score
+                        </Badge>
+                    )}
                 </div>
             </CardHeader>
 
@@ -388,6 +412,7 @@ export function MapViewport({
                             onEmptySpaceClick={() => onSelectApartment(null)}
                         />
                         <MapZoomTracker onZoomChange={setCurrentZoom} />
+                        <MapCenterController apartment={apartment} />
 
                         {pinsVisible &&
                             apartments.map(item => {

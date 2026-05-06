@@ -69,9 +69,7 @@ function App() {
     // T5.1: Direct hook invocation — no pre-loaded argument (hook fetches itself)
     const workspace = useWorkspaceFilters(initialApartments)
 
-    const [selectedId, setSelectedId] = useState<string | null>(
-        initialApartments[0]?.id ?? null
-    )
+    const [selectedId, setSelectedId] = useState<string | null>(null)
     const [compareOpen, setCompareOpen] = useState(false)
     const [detailsOpen, setDetailsOpen] = useState(false)
     const [detailsApartmentId, setDetailsApartmentId] = useState<string | null>(
@@ -113,8 +111,7 @@ function App() {
     // Determine selected apartment from visible data (fallback to first available)
     const selectedApartment =
         workspace.derived.visibleApartments.find(a => a.id === selectedId) ??
-        workspace.derived.visibleApartments[0] ??
-        apartmentList[0]
+        null
 
     const activeSelectedId = workspace.derived.visibleApartments.some(
         a => a.id === selectedId
@@ -127,12 +124,14 @@ function App() {
         [compareSelectedIds]
     )
 
-    const compareApartments = uniqueApartments([
-        selectedApartment,
-        ...workspace.derived.visibleApartments.filter(a =>
-            normalizedCompareSelectedIds.includes(a.id)
-        )
-    ]).slice(0, 3)
+    const compareApartments = uniqueApartments(
+        [
+            selectedApartment,
+            ...workspace.derived.visibleApartments.filter(a =>
+                normalizedCompareSelectedIds.includes(a.id)
+            )
+        ].filter(Boolean)
+    ).slice(0, 3)
     const canCompare = normalizedCompareSelectedIds.length >= 2
     const detailsApartment =
         apartmentList.find(a => a.id === detailsApartmentId) ??
@@ -298,8 +297,9 @@ function App() {
     }
 
     function handleRecenter() {
+        if (!selectedApartment) return
         setMapFocusMode("selected")
-        toast.success(`Centered on ${selectedApartment?.address}`)
+        toast.success(`Centered on ${selectedApartment.address}`)
     }
 
     function handleTogglePins() {
