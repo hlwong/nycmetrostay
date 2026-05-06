@@ -130,7 +130,7 @@ function App() {
             ...workspace.derived.visibleApartments.filter(a =>
                 normalizedCompareSelectedIds.includes(a.id)
             )
-        ].filter(Boolean)
+        ].filter((a): a is Apartment => a !== null)
     ).slice(0, 3)
     const canCompare = normalizedCompareSelectedIds.length >= 2
     const detailsApartment =
@@ -375,14 +375,12 @@ function App() {
                                 workspace.derived.filteredApartments.length > 0
                                     ? Math.max(
                                           ...workspace.derived.filteredApartments.map(
-                                              a =>
-                                                  (a as Record<string, unknown>)
-                                                      .score ?? 0
+                                              a => Number((a as Record<string, unknown>).score) || 0
                                           )
                                       )
                                     : 0
                             }
-                            selectedApartment={selectedApartment?.address}
+                            selectedApartment={selectedApartment?.address ?? ""}
                         />
                     )}
 

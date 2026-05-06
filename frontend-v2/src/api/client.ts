@@ -238,7 +238,7 @@ export async function loadApartments(
     } catch {
         // Fallback to demo data from localStorage
         const fallback = _readSaved()
-        return { apartments: fallback as Apartment[], source: "demo" }
+        return { apartments: fallback as unknown as Apartment[], source: "demo" }
     }
 }
 

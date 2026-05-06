@@ -93,7 +93,7 @@ type MapViewportProps = {
         lat: number
         lng: number
         nearbyPOIs?: NearbyPOI[]
-    }
+    } | null
     apartments: Array<{
         id: string
         address: string

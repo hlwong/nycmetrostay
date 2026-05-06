@@ -105,11 +105,8 @@ function matchesAmenities(
     selectedAmenities: string[]
 ): boolean {
     if (selectedAmenities.length === 0) return true
-    const amenities = Array.isArray(
-        (apartment as Record<string, unknown>).amenities
-    )
-        ? (apartment as Record<string, unknown>).amenities
-        : []
+    const raw = (apartment as Record<string, unknown>).amenities
+    const amenities: string[] = Array.isArray(raw) ? (raw as string[]) : []
     return selectedAmenities.every(amenity =>
         amenities.some(item => normalizeText(item) === normalizeText(amenity))
     )
@@ -125,8 +122,8 @@ function matchesTransitFilters(
     selectedTransitFilters: string[]
 ): boolean {
     if (selectedTransitFilters.length === 0) return true
-    const transit = (apartment as Record<string, unknown>).transit ?? ""
-    const note = (apartment as Record<string, unknown>).note ?? ""
+    const transit = String((apartment as Record<string, unknown>).transit ?? "")
+    const note = String((apartment as Record<string, unknown>).note ?? "")
     return selectedTransitFilters.every(filter => {
         switch (filter) {
             case "Under 10 min to subway":
@@ -146,13 +143,10 @@ function matchesExclusionFilters(
     selectedExclusionFilters: string[]
 ): boolean {
     if (selectedExclusionFilters.length === 0) return true
-    const amenities = Array.isArray(
-        (apartment as Record<string, unknown>).amenities
-    )
-        ? (apartment as Record<string, unknown>).amenities
-        : []
-    const note = (apartment as Record<string, unknown>).note ?? ""
-    const status = (apartment as Record<string, unknown>).status ?? ""
+    const raw = (apartment as Record<string, unknown>).amenities
+    const amenities: string[] = Array.isArray(raw) ? (raw as string[]) : []
+    const note = String((apartment as Record<string, unknown>).note ?? "")
+    const status = String((apartment as Record<string, unknown>).status ?? "")
     return selectedExclusionFilters.every(filter => {
         switch (filter) {
             case "Walk-ups":
@@ -351,9 +345,9 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
                 ((apartment as Record<string, unknown>).rent === 0 ||
                     (typeof (apartment as Record<string, unknown>).rent ===
                     "number"
-                        ? (apartment as Record<string, unknown>).rent >=
+                        ? Number((apartment as Record<string, unknown>).rent) >=
                               priceRange[0] &&
-                          (apartment as Record<string, unknown>).rent <=
+                          Number((apartment as Record<string, unknown>).rent) <=
                               priceRange[1]
                         : true)) &&
                 matchesAmenities(apartment, selectedAmenities) &&

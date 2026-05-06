@@ -1360,10 +1360,10 @@ function MapDrawEdit({
         }
     }, [
         mapDrawHandleIcon,
-        L.Edit.SimpleShape.mergeOptions,
-        L.drawLocal.edit.handlers.edit,
-        L.drawLocal.edit.handlers.remove,
-        L.Edit.PolyVerticesEdit.mergeOptions,
+        L!.Edit.SimpleShape.mergeOptions,
+        L!.drawLocal.edit.handlers.edit,
+        L!.drawLocal.edit.handlers.remove,
+        L!.Edit.PolyVerticesEdit.mergeOptions,
         L
     ])
 
