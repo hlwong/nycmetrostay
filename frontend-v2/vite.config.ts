@@ -14,5 +14,16 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: "./src/setupTests.ts",
+    coverage: {
+      provider: "v8",
+      reporter: ["text", "text-summary"],
+      exclude: [
+        "src/components/ui/**",
+        "src/setupTests.ts",
+        "src/vite-env.d.ts",
+        "**/*.test.*",
+        "src/main.tsx"
+      ]
+    },
   },
 })
