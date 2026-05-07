@@ -1,4 +1,5 @@
-import { MapPin } from "@phosphor-icons/react"
+import { Compass, MapPin } from "@phosphor-icons/react"
+import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -21,7 +22,10 @@ import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import { PropertyStatsBar } from "@/components/workspace/PropertyStatsBar"
 import type { Apartment } from "@/types"
-import { buildApartmentMapsUrl } from "@/utils/google-maps-url"
+import {
+    buildApartmentMapsUrl,
+    buildCommuteMapsUrl
+} from "@/utils/google-maps-url"
 
 function extractBorough(addressNormalized: string): string {
     const boroughs = [
@@ -42,6 +46,7 @@ type ApartmentDetailsDialogProps = {
     apartment: Apartment | null
     onOpenChange: (open: boolean) => void
     onFocusApartment: (id: number) => void
+    commuteDestination?: string
 }
 
 function formatRent(value: number) {
@@ -56,7 +61,8 @@ export function ApartmentDetailsDialog({
     open,
     apartment,
     onOpenChange,
-    onFocusApartment
+    onFocusApartment,
+    commuteDestination
 }: ApartmentDetailsDialogProps) {
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
@@ -202,6 +208,30 @@ export function ApartmentDetailsDialog({
                                             >
                                                 <MapPin className="mr-1.5 size-3.5" />
                                                 Open in Google Maps
+                                            </Button>
+                                            <Button
+                                                variant="outline"
+                                                size="sm"
+                                                onClick={() => {
+                                                    const url =
+                                                        buildCommuteMapsUrl(
+                                                            apartment,
+                                                            commuteDestination
+                                                        )
+                                                    if (url)
+                                                        window.open(
+                                                            url,
+                                                            "_blank",
+                                                            "noopener,noreferrer"
+                                                        )
+                                                    else
+                                                        toast.error(
+                                                            "No commute destination configured. Set one in Scoring Config."
+                                                        )
+                                                }}
+                                            >
+                                                <Compass className="mr-1.5 size-3.5" />
+                                                Commute in Google Maps
                                             </Button>
                                         </div>
                                     </CardFooter>

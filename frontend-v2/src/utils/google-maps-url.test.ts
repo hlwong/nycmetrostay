@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest"
-import type { Apartment } from "@/types"
+import type { Apartment, POIPoint } from "@/types"
 import {
     buildApartmentMapsUrl,
-    buildCommuteMapsUrl
+    buildCommuteMapsUrl,
+    buildPOIMapsUrl
 } from "@/utils/google-maps-url"
 
 function makeApartment(overrides: Partial<Apartment> = {}): Apartment {
@@ -139,5 +140,22 @@ describe("buildCommuteMapsUrl", () => {
         })
         const url = buildCommuteMapsUrl(apt, "Grand Central")
         expect(url).toBe("")
+    })
+})
+
+describe("buildPOIMapsUrl", () => {
+    it("builds coordinate-based URL from POI point", () => {
+        const poi: POIPoint = {
+            id: 1,
+            apartmentId: 1,
+            name: "Joe's Pizza",
+            type: "restaurant",
+            latitude: 40.7282,
+            longitude: -73.9942,
+            distanceM: 240,
+            osmID: 12345
+        }
+        const url = buildPOIMapsUrl(poi)
+        expect(url).toBe("https://www.google.com/maps?q=40.7282,-73.9942")
     })
 })

@@ -3,7 +3,7 @@
 // Constructs external Google Maps URLs from apartment and scoring state.
 // =============================================================================
 
-import type { Apartment } from "@/types"
+import type { Apartment, POIPoint } from "@/types"
 
 const GMAPS_BASE = "https://www.google.com/maps"
 
@@ -24,6 +24,14 @@ export function buildApartmentMapsUrl(apartment: Apartment): string {
     }
 
     return ""
+}
+
+/**
+ * Build a Google Maps URL for a POI point.
+ * POIs always have coordinates, so this is a simple coordinate query.
+ */
+export function buildPOIMapsUrl(poi: POIPoint): string {
+    return `${GMAPS_BASE}?q=${poi.latitude},${poi.longitude}`
 }
 
 /**
