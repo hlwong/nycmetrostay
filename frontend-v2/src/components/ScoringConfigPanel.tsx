@@ -96,7 +96,7 @@ export function ScoringConfigPanel() {
     }
 
     return (
-        <div className="flex flex-col gap-4 p-4">
+        <div className="flex max-h-[380px] flex-col gap-4 overflow-y-auto p-4">
             <Accordion type="multiple" defaultValue={["feature-importance"]}>
                 <AccordionItem value="budget">
                     <AccordionTrigger className="font-medium text-xs">
