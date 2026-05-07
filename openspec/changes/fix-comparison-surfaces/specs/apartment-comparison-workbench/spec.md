@@ -19,11 +19,7 @@ For each apartment, the comparison workbench SHALL display:
 
 The comparison view SHALL highlight deltas between apartments: the best value (lowest rent) SHALL be rendered in a distinguishing style, the best score SHALL be rendered in bold, and amenities unique to each apartment SHALL be rendered with a distinguishing indicator.
 
-The header section SHALL display the best available decision score, computed as `max(finalDecisionScore)` across visible apartments.
-
-#### Scenario: Users compare multiple apartments in one view
-- **WHEN** a user opens the comparison workbench with two or more apartments
-- **THEN** the application shows their scores, facts, and annotations in one directly comparable layout
+The apartment detail dialog SHALL display `positiveTags`, `warningTags`, post-tour review ratings (`layoutSpaceRating`, `buildingCommonRating`, `streetNoiseRating`, `valueAfterSeeingRating`), listing source information (`sourceName`, `sourceListingId`), and data freshness indicators when `displayContextStale` is true or relevant timestamps exist.
 
 #### Scenario: Comparison view highlights deltas between apartments
 - **WHEN** the CompareSheet displays two or more apartments
@@ -31,18 +27,10 @@ The header section SHALL display the best available decision score, computed as 
 - **THEN** the apartment with the highest `finalDecisionScore` is displayed in bold
 - **THEN** amenities unique to one apartment are visually distinguished from shared amenities
 
-#### Scenario: Header shows best final decision score
-- **WHEN** apartments have `finalDecisionScore` values available
-- **THEN** the "Best Score" header metric displays `max(finalDecisionScore)` across all visible apartments
-
-#### Scenario: Workflow status badges use distinct colors
-- **WHEN** an apartment's `workflowStatus` is "shortlist"
-- **THEN** the badge renders in green
-- **WHEN** an apartment's `workflowStatus` is "rejected"
-- **THEN** the badge renders in red
-- **WHEN** an apartment's `workflowStatus` is "toured"
-- **THEN** the badge renders in blue
-- **WHEN** an apartment's `workflowStatus` is "maybe"
-- **THEN** the badge renders in yellow
-- **WHEN** an apartment's `workflowStatus` is "new"
-- **THEN** the badge renders in gray
+#### Scenario: Detail dialog shows tags and review data
+- **WHEN** an apartment has `positiveTags` or `warningTags`
+- **THEN** the detail dialog displays them as colored badges
+- **WHEN** an apartment has post-tour review ratings
+- **THEN** the detail dialog displays them as labeled numeric values
+- **WHEN** an apartment has `displayContextStale` set to true
+- **THEN** the detail dialog displays an amber "Data may be stale" indicator
