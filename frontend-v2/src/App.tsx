@@ -468,9 +468,9 @@ function App() {
                                 {!isLoading && (
                                     <>
                                         <ResizablePanel
-                                            defaultSize={45}
-                                            minSize={30}
-                                            maxSize={55}
+                                            defaultSize="45%"
+                                            minSize="30%"
+                                            maxSize="55%"
                                             className="relative"
                                         >
                                             {/* Table dock */}
@@ -550,7 +550,7 @@ function App() {
                                             )}
                                         </ResizablePanel>
                                         <ResizableHandle withHandle />
-                                        <ResizablePanel defaultSize={55}>
+                                        <ResizablePanel defaultSize="55%">
                                             <MapViewport
                                                 apartment={selectedApartment}
                                                 apartments={
