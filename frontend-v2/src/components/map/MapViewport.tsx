@@ -455,6 +455,14 @@ export function MapViewport({
     const poizone = showPOIZone
     const poiShowLabels = currentZoom >= 14
 
+    const activeLayerGroupNames = useMemo(
+        () =>
+            Object.entries(categoryGroups)
+                .filter(([, group]) => group.pois.length > 0)
+                .map(([, group]) => group.label),
+        [categoryGroups]
+    )
+
     const poiLayerGroups = useMemo(() => {
         if (!poizone) return null
 
@@ -768,14 +776,7 @@ export function MapViewport({
                         {poiLayerGroups && (
                             <MapLayers
                                 defaultTileLayer="OSM"
-                                defaultLayerGroups={[
-                                    "Transit",
-                                    "Dining",
-                                    "Shopping",
-                                    "Parks",
-                                    "Healthcare",
-                                    "Pharmacy"
-                                ]}
+                                defaultLayerGroups={activeLayerGroupNames}
                             >
                                 {poiLayerGroups}
                                 <MapLayersControl position="top-1 right-1" />

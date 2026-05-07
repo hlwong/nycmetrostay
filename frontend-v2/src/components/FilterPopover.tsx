@@ -142,10 +142,21 @@ export function FilterPopover({
                     }}
                     className="justify-start"
                 >
-                    <ToggleGroupItem value="all">All</ToggleGroupItem>
-                    <ToggleGroupItem value="studio">Studio</ToggleGroupItem>
-                    <ToggleGroupItem value="1br">1BR</ToggleGroupItem>
-                    <ToggleGroupItem value="2br">2BR+</ToggleGroupItem>
+                    <ToggleGroupItem value="all" aria-label="All bedrooms">
+                        All
+                    </ToggleGroupItem>
+                    <ToggleGroupItem value="studio" aria-label="Studio">
+                        Studio
+                    </ToggleGroupItem>
+                    <ToggleGroupItem value="1br" aria-label="1 bedroom">
+                        1BR
+                    </ToggleGroupItem>
+                    <ToggleGroupItem
+                        value="2br"
+                        aria-label="2 or more bedrooms"
+                    >
+                        2BR+
+                    </ToggleGroupItem>
                 </ToggleGroup>
             </div>
 
@@ -161,6 +172,7 @@ export function FilterPopover({
                     </div>
                 </div>
                 <Slider
+                    aria-label="Cost range"
                     min={priceRangeBounds[0]}
                     max={priceRangeBounds[1]}
                     step={100}
@@ -202,6 +214,7 @@ export function FilterPopover({
                                         className="flex items-center gap-3 rounded-xl border-border/60 bg-muted/30 px-3 py-2 text-sm"
                                     >
                                         <Checkbox
+                                            id={`amenity-${label.toLowerCase()}`}
                                             checked={selectedAmenities.includes(
                                                 label
                                             )}
@@ -212,7 +225,11 @@ export function FilterPopover({
                                                 )
                                             }
                                         />
-                                        <span>{label}</span>
+                                        <Label
+                                            htmlFor={`amenity-${label.toLowerCase()}`}
+                                        >
+                                            {label}
+                                        </Label>
                                     </div>
                                 ))}
                             </div>
@@ -233,6 +250,7 @@ export function FilterPopover({
                                         className="flex items-center gap-3 rounded-xl border-border/60 bg-muted/30 px-3 py-2 text-sm"
                                     >
                                         <Checkbox
+                                            id={`transit-${label.toLowerCase().replace(/ /g, "-")}`}
                                             checked={selectedTransitFilters.includes(
                                                 label
                                             )}
@@ -243,7 +261,11 @@ export function FilterPopover({
                                                 )
                                             }
                                         />
-                                        <span>{label}</span>
+                                        <Label
+                                            htmlFor={`transit-${label.toLowerCase().replace(/ /g, "-")}`}
+                                        >
+                                            {label}
+                                        </Label>
                                     </div>
                                 ))}
                             </div>
@@ -264,6 +286,7 @@ export function FilterPopover({
                                         className="flex items-center gap-3 rounded-xl border-border/60 bg-muted/30 px-3 py-2 text-sm"
                                     >
                                         <Checkbox
+                                            id={`exclusion-${label.toLowerCase().replace(/ /g, "-")}`}
                                             checked={selectedExclusionFilters.includes(
                                                 label
                                             )}
@@ -274,7 +297,11 @@ export function FilterPopover({
                                                 )
                                             }
                                         />
-                                        <span>{label}</span>
+                                        <Label
+                                            htmlFor={`exclusion-${label.toLowerCase().replace(/ /g, "-")}`}
+                                        >
+                                            {label}
+                                        </Label>
                                     </div>
                                 ))}
                             </div>
