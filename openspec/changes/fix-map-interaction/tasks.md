@@ -1,32 +1,32 @@
 ## 1. Remove placeholder text (C1/B3)
 
-- [ ] 1.1 In `MapViewport.tsx`, locate the `<CardDescription>` containing "Quiet context surface. Keep it wide and low-noise." Replace with "Interactive map view" or remove the element if it conveys no useful information.
+- [x] 1.1 In `MapViewport.tsx`, locate the `<CardDescription>` containing "Quiet context surface. Keep it wide and low-noise." Replace with "Interactive map view" or remove the element if it conveys no useful information.
 - [ ] 1.2 Verify no placeholder text renders on the map in the running app.
 
 ## 2. Migrate to Leaflet native dblclick (B6, m12)
 
-- [ ] 2.1 Replace the manual 300ms-timer logic in `handlePinClick` with separate Leaflet event handlers: `click` → calls `selectApartment(id)`, `dblclick` → calls `openViewMode(id)`.
-- [ ] 2.2 Remove `lastClickTime` state/ref used by the old timer.
+- [x] 2.1 Replace the manual 300ms-timer logic in `handlePinClick` with separate Leaflet event handlers: `click` → calls `selectApartment(id)`, `dblclick` → calls `openViewMode(id)`.
+- [x] 2.2 Remove `lastClickTime` state/ref used by the old timer.
 - [ ] 2.3 Test single-click selects apartment, double-click opens detail dialog.
 
 ## 3. Add compare toggle to popup button (m1/M5/M22)
 
-- [ ] 3.1 Update the popup "Compare" button to check whether the apartment is already in `compareSelectedIds`.
-- [ ] 3.2 When NOT in set: render "+ Compare" button. On click, add to compare set, show toast.
-- [ ] 3.3 When IN set: render "− Remove" button (destructive/outline variant). On click, remove from compare set, show toast.
-- [ ] 3.4 When compare set is full (3 items) and apartment not in set: show disabled tooltip or toast explaining cap.
+- [x] 3.1 Update the popup "Compare" button to check whether the apartment is already in `compareSelectedIds`.
+- [x] 3.2 When NOT in set: render "+ Compare" button. On click, add to compare set, show toast.
+- [x] 3.3 When IN set: render "− Remove" button (destructive/outline variant). On click, remove from compare set, show toast.
+- [x] 3.4 When compare set is full (3 items) and apartment not in set: show disabled tooltip or toast explaining cap.
 
 ## 4. Selected pin visual distinction (m14)
 
-- [ ] 4.1 Pass `selected={item.id === workspace.selectedApartmentId}` to each pin's `PinScoreDial`.
-- [ ] 4.2 In `PinScoreDial.tsx`, accept optional `selected: boolean` prop (default false). When true, render with a highlight ring, larger size, or distinct border.
+- [x] 4.1 Pass `selected={item.id === workspace.selectedApartmentId}` to each pin's `PinScoreDial`.
+- [x] 4.2 In `PinScoreDial.tsx`, accept optional `selected: boolean` prop (default false). When true, render with a highlight ring, larger size, or distinct border.
 - [ ] 4.3 Verify deselecting (empty-space click) clears the highlight.
 
 ## 5. POI marker visual differentiation (N2)
 
-- [ ] 5.1 In `MapViewport.tsx`, assign a distinct CSS class to apartment pin DIV icons (e.g., `apartment-pin-icon`) separate from POI markers (`poi-marker-icon`).
-- [ ] 5.2 Style apartment pins: larger size (~32px), distinct border-color, with PinScoreDial score overlay.
-- [ ] 5.3 Style POI markers: smaller size (~16px), simple colored dot matching POI legend category color.
+- [x] 5.1 In `MapViewport.tsx`, assign a distinct CSS class to apartment pin DIV icons (e.g., `apartment-pin-icon`) separate from POI markers (`poi-marker-icon`).
+- [x] 5.2 Style apartment pins: larger size (~32px), distinct border-color, with PinScoreDial score overlay.
+- [x] 5.3 Style POI markers: smaller size (~16px), simple colored dot matching POI legend category color.
 - [ ] 5.4 Verify at zoom ~15: apartment pins are visually dominant and distinguishable from the sea of POI dots.
 
 ## 6. Baseline tests — MapViewport existing behavior

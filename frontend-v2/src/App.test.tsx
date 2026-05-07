@@ -9,7 +9,7 @@ afterEach(() => server.resetHandlers())
 afterAll(() => server.close())
 
 function getCompareCountText() {
-    return screen.getByText(/\/3 checked/i).textContent ?? ""
+    return screen.getByText(/\/3 compared/i).textContent ?? ""
 }
 
 describe("workspace slide-over", () => {
@@ -87,7 +87,7 @@ describe("workspace slide-over", () => {
                 "Select 145 Bergen St, Brooklyn, NY for compare"
             )
         )
-        expect(getCompareCountText()).toContain("2/3 checked")
+        expect(getCompareCountText()).toContain("2/3 compared")
 
         const addButton = screen.getByRole("button", { name: /^add$/i })
         await user.click(addButton)
@@ -108,7 +108,7 @@ describe("workspace slide-over", () => {
                 screen.queryAllByText(/155 Mercer St/i).length
             ).toBeGreaterThan(0)
         })
-        expect(getCompareCountText()).toContain("2/3 checked")
+        expect(getCompareCountText()).toContain("2/3 compared")
 
         await waitFor(() => {
             expect(document.activeElement).toBe(addButton)
@@ -129,7 +129,7 @@ describe("workspace slide-over", () => {
                 "Select 145 Bergen St, Brooklyn, NY for compare"
             )
         )
-        expect(getCompareCountText()).toContain("2/3 checked")
+        expect(getCompareCountText()).toContain("2/3 compared")
 
         // Select the first apartment row by clicking it
         const firstRow = screen
@@ -156,7 +156,7 @@ describe("workspace slide-over", () => {
                 screen.queryAllByText(/201 W 72nd St Suite 2/i).length
             ).toBeGreaterThan(0)
         })
-        expect(getCompareCountText()).toContain("2/3 checked")
+        expect(getCompareCountText()).toContain("2/3 compared")
 
         await waitFor(() => {
             expect(document.activeElement).toBe(editButton)

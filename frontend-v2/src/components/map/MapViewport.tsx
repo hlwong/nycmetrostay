@@ -1,6 +1,6 @@
 import polylineDecoder from "@mapbox/polyline"
 import { Compass, MapPin } from "@phosphor-icons/react"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { useMap, useMapEvents } from "react-leaflet"
 import { toast } from "sonner"
 import { fetchMapData } from "@/api/client"
@@ -135,6 +135,7 @@ type MapViewportProps = {
     zoom?: number
     compareSelectedIds?: number[]
     onCompareAdd?: (id: number) => void
+    onCompareRemove?: (id: number) => void
     onOpenViewMode?: (id: number) => void
     selectedApartmentId?: number | null
 }
@@ -160,6 +161,7 @@ function POICircleMarker({
     return (
         <MapMarker
             position={[poi.latitude, poi.longitude]}
+            divIconClass="poi-marker-icon"
             icon={
                 <div className="flex items-center gap-1">
                     <div
@@ -234,6 +236,7 @@ export function MapViewport({
     zoom = 15,
     compareSelectedIds: compareIds = [],
     onCompareAdd,
+    onCompareRemove,
     onOpenViewMode,
     selectedApartmentId
 }: MapViewportProps) {
@@ -452,44 +455,6 @@ export function MapViewport({
         )
     }, [pinsVisible, poiShowLabels, transitPOIs, otherPOIs, poizone])
 
-    const lastClickTimeRef = useRef<Record<string, number>>({})
-    const pendingTimerRef = useRef<
-        Record<string, ReturnType<typeof setTimeout>>
-    >({})
-
-    function handlePinClick(apartmentId: number) {
-        const key = String(apartmentId)
-        const now = Date.now()
-        const lastTime = lastClickTimeRef.current[key] ?? 0
-        const gap = now - lastTime
-
-        if (gap > 300) {
-            onSelectApartment(apartmentId)
-            lastClickTimeRef.current[key] = now
-
-            const timer = window.setTimeout(() => {
-                delete lastClickTimeRef.current[key]
-            }, 320)
-            pendingTimerRef.current[key] = timer
-        } else if (gap <= 300) {
-            if (pendingTimerRef.current[key]) {
-                clearTimeout(pendingTimerRef.current[key])
-                delete pendingTimerRef.current[key]
-            }
-            onOpenViewMode?.(apartmentId)
-            lastClickTimeRef.current[key] = now
-            window.setTimeout(() => {
-                delete lastClickTimeRef.current[key]
-            }, 320)
-        }
-    }
-
-    useEffect(() => {
-        return () => {
-            Object.values(pendingTimerRef.current).forEach(clearTimeout)
-        }
-    }, [])
-
     function handleRecenter() {
         if (!apartment) return
         onRecenter()
@@ -501,9 +466,7 @@ export function MapViewport({
             <CardHeader className="flex-row items-start justify-between gap-3 border-b px-4 py-3">
                 <div className="space-y-1">
                     <CardTitle className="text-base">Map viewport</CardTitle>
-                    <CardDescription>
-                        Quiet context surface. Keep it wide and low-noise.
-                    </CardDescription>
+                    <CardDescription>Interactive map view</CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
                     {apartment && (
@@ -545,6 +508,7 @@ export function MapViewport({
                                                 item.longitude
                                             ]}
                                             iconAnchor={[16, 16]}
+                                            divIconClass="apartment-pin-icon"
                                             icon={
                                                 <PinScoreDial
                                                     score={item.searchFitScore}
@@ -565,7 +529,9 @@ export function MapViewport({
                                             }
                                             eventHandlers={{
                                                 click: () =>
-                                                    handlePinClick(item.id)
+                                                    onSelectApartment(item.id),
+                                                dblclick: () =>
+                                                    onOpenViewMode?.(item.id)
                                             }}
                                         />
                                     )
@@ -639,40 +605,45 @@ export function MapViewport({
                                                     compareIds.includes(
                                                         apartment.id
                                                     )
-                                                        ? "default"
+                                                        ? "destructive"
                                                         : "outline"
                                                 }
                                                 size="xs"
                                                 className="h-6 px-2 text-[11px]"
-                                                disabled={compareIds.includes(
-                                                    apartment.id
-                                                )}
+                                                disabled={false}
                                                 onClick={() => {
-                                                    if (
-                                                        onCompareAdd &&
-                                                        !compareIds.includes(
+                                                    const isInSet =
+                                                        compareIds.includes(
                                                             apartment.id
                                                         )
+                                                    if (isInSet) {
+                                                        onCompareRemove?.(
+                                                            apartment.id
+                                                        )
+                                                        toast.success(
+                                                            "Removed from comparison."
+                                                        )
+                                                    } else if (
+                                                        compareIds.length < 3
                                                     ) {
-                                                        if (
-                                                            compareIds.length >=
-                                                            3
-                                                        ) {
-                                                            toast.error(
-                                                                "Comparison set is full (max 3)."
-                                                            )
-                                                        } else {
-                                                            onCompareAdd(
-                                                                apartment.id
-                                                            )
-                                                            toast.success(
-                                                                "Added to comparison."
-                                                            )
-                                                        }
+                                                        onCompareAdd?.(
+                                                            apartment.id
+                                                        )
+                                                        toast.success(
+                                                            "Added to comparison."
+                                                        )
+                                                    } else {
+                                                        toast.error(
+                                                            "Comparison set is full (max 3)."
+                                                        )
                                                     }
                                                 }}
                                             >
-                                                + Compare
+                                                {compareIds.includes(
+                                                    apartment.id
+                                                )
+                                                    ? "− Remove"
+                                                    : "+ Compare"}
                                             </Button>
                                         </div>
                                         <div className="flex items-center gap-1.5 pt-1">

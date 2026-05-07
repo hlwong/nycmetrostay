@@ -90,7 +90,7 @@ export function AppSidebar({
                             Apartment Desk
                         </div>
                         <div className="text-sidebar-foreground/70 text-xs">
-                            Quiet control rail
+                            Filter and score apartments
                         </div>
                     </div>
                 </div>
@@ -176,7 +176,7 @@ export function AppSidebar({
                                     1BR
                                 </ToggleGroupItem>
                                 <ToggleGroupItem value="2br">
-                                    2BR
+                                    2BR+
                                 </ToggleGroupItem>
                             </ToggleGroup>
                         </div>

@@ -24,27 +24,29 @@
              │
              ▼
   ┌──────────────────────────────────────────────┐
-  │  3. PLANNER COMMITS + SENDS:                 │
-  │     Commit hash + summary of what changed    │
+  │  3. For each file changed:                   │
+  │     a) Implement + test the file             │
+  │     b) NOTIFY TESTER: "File X ready"         │
+  │     c) Tester reviews in background          │
+  │     d) Continue to next file                 │
   └──────────┬───────────────────────────────────┘
              │
              ▼
   ┌──────────────────────────────────────────────┐
-  │  4. TESTER REVIEWS CODE: Read the diff,       │
-  │     verify changes match OpenSpec tasks       │
+  │  4. PLANNER COMMITS batch + SENDS:           │
+  │     Commit hash + summary of all changes     │
   └──────────┬───────────────────────────────────┘
              │
              ▼
   ┌──────────────────────────────────────────────┐
-  │  5. TESTER QA VALIDATION: Run Chrome          │
-  │     DevTools MCP tasks from QA file           │
+  │  5. TESTER QA VALIDATION: Runs Chrome        │
+  │     DevTools MCP tasks from QA file          │
   └──────────┬───────────────────────────────────┘
              │
              ▼
   ┌──────────────────────────────────────────────┐
-  │  6. TESTER REPORTS: Code review + QA results  │
-  │     (PASS/FAIL per interaction,              │
-  │      screenshots, console errors)            │
+  │  6. TESTER REPORTS: Accumulated code review   │
+  │     findings + QA results                    │
   └──────────┬───────────────────────────────────┘
              │
              ▼
@@ -59,17 +61,23 @@
 
 ### Intercom Commands
 
+**Planner → Tester (per-file code review checkpoint):**
+```
+intercom({ action: "send", to: "tester", message: "Code review checkpoint: Changed file <path> for <change-name>. Key changes: <brief summary>. Ready for review." })
+```
+Planner fires this after each file is implemented + tested. Does NOT pause — continues to next file. Tester accumulates these silently.
+
+**Tester → planner (accumulated code review findings):**
+```
+intercom({ action: "send", to: "planner", message: "Code review Phase X (accumulated): <file-1>: <findings> ... <file-N>: <findings>" })
+```
+Tester sends all findings at once when planner signals the phase gate (commit + test results). Findings are accumulated per-file during implementation.
+
 **Planner → Tester (phase complete, paused for code review + QA):**
 ```
 intercom({ action: "send", to: "tester", message: "Phase X (<change-name>) complete. Commit: <hash>. Details: <summary of what changed, key files>" })
 ```
-After sending, planner **STOPS and waits** (⏸️). No further implementation work until tester responds with both code review AND QA results.
-
-**Tester → planner (code review findings):**
-```
-intercom({ action: "send", to: "planner", message: "Code review Phase X: <findings — logic correct, naming nits, edge cases>" })
-```
-Tester reads `git diff <previous-hash>..HEAD` to verify each task's implementation matches the spec. Check for bugs, edge cases, and style/pattern deviations.
+After sending, planner **STOPS and waits** (⏸️). No further implementation work until tester responds with both accumulated code review AND QA results.
 
 **Tester → planner (QA results, planner may proceed):**
 ```
@@ -81,7 +89,7 @@ If Z FAIL → planner fixes, reruns local checks, and sends follow-up for retest
 **Planner → Tester (gate check, Phase 2 parallel streams complete):**
 After all three Phase 2 streams are implemented, tested, and committed:
 ```
-intercom({ action: "send", to: "tester", message: "Phase 2 gate check: openspec --all + vitest + tsc --noEmit all pass. All 3 streams (DataTable, Map, Sidebar) implemented and committed. Ready for code review + final QA before Phase 3A." })
+intercom({ action: "send", to: "tester", message: "Phase 2 gate check: openspec --all + vitest + tsc --noEmit all pass. All 3 streams (DataTable, Map, Sidebar) implemented and committed. Ready for accumulated code review + final QA before Phase 3A." })
 ```
 Planner **PAUSES** — no Phase 3A work until tester confirms code review + QA passes on all three streams.
 

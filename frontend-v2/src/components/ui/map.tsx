@@ -555,6 +555,7 @@ function MapMarker({
     bgPos,
     popupAnchor,
     tooltipAnchor,
+    divIconClass,
     ...props
 }: Omit<MarkerProps, "icon"> &
     Pick<
@@ -563,6 +564,7 @@ function MapMarker({
     > & {
         icon?: ReactNode
         ref?: Ref<Marker>
+        divIconClass?: string
     }) {
     const { L } = useLeaflet()
     if (!L) return null
@@ -571,6 +573,7 @@ function MapMarker({
         <LeafletMarker
             icon={L.divIcon({
                 html: renderToString(icon),
+                className: divIconClass,
                 iconAnchor,
                 ...(bgPos ? { bgPos } : {}),
                 ...(popupAnchor ? { popupAnchor } : {}),

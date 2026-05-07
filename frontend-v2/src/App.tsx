@@ -25,12 +25,10 @@ function formatRent(value: number) {
     }).format(value)
 }
 
+import { limitCompareSelection } from "@/utils/compare"
+
 function uniqueApartments(apartments: Apartment[]) {
     return Array.from(new Map(apartments.map(a => [a.id, a])).values())
-}
-
-function limitCompareSelection(ids: number[]) {
-    return Array.from(new Set(ids)).slice(-3)
 }
 
 // --- Loading state UI ---
@@ -456,6 +454,17 @@ function App() {
                                         )
                                         sendTelemetry({
                                             event_name: "compare_set_changed",
+                                            flow_name: "workspace_interaction",
+                                            outcome: "success",
+                                            context: "surface: map_popup"
+                                        }).catch(() => {})
+                                    }}
+                                    onCompareRemove={id => {
+                                        setCompareSelectedIds(prev =>
+                                            prev.filter(i => i !== id)
+                                        )
+                                        sendTelemetry({
+                                            event_name: "compare_set_removed",
                                             flow_name: "workspace_interaction",
                                             outcome: "success",
                                             context: "surface: map_popup"

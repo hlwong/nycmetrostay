@@ -99,9 +99,7 @@ const WORKFLOW_BADGE: Record<
     rejected: { label: "Rejected", variant: "outline" }
 }
 
-function limitCompareSelection(ids: number[]) {
-    return Array.from(new Set(ids)).slice(-3)
-}
+import { limitCompareSelection } from "@/utils/compare"
 
 function SortHeader({
     column,
@@ -384,7 +382,7 @@ export function ApartmentDataTable({
                 header: "Transit",
                 enableSorting: false,
                 cell: ({ row }) => (
-                    <span className="text-muted-foreground text-xs">
+                    <span className="whitespace-nowrap text-muted-foreground text-xs">
                         {formatTransit(row.original)}
                     </span>
                 )
@@ -501,9 +499,10 @@ export function ApartmentDataTable({
                     </>
                 ) : (
                     <CollapsibleTrigger asChild>
-                        <button
-                            type="button"
-                            className="flex w-full items-center justify-between gap-2 rounded-none px-3 py-1.5 text-left hover:bg-muted/30"
+                        <div
+                            role="button"
+                            tabIndex={0}
+                            className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-none px-3 py-1.5 text-left hover:bg-muted/30"
                         >
                             <div className="flex items-center gap-2">
                                 <CardTitle className="text-sm">
@@ -524,7 +523,7 @@ export function ApartmentDataTable({
                                 <ArrowsOutSimpleIcon data-icon="inline-start" />
                                 Expand
                             </Button>
-                        </button>
+                        </div>
                     </CollapsibleTrigger>
                 )}
             </CardHeader>
@@ -576,12 +575,22 @@ export function ApartmentDataTable({
                                                     ? "bg-muted/30 [&>td]:bg-muted/30"
                                                     : "hover:bg-muted/20 [&>td]:hover:bg-muted/20"
                                             )}
+                                            tabIndex={0}
                                             onClick={() =>
                                                 onSelect(row.original.id)
                                             }
                                             onDoubleClick={() =>
                                                 onOpenDetails(row.original.id)
                                             }
+                                            onKeyDown={e => {
+                                                if (
+                                                    e.key === "Enter" ||
+                                                    e.key === " "
+                                                ) {
+                                                    e.preventDefault()
+                                                    onSelect(row.original.id)
+                                                }
+                                            }}
                                         >
                                             {row.getVisibleCells().map(cell => (
                                                 <TableCell key={cell.id}>
@@ -604,7 +613,7 @@ export function ApartmentDataTable({
                     <div className="flex w-full items-center justify-between gap-3 text-muted-foreground text-sm">
                         <div className="flex items-center gap-2">
                             <Badge variant="outline">
-                                {compareSelectedIds.length}/3 checked
+                                {compareSelectedIds.length}/3 compared
                             </Badge>
                         </div>
                         <div className="flex items-center gap-2">
