@@ -358,23 +358,24 @@ export function AppSidebar({
                         </Accordion>
                     </SidebarGroupContent>
                 </SidebarGroup>
-            </SidebarContent>
+                <SidebarSeparator />
 
-            <SidebarGroup>
-                <SidebarGroupLabel className="text-[11px] text-sidebar-foreground/55 uppercase tracking-[0.18em]">
-                    <Tooltip>
-                        <TooltipTrigger asChild>
-                            <span>Scoring Config</span>
-                        </TooltipTrigger>
-                        <TooltipContent side="right">
-                            Adjust scoring weights and commute preferences
-                        </TooltipContent>
-                    </Tooltip>
-                </SidebarGroupLabel>
-                <SidebarGroupContent>
-                    <ScoringConfigPanel />
-                </SidebarGroupContent>
-            </SidebarGroup>
+                <SidebarGroup>
+                    <SidebarGroupLabel className="text-[11px] text-sidebar-foreground/55 uppercase tracking-[0.18em]">
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <span>Scoring Config</span>
+                            </TooltipTrigger>
+                            <TooltipContent side="right">
+                                Adjust scoring weights and commute preferences
+                            </TooltipContent>
+                        </Tooltip>
+                    </SidebarGroupLabel>
+                    <SidebarGroupContent>
+                        <ScoringConfigPanel />
+                    </SidebarGroupContent>
+                </SidebarGroup>
+            </SidebarContent>
 
             <SidebarFooter>
                 <Button
