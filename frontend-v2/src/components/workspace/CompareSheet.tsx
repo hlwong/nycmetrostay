@@ -1,5 +1,7 @@
 import { Badge } from "@/components/ui/badge"
+import { getStatusBadgeVariant } from "@/lib/status-utils"
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import {
     Card,
     CardContent,
@@ -53,15 +55,39 @@ function formatRent(value: number) {
 function ApartmentPanel({
     apartment,
     onFocus,
-    rank
+    rank,
+    isCheapest,
+    isBestScore,
+    uniqueAmenities
 }: {
     apartment: Apartment
     onFocus: () => void
     rank: number
+    isCheapest?: boolean
+    isBestScore?: boolean
+    uniqueAmenities?: string[]
 }) {
+    const amenityBadges = [
+        ...(apartment.elevator === "yes"
+            ? [{ key: "elevator", label: "Elevator" }]
+            : []),
+        ...(apartment.laundry !== "none"
+            ? [{ key: "laundry", label: "Laundry" }]
+            : []),
+        ...(apartment.doorman === "yes"
+            ? [{ key: "doorman", label: "Doorman" }]
+            : []),
+        ...(apartment.dishwasher === "yes"
+            ? [{ key: "dishwasher", label: "Dishwasher" }]
+            : [])
+    ]
+
     return (
         <Card
-            className="flex h-full flex-col overflow-hidden rounded-4xl border-border/70 bg-card shadow-sm"
+            className={cn(
+                "flex h-full flex-col overflow-hidden rounded-4xl border-border/70 bg-card shadow-sm",
+                isCheapest && "ring-2 ring-emerald-500/50"
+            )}
             size="sm"
         >
             <CardHeader className="border-b">
@@ -74,7 +100,11 @@ function ApartmentPanel({
                             {apartment.addressInput}
                         </CardTitle>
                     </div>
-                    <Badge variant={rank === 0 ? "default" : "outline"}>
+                    <Badge
+                        variant={getStatusBadgeVariant(
+                            apartment.workflowStatus
+                        )}
+                    >
                         {apartment.workflowStatus.charAt(0).toUpperCase() +
                             apartment.workflowStatus.slice(1)}
                     </Badge>
@@ -111,8 +141,15 @@ function ApartmentPanel({
                                 <span className="text-muted-foreground">
                                     Score
                                 </span>
-                                <Badge variant="secondary">
-                                    {apartment.searchFitScore}
+                                <Badge
+                                    variant="secondary"
+                                    className={cn(
+                                        isBestScore &&
+                                            "font-bold ring-1 ring-amber-500/50"
+                                    )}
+                                >
+                                    {apartment.finalDecisionScore ??
+                                        apartment.searchFitScore}
                                 </Badge>
                             </div>
                             <Separator />
@@ -140,18 +177,23 @@ function ApartmentPanel({
                                 Features
                             </span>
                             <div className="flex flex-wrap gap-2">
-                                {apartment.elevator === "yes" && (
-                                    <Badge variant="outline">Elevator</Badge>
-                                )}
-                                {apartment.laundry !== "none" && (
-                                    <Badge variant="outline">Laundry</Badge>
-                                )}
-                                {apartment.doorman === "yes" && (
-                                    <Badge variant="outline">Doorman</Badge>
-                                )}
-                                {apartment.dishwasher === "yes" && (
-                                    <Badge variant="outline">Dishwasher</Badge>
-                                )}
+                                {amenityBadges.map(a => (
+                                    <Badge
+                                        key={a.key}
+                                        variant={
+                                            uniqueAmenities?.includes(a.key)
+                                                ? "default"
+                                                : "outline"
+                                        }
+                                        className={
+                                            uniqueAmenities?.includes(a.key)
+                                                ? "ring-1 ring-blue-400/40"
+                                                : "opacity-70"
+                                        }
+                                    >
+                                        {a.label}
+                                    </Badge>
+                                ))}
                             </div>
                         </div>
                     </div>
@@ -182,6 +224,36 @@ export function CompareSheet({
     const compareGridClass =
         compareSet.length === 2 ? "lg:grid-cols-2" : "lg:grid-cols-3"
 
+    const minRent = Math.min(...compareSet.map(a => a.rent))
+    const maxScore = Math.max(
+        ...compareSet.map(a => a.finalDecisionScore ?? a.searchFitScore ?? 0)
+    )
+
+    // Determine which amenities are unique to each apartment
+    const allAmenities: Record<string, string[]> = {
+        elevator: compareSet
+            .filter(a => a.elevator === "yes")
+            .map(a => String(a.id)),
+        laundry: compareSet
+            .filter(a => a.laundry !== "none")
+            .map(a => String(a.id)),
+        doorman: compareSet
+            .filter(a => a.doorman === "yes")
+            .map(a => String(a.id)),
+        dishwasher: compareSet
+            .filter(a => a.dishwasher === "yes")
+            .map(a => String(a.id))
+    }
+
+    function getUniqueAmenities(apartmentId: number): string[] {
+        const id = String(apartmentId)
+        return Object.entries(allAmenities)
+            .filter(
+                ([, ids]) => ids.includes(id) && ids.length < compareSet.length
+            )
+            .map(([key]) => key)
+    }
+
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent
@@ -201,7 +273,6 @@ export function CompareSheet({
                         <Badge variant="secondary">
                             {compareSet.length} apartments
                         </Badge>
-                        <Badge variant="outline">Map linked</Badge>
                     </div>
                 </div>
 
@@ -217,6 +288,15 @@ export function CompareSheet({
                                 key={apartment.id}
                                 apartment={apartment}
                                 rank={index}
+                                isCheapest={apartment.rent === minRent}
+                                isBestScore={
+                                    (apartment.finalDecisionScore ??
+                                        apartment.searchFitScore ??
+                                        0) === maxScore
+                                }
+                                uniqueAmenities={getUniqueAmenities(
+                                    apartment.id
+                                )}
                                 onFocus={() => {
                                     onSelectApartment(apartment.id)
                                     onOpenChange(false)

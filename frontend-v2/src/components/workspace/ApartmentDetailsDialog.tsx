@@ -1,6 +1,7 @@
 import { Compass, MapPin } from "@phosphor-icons/react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
+import { getStatusBadgeVariant } from "@/lib/status-utils"
 import { Button } from "@/components/ui/button"
 import {
     Card,
@@ -81,7 +82,6 @@ export function ApartmentDetailsDialog({
 
                     <div className="mt-4 flex flex-wrap items-center gap-2">
                         <Badge variant="secondary">Read only</Badge>
-                        <Badge variant="outline">Map linked</Badge>
                     </div>
                 </div>
 
@@ -105,7 +105,11 @@ export function ApartmentDetailsDialog({
                                                     {apartment.addressInput}
                                                 </CardTitle>
                                             </div>
-                                            <Badge variant="default">
+                                            <Badge
+                                                variant={getStatusBadgeVariant(
+                                                    apartment.workflowStatus
+                                                )}
+                                            >
                                                 {apartment.workflowStatus}
                                             </Badge>
                                         </div>
@@ -131,7 +135,8 @@ export function ApartmentDetailsDialog({
                                                     Score
                                                 </span>
                                                 <Badge variant="secondary">
-                                                    {apartment.searchFitScore}
+                                                    {apartment.finalDecisionScore ??
+                                                        apartment.searchFitScore}
                                                 </Badge>
                                             </div>
                                             <Separator />
@@ -144,6 +149,163 @@ export function ApartmentDetailsDialog({
                                                 </p>
                                             </div>
                                         </div>
+
+                                        {apartment.positiveTags?.length ? (
+                                            <div className="grid gap-1.5">
+                                                <span className="text-muted-foreground text-sm">
+                                                    Positive tags
+                                                </span>
+                                                <div className="flex flex-wrap gap-1.5">
+                                                    {apartment.positiveTags.map(
+                                                        (tag, i) => (
+                                                            <Badge
+                                                                key={i}
+                                                                variant={
+                                                                    "default"
+                                                                }
+                                                                className="bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300"
+                                                            >
+                                                                {typeof tag ===
+                                                                "string"
+                                                                    ? tag
+                                                                    : String(
+                                                                          tag
+                                                                      )}
+                                                            </Badge>
+                                                        )
+                                                    )}
+                                                </div>
+                                            </div>
+                                        ) : null}
+
+                                        {apartment.warningTags?.length ? (
+                                            <div className="grid gap-1.5">
+                                                <span className="text-muted-foreground text-sm">
+                                                    Warnings
+                                                </span>
+                                                <div className="flex flex-wrap gap-1.5">
+                                                    {apartment.warningTags.map(
+                                                        (tag, i) => (
+                                                            <Badge
+                                                                key={i}
+                                                                variant={
+                                                                    "outline"
+                                                                }
+                                                                className="bg-amber-50 text-amber-800 dark:bg-amber-900/20 dark:text-amber-300"
+                                                            >
+                                                                {typeof tag ===
+                                                                "string"
+                                                                    ? tag
+                                                                    : String(
+                                                                          tag
+                                                                      )}
+                                                            </Badge>
+                                                        )
+                                                    )}
+                                                </div>
+                                            </div>
+                                        ) : null}
+
+                                        {apartment.layoutSpaceRating !=
+                                            null && (
+                                            <div className="grid gap-1.5">
+                                                <span className="text-muted-foreground text-sm">
+                                                    Tour review
+                                                </span>
+                                                <div className="grid grid-cols-2 gap-2 text-sm">
+                                                    {apartment.layoutSpaceRating !=
+                                                        null && (
+                                                        <div className="flex items-center justify-between gap-2 rounded-md bg-muted/50 px-3 py-1.5">
+                                                            <span className="text-muted-foreground text-xs">
+                                                                Layout
+                                                            </span>
+                                                            <span className="font-medium">
+                                                                {
+                                                                    apartment.layoutSpaceRating
+                                                                }
+                                                                /5
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                    {apartment.buildingCommonRating !=
+                                                        null && (
+                                                        <div className="flex items-center justify-between gap-2 rounded-md bg-muted/50 px-3 py-1.5">
+                                                            <span className="text-muted-foreground text-xs">
+                                                                Common
+                                                            </span>
+                                                            <span className="font-medium">
+                                                                {
+                                                                    apartment.buildingCommonRating
+                                                                }
+                                                                /5
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                    {apartment.streetNoiseRating !=
+                                                        null && (
+                                                        <div className="flex items-center justify-between gap-2 rounded-md bg-muted/50 px-3 py-1.5">
+                                                            <span className="text-muted-foreground text-xs">
+                                                                Noise
+                                                            </span>
+                                                            <span className="font-medium">
+                                                                {
+                                                                    apartment.streetNoiseRating
+                                                                }
+                                                                /5
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                    {apartment.valueAfterSeeingRating !=
+                                                        null && (
+                                                        <div className="flex items-center justify-between gap-2 rounded-md bg-muted/50 px-3 py-1.5">
+                                                            <span className="text-muted-foreground text-xs">
+                                                                Value
+                                                            </span>
+                                                            <span className="font-medium">
+                                                                {
+                                                                    apartment.valueAfterSeeingRating
+                                                                }
+                                                                /5
+                                                            </span>
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {apartment.sourceName && (
+                                            <div className="grid gap-1.5">
+                                                <span className="text-muted-foreground text-sm">
+                                                    Source
+                                                </span>
+                                                <div className="flex items-center gap-2 text-sm">
+                                                    <span>
+                                                        {apartment.sourceName}
+                                                    </span>
+                                                    {apartment.sourceListingId && (
+                                                        <span className="text-muted-foreground text-xs">
+                                                            (#
+                                                            {
+                                                                apartment.sourceListingId
+                                                            }
+                                                            )
+                                                        </span>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        )}
+
+                                        {apartment.computed
+                                            ?.displayContextStale && (
+                                            <div className="grid gap-1.5">
+                                                <Badge
+                                                    variant="outline"
+                                                    className="w-fit border-amber-400 bg-amber-50 text-amber-800 dark:bg-amber-900/20 dark:text-amber-300"
+                                                >
+                                                    Data may be stale
+                                                </Badge>
+                                            </div>
+                                        )}
 
                                         <div className="grid gap-2">
                                             <span className="text-muted-foreground text-sm">

@@ -31,7 +31,7 @@ describe("ApartmentDetailsDialog", () => {
         )
         expect(screen.getByText("Apartment details")).toBeInTheDocument()
         expect(screen.getByText("Read only")).toBeInTheDocument()
-        expect(screen.getByText("Map linked")).toBeInTheDocument()
+        expect(screen.queryByText("Map linked")).not.toBeInTheDocument()
         expect(screen.getByText("Close")).toBeInTheDocument()
     })
 

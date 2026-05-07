@@ -418,6 +418,7 @@ function App() {
                                                   ...workspace.derived.filteredApartments.map(
                                                       a =>
                                                           a.finalDecisionScore ??
+                                                          a.searchFitScore ??
                                                           0
                                                   )
                                               )

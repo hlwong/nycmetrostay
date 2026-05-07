@@ -12,7 +12,9 @@ import type { WorkflowStatus } from "@/types"
  *   shortlist → success custom class
  *   rejected  → destructive (red)
  */
-export function getStatusBadgeVariant(status: WorkflowStatus): string {
+export function getStatusBadgeVariant(
+    status: WorkflowStatus
+): "default" | "secondary" | "destructive" | "outline" {
     switch (status) {
         case "new":
             return "secondary"

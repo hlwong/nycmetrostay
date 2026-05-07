@@ -100,6 +100,7 @@ const WORKFLOW_BADGE: Record<
 }
 
 import { limitCompareSelection } from "@/utils/compare"
+import { getStatusBadgeVariant } from "@/lib/status-utils"
 
 function SortHeader({
     column,
@@ -348,7 +349,15 @@ export function ApartmentDataTable({
                     ),
                 cell: ({ row }) => {
                     const badge = WORKFLOW_BADGE[row.original.workflowStatus]
-                    return <Badge variant={badge.variant}>{badge.label}</Badge>
+                    return (
+                        <Badge
+                            variant={getStatusBadgeVariant(
+                                row.original.workflowStatus
+                            )}
+                        >
+                            {badge.label}
+                        </Badge>
+                    )
                 }
             },
             {

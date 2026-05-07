@@ -60,7 +60,7 @@ describe("CompareSheet", () => {
         )
         expect(screen.getByText("Compare apartments")).toBeInTheDocument()
         expect(screen.getByText("2 apartments")).toBeInTheDocument()
-        expect(screen.getByText("Map linked")).toBeInTheDocument()
+        expect(screen.queryByText("Map linked")).not.toBeInTheDocument()
     })
 
     it("renders selected label for first apartment", () => {
