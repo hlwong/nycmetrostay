@@ -8,8 +8,8 @@ import { MapViewport } from "@/components/map/MapViewport"
 import { SectionCards } from "@/components/section-cards"
 import { SiteHeader } from "@/components/site-header"
 import { SummaryBar } from "@/components/summary-bar"
-import { Button } from "@/components/ui/button"
 import { Collapsible } from "@/components/ui/collapsible"
+import { Button } from "@/components/ui/button"
 import {
     ResizableHandle,
     ResizablePanel,
@@ -459,8 +459,11 @@ function App() {
                             </div>
                         )}
 
-                        <div className="relative flex-1">
-                            <ResizablePanelGroup orientation="horizontal">
+                        <div className="relative flex h-full w-full flex-1">
+                            <ResizablePanelGroup
+                                orientation="horizontal"
+                                className="h-full w-full"
+                            >
                                 {/* Map viewport panel — larger */}
                                 {!isLoading && (
                                     <>
@@ -477,6 +480,7 @@ function App() {
                                                     onOpenChange={
                                                         setTableDockOpen
                                                     }
+                                                    className="h-full w-full"
                                                 >
                                                     <ApartmentDataTable
                                                         data={
