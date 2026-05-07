@@ -53,4 +53,4 @@
 - [x] 9.1 Run `cd frontend-v2 && npx vitest run` — all tests pass.
 - [x] 9.2 Run `cd frontend-v2 && npx tsc --noEmit` — clean.
 - [x] 9.3 Run `cd frontend-v2 && npx biome check src/` — no new errors.
-- [ ] 9.4 QA: Verify error dismiss, duplicate guard, placeholders, no dead code references.
+- [x] 9.4 QA: Verify error dismiss, duplicate guard, placeholders, no dead code references.
