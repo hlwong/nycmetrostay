@@ -584,7 +584,201 @@ These were discovered through targeted JS evaluation of the running app state.
 
 ---
 
-## 🧪 Test Methodology Notes
+---
+
+# 🔬 Follow-Up Exploration — Live App Probing (Session 2)
+
+**Date:** 2026-05-07 (continuation)  
+**Method:** Chrome DevTools MCP + JS evaluation on running app  
+**Goal:** Discover UX issues beyond the initial pressure test report
+
+---
+
+## 🔴 Critical Findings (New)
+
+### N1. ALL Badges Have Hover Transitions — Even Non-Interactive Ones
+**Severity:** High  
+**Location:** All `Badge` components across header, map pins, and status displays  
+**Finding:** ALL 16 badges on the page have CSS transitions applied (opacity/scale changes), including clearly non-actionable ones: "Live", "Scan", "Match", "Focus", "Active". They visually respond to hover but do nothing when clicked.
+
+```
+Badges with cursor:pointer:    6 out of 16
+Badges WITH hover transitions: 16 out of 16 (ALL)
+```
+
+**Problem:** This creates a STRONGER expectation of interactivity than the pressure test's finding. Users will see badges change appearance on hover and expect them to do something when clicked. Worse than "no affordance" — it's "false affordance."
+
+**Impact:** Users clicking "Live", "Scan", "Match", or "Focus" expecting action will encounter silence, creating frustration and confusion about what the app does.
+
+---
+
+### N2. POI Markers Indistinguishable from Apartment Pins
+**Severity:** High  
+**Location:** Map viewport — all marker elements  
+**Finding:** There are **41 marker elements** on the map when zoomed in, but ALL use identical `leaflet-div-icon` classes with no visual differentiation:
+- Same class: `leaflet-marker-icon leaflet-div-icon leaflet-zoom-animated leaflet-interactive`
+- Same opacity: 1
+- No size distinction between apartment pins and POI markers (Transit/Dining/Shopping/etc)
+- PinScoreDial renders scores on apartment pins, but visually they blend into the sea of POI markers
+
+```
+┌──────────────────────────────────────┐
+│  Map viewport at zoom ~15           │
+│                                      │
+│    ●  ← POI marker (same class)     │
+│    ●  ← Apartment pin (same class)  │
+│    ●  ← POI marker (same class)     │
+│    ●  ← POI marker (same class)     │
+│                                      │
+│  All look identical at a glance     │
+└──────────────────────────────────────┘
+```
+
+**Impact:** Users scanning the map cannot quickly identify which markers represent apartments vs points of interest. This degrades the core spatial exploration experience.
+
+---
+
+### N3. Search Promises Neighborhood Search But Doesn't Deliver
+**Severity:** High  
+**Location:** Sidebar search input (`app-sidebar.tsx`) + `useWorkspaceFilters.ts`  
+**Finding:** The search placeholder says "Address, neighborhood, or building" but the actual filter function only checks `addressInput` and `addressNormalized`. When tested by typing "Upper West Side", BOTH apartments (including Brooklyn) still showed with no filtering.
+
+```
+Search input:  "Address, neighborhood, or building"
+Actual search: addressInput + addressNormalized only
+Result:        No neighborhood matching occurs
+```
+
+**Impact:** This is a broken promise. Users searching by neighborhood name will get zero results for legitimate searches and assume the app is broken or their data is wrong.
+
+---
+
+## 🟠 Major Findings (New)
+
+### N4. "+ Compare" Button Is Dead-End — No Remove Path
+**Severity:** High  
+**Location:** Map popup `+ Compare` button (`MapViewport.tsx`)  
+**Finding:** When an apartment is already in the compare set, the button stays disabled with text "\+ Compare". Clicking it has no effect — no toggle to "− Remove", no tooltip explaining why it's disabled.
+
+```
+State: Apartment NOT in compare → Button shows "+ Compare" (enabled)
+Action: Click "+ Compare" → Apartment added, toast shown
+State: Apartment IN compare set  → Button shows "+ Compare" (DISABLED)
+Action: Click disabled button   → Nothing happens
+Path to remove?                → Must navigate to DataTable checkboxes
+```
+
+**Impact:** Users who add apartments via the map popup are stuck. There's zero affordance for removal within that popup, creating a dead-end interaction.
+
+---
+
+### N5. DataTable Rows Have No Pointer Cursor or Keyboard Affordance
+**Severity:** Medium  
+**Location:** `apartment-data-table.tsx` row rendering  
+**Finding:** Despite the className including `"cursor-pointer transition-colors"`, actual DOM inspection shows all rows have `cursor: auto`. Combined with zero `onkeydown` handlers, keyboard users cannot interact with table rows at all.
+
+```
+Row className: "cursor-pointer transition-colors"
+Actual cursor: auto (Tailwind class not applied or overridden)
+Keyboard:      No onKeyDown handler on any row
+Role:          No role="row" or interactive children
+```
+
+**Impact:** Mouse users don't know rows are clickable. Keyboard/screen reader users cannot select or open apartment details from the table.
+
+---
+
+### N6. Sidebar Container Excessively Wide (1425px)
+**Severity:** Medium  
+**Location:** Sidebar layout (`app-sidebar.tsx`)  
+**Finding:** The sidebar container reports **1425px width** in its bounding rect — far wider than a typical sidebar should be for this application. This appears to be a CSS constraint issue where the sidebar isn't properly constrained.
+
+```
+Sidebar actual width: 1425px (viewport is ~1600-1920px)
+Expected sidebar:     ~280-320px
+Result:               Main content area severely narrowed
+```
+
+**Impact:** On standard laptop screens, the sidebar consumes too much horizontal space, leaving insufficient room for map and table views.
+
+---
+
+### N7. Sort Dropdown Unresponsive to Programmatic Click Events
+**Severity:** Medium  
+**Location:** Sidebar sort combobox + all custom shadcn/ui components  
+**Finding:** The sort dropdown (and other custom shadcn/ui Combobox/Select/Collapsible components) do not respond to standard DOM click events, JS-evaluated clicks, or KeyboardEvent dispatch. They require specific event properties that DevTools cannot easily simulate.
+
+```
+Component: <Combobox aria-label="Sort results">
+Rendered as: <button type="button" aria-label="Sort results">Final Score</button>
+DevTools click: TIMEOUT (5000ms)
+JS click():      No dropdown opens
+KeyboardEvent:   No effect
+```
+
+**Impact:** This suggests custom shadcn/ui components may have event handling that doesn't work with standard keyboard input patterns, potentially affecting accessibility for keyboard-only and screen reader users.
+
+---
+
+### N8. Duplicate Address Error Shows But Submit Button Stays Enabled
+**Severity:** Medium  
+**Location:** `AddApartmentSheet.tsx` (lines ~366, 425-429, 672-701)  
+**Finding:** When a duplicate address is detected:
+- Red error text "That address already exists." appears below the input
+- Submit button remains visually enabled (`disabled={!canSubmit}` where `canSubmit = draft.addressInput.trim().length > 0`)
+- onClick handler has guard: `if (duplicateAddress) return`
+
+```
+canSubmit logic:    draft.addressInput.length > 0  → true when address filled
+duplicateAddress:   true when address matches existing
+canSubmit + dup:    Button ENABLED, onClick bails silently
+User sees:          Error text + enabled button → clicks → nothing happens
+```
+
+**Impact:** Users see an error but can still click the submit button. The silent bail-out creates confusion about whether their save succeeded.
+
+---
+
+## 🟡 Minor Findings (New)
+
+### N9. Commute Destination IS Visible (Previously Reported Issue May Be Resolved)
+The pressure test reported "Commute Destination" cut off at bottom of sidebar. Live exploration shows the sidebar has a scrollable inner container (`overflow-y-auto`) and "Commute Destination" is accessible via scrolling. This may have been fixed or was only visible at certain viewport sizes.
+
+### N10. Tri-State Checkbox Works Correctly
+When 1 of 2 apartments is checked for compare, the "Select all" checkbox correctly shows `mixed` (indeterminate) state. This is correct UX — no issue here, just a positive finding confirming proper partial-selection behavior.
+
+### N11. Popup Close Button IS Discoverable
+The Leaflet popup has a standard X close button (`uid=3_51`, "Close popup"). Contrary to what might be assumed, this is visible and functional — not buried or tiny.
+
+---
+
+## 📋 New Recommendations (Priority Order)
+
+### P0 — Fix immediately
+1. **N1: Remove hover transitions from non-actionable badges** — Addons with transitions but no click handlers create false affordance. Either make them actionable or strip transitions entirely.
+2. **N2: Differentiate apartment pins from POI markers** — Use distinct sizes, colors, or border styles for apartment pins vs POI markers so users can scan the map and immediately identify listings.
+3. **N4: "+ Compare" toggle behavior** — Change to toggle add/remove instead of disabling. When in compare set → show "− Remove" button (destructive variant).
+
+### P1 — Address next iteration
+4. **N6: Constrain sidebar width** — Add max-width constraint to sidebar container (e.g., `max-w-80` or similar) so it doesn't consume excessive horizontal space.
+5. **N7: Verify custom shadcn/ui component keyboard handling** — The Combobox/Select/Collapsible components need testing with actual keyboard input to confirm they work for keyboard-only users.
+6. **N5: Fix DataTable row cursor + add keyboard support** — Ensure `cursor-pointer` class applies correctly and add `onKeyDown` handler (Enter/Space) for row selection.
+7. **N8: Disable submit button when duplicate detected** — Update `canSubmit` to also check `!duplicateAddress`, so the button visually reflects the validation state.
+
+### P2 — Polish
+8. **N3: Fix neighborhood search** — Either update `matchesSearch()` to actually search neighborhoods, or update the placeholder text to match actual behavior.
+9. Remove unused type fields from Apartment interface (positiveTags, warningTags, review ratings, timestamps) if they're not intended for display — or surface them in the UI.
+
+---
+
+## 🔬 Test Methodology Notes (Session 2)
+
+- All interactions tested via Chrome DevTools MCP protocol + JS evaluation
+- Custom shadcn/ui components (Combobox, Select, Collapsible) required specific event dispatch — standard DOM clicks from DevTools timed out at 5000ms or had no effect
+- Leaflet map markers rendered as DIV icons (`leaflet-div-icon`) — coordinate-based MouseEvent dispatch used for pin interactions
+- Console was checked after page reload (which went black/crashed earlier) — no errors found in fresh load
+- ToastProvider confirmed present in `main.tsx` with `<Toaster richColors />`
+- DOM inspection via `evaluate_script` revealed structural issues (1425px sidebar, 41 markers, badge transition analysis) that snapshots alone couldn't show
 
 - All interactions tested via Chrome DevTools MCP protocol
 - Custom shadcn/ui components (Combobox, RadioGroup, Collapsible) required JavaScript dispatch (`element.click()`) — standard DOM clicks from DevTools timed out at 5000ms

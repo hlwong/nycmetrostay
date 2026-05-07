@@ -17,8 +17,9 @@
 - [ ] 3.1 Remove non-actionable badges ("Live", "Match") from read-only metric groups. Keep labels.
 - [ ] 3.2 "Scan" and "Focus": if they have real click handlers, render as `<Button variant="outline">`. If they have no handler, remove them.
 - [ ] 3.3 Ensure read-only metrics have no `cursor: pointer` or hover effects.
-- [ ] 3.4 Add consistent spacing between metric groups.
-- [ ] 3.5 Ensure action buttons are visually distinct from read-only metric text.
+- [ ] 3.4 Remove CSS hover transitions (opacity/scale) from non-actionable badges. Only badges with actual click handlers should have hover transitions.
+- [ ] 3.5 Add consistent spacing between metric groups.
+- [ ] 3.6 Ensure action buttons are visually distinct from read-only metric text.
 
 ## 4. CompareSheet delta comparison (M2, M25, M32)
 

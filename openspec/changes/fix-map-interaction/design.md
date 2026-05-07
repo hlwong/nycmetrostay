@@ -49,6 +49,12 @@ This uses the same `setCompareIds(limitCompareSelection(...))` pattern from the 
 
 `MapViewport` already tracks `selectedApartmentId` from `workspace.selectedApartmentId`. Pass `selected={item.id === selectedApartmentId}` to `PinScoreDial`. The component renders a thicker border ring, larger pin, or highlight color when `selected` is true.
 
+### D4: POI markers use distinct DIV icon class from apartment pins
+
+Currently both POI markers and apartment pins use identical `leaflet-div-icon` classes with no visual distinction. At zoom ~15, 41 markers blend together — users cannot scan for listings vs points of interest.
+
+Fix: Apartment pins use a custom `apartment-pin-icon` class with a larger size, distinct border, or PinScoreDial overlay. POI markers use `poi-marker-icon` with a smaller, subtler style (simple colored dot matching their POI legend category). This makes apartment listings visually dominant on the map.
+
 ## Risks / Trade-offs
 
 - **dblclick behavior change**: Double-click now fires `click` first → brief selection of the previous apartment before opening details. Mitigation: Accept as expected Leaflet behavior; the 1-frame selection flash is standard map UX.

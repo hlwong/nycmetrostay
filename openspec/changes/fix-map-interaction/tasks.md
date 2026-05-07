@@ -22,7 +22,14 @@
 - [ ] 4.2 In `PinScoreDial.tsx`, accept optional `selected: boolean` prop (default false). When true, render with a highlight ring, larger size, or distinct border.
 - [ ] 4.3 Verify deselecting (empty-space click) clears the highlight.
 
-## 5. Baseline tests — MapViewport existing behavior
+## 5. POI marker visual differentiation (N2)
+
+- [ ] 5.1 In `MapViewport.tsx`, assign a distinct CSS class to apartment pin DIV icons (e.g., `apartment-pin-icon`) separate from POI markers (`poi-marker-icon`).
+- [ ] 5.2 Style apartment pins: larger size (~32px), distinct border-color, with PinScoreDial score overlay.
+- [ ] 5.3 Style POI markers: smaller size (~16px), simple colored dot matching POI legend category color.
+- [ ] 5.4 Verify at zoom ~15: apartment pins are visually dominant and distinguishable from the sea of POI dots.
+
+## 6. Baseline tests — MapViewport existing behavior
 
 - [ ] 5.1 Create `frontend-v2/src/components/map/MapViewport.test.tsx` with Leaflet mocked.
 - [ ] 5.2 Baseline: renders map container, OSM tile layer mocked.
@@ -59,6 +66,7 @@
 - [ ] 8.3 Test PinScoreDial renders with `selected={false}` using default style.
 - [ ] 8.4 Test compare toggle logic: add button → remove button → add button cycle.
 - [ ] 8.5 Test toast fires on compare add and remove from popup.
+- [ ] 8.6 Test POI markers and apartment pins use distinct CSS classes/marker styles.
 
 ## 9. Verification
 

@@ -9,6 +9,7 @@ The DataTable currently renders as an absolutely-positioned overlay on top of th
 - The collapse/expand toggle becomes a panel width toggle: collapsed → table hides to sidebar-width summary; expanded → full-width split.
 - Remove the absolutely-positioned overlay CSS from the table container.
 - The map auto-resizes to fill available space when the table panel width changes.
+- Constrain sidebar container width (currently 1425px — far wider than expected ~280-320px) with `max-w-80` or equivalent CSS constraint.
 
 ## Capabilities
 

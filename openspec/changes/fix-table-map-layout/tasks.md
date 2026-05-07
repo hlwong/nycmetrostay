@@ -23,7 +23,13 @@
 - [ ] 4.1 Remove fixed height/width constraints from the map container.
 - [ ] 4.2 Ensure Leaflet map calls `invalidateSize()` when the panel width changes (via ResizablePanelGroup resize callback).
 
-## 5. Baseline tests — split layout
+## 5. Constrain sidebar width (N6)
+
+- [ ] 5.1 Add `max-w-80` (or `max-w-xs`/`max-w-sm`) to the sidebar container in `app-sidebar.tsx` to constrain it to ~320px.
+- [ ] 5.2 Verify sidebar width on a 1600px viewport is ≤320px (not 1425px).
+- [ ] 5.3 Verify sidebar content is still scrollable (`overflow-y-auto`) at constrained width.
+
+## 6. Baseline tests — split layout
 
 - [ ] 5.1 Create `frontend-v2/src/App.test.tsx` (update existing): test split view renders table and map simultaneously.
 - [ ] 5.2 Test collapsed state shows summary bar with listing count and compare count.
