@@ -1,6 +1,5 @@
 import { type CSSProperties, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
-
 import { sendTelemetry } from "@/api/client"
 import { ApartmentDataTable } from "@/components/apartment-data-table"
 import { AppSidebar } from "@/components/app-sidebar"
@@ -8,6 +7,7 @@ import { ErrorBoundary } from "@/components/ErrorBoundary"
 import { MapViewport } from "@/components/map/MapViewport"
 import { SectionCards } from "@/components/section-cards"
 import { SiteHeader } from "@/components/site-header"
+import { Button } from "@/components/ui/button"
 import { Collapsible } from "@/components/ui/collapsible"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { AddApartmentSheet } from "@/components/workspace/AddApartmentSheet"
@@ -397,32 +397,59 @@ function App() {
                         {isLoading ? (
                             <LoadingBanner />
                         ) : (
-                            <SectionCards
-                                totalListings={
-                                    workspace.derived.filteredApartments.length
-                                }
-                                medianRent={
-                                    workspace.derived.filteredApartments
-                                        .length > 0
-                                        ? formatRent(
-                                              workspace.derived.medianRent
-                                          )
-                                        : "—"
-                                }
-                                bestScore={
-                                    workspace.derived.filteredApartments
-                                        .length > 0
-                                        ? Math.max(
-                                              ...workspace.derived.filteredApartments.map(
-                                                  a => a.searchFitScore ?? 0
+                            <div className="flex items-center gap-2">
+                                <SectionCards
+                                    totalListings={
+                                        workspace.derived.filteredApartments
+                                            .length
+                                    }
+                                    medianRent={
+                                        workspace.derived.filteredApartments
+                                            .length > 0
+                                            ? formatRent(
+                                                  workspace.derived.medianRent
                                               )
-                                          )
-                                        : 0
-                                }
-                                selectedApartment={
-                                    selectedApartment?.addressInput ?? ""
-                                }
-                            />
+                                            : "—"
+                                    }
+                                    bestScore={
+                                        workspace.derived.filteredApartments
+                                            .length > 0
+                                            ? Math.max(
+                                                  ...workspace.derived.filteredApartments.map(
+                                                      a =>
+                                                          a.finalDecisionScore ??
+                                                          0
+                                                  )
+                                              )
+                                            : 0
+                                    }
+                                    selectedApartment={
+                                        selectedApartment?.addressInput ?? ""
+                                    }
+                                />
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    className="shrink-0"
+                                    disabled={
+                                        normalizedCompareSelectedIds.length ===
+                                        0
+                                    }
+                                    onClick={() => {
+                                        setCompareOpen(true)
+                                        sendTelemetry({
+                                            event_name: "compare_board_opened",
+                                            flow_name: "workspace_interaction",
+                                            outcome: "success",
+                                            context: "surface: header_button"
+                                        }).catch(() => {})
+                                    }}
+                                >
+                                    Compare
+                                    {normalizedCompareSelectedIds.length > 0 &&
+                                        ` (${normalizedCompareSelectedIds.length})`}
+                                </Button>
+                            </div>
                         )}
 
                         <div className="relative min-h-[46rem] flex-1">

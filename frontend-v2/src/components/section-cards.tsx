@@ -31,7 +31,6 @@ export function SectionCards({
                                 {totalListings}
                             </span>
                         </div>
-                        <Badge variant="outline">Live</Badge>
                     </div>
 
                     <Separator
@@ -48,7 +47,6 @@ export function SectionCards({
                                 {medianRent}
                             </span>
                         </div>
-                        <Badge variant="outline">Scan</Badge>
                     </div>
 
                     <Separator
@@ -65,7 +63,6 @@ export function SectionCards({
                                 {bestScore}
                             </span>
                         </div>
-                        <Badge variant="outline">Match</Badge>
                     </div>
 
                     <Separator
@@ -82,7 +79,6 @@ export function SectionCards({
                                 {selectedApartment}
                             </span>
                         </div>
-                        <Badge variant="outline">Focus</Badge>
                     </div>
 
                     <Separator
