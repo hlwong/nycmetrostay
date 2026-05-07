@@ -12,42 +12,46 @@
 ### Every Phase Follows This Loop
 
 ```
-  ┌─────────────────────────────────────────────┐
-  │  1. Implementer reads this prompt for phase  │
-  │     and opens the relevant OpenSpec tasks    │
-  └──────────┬──────────────────────────────────┘
+  ┌──────────────────────────────────────────────┐
+  │  1. Planner reads this prompt + OpenSpec      │
+  └──────────┬───────────────────────────────────┘
              │
              ▼
-  ┌─────────────────────────────────────────────┐
-  │  2. Implementer runs `openspec-apply-change` │
-  │     following the change's tasks.md         │
-  └──────────┬──────────────────────────────────┘
+  ┌──────────────────────────────────────────────┐
+  │  2. Planner runs `openspec-apply-change`      │
+  │     following the change's tasks.md           │
+  └──────────┬───────────────────────────────────┘
              │
              ▼
-  ┌─────────────────────────────────────────────┐
-  │  3. IMPLEMENTER SENDS: Phase complete,       │
-  │     run QA validation                        │
-  └──────────┬──────────────────────────────────┘
+  ┌──────────────────────────────────────────────┐
+  │  3. PLANNER COMMITS + SENDS:                 │
+  │     Commit hash + summary of what changed    │
+  └──────────┬───────────────────────────────────┘
              │
              ▼
-  ┌─────────────────────────────────────────────┐
-  │  4. Tester runs QA tasks in                │
-  │     qa-validation-tasks.md using            │
-  │     Chrome DevTools MCP tools               │
-  └──────────┬──────────────────────────────────┘
+  ┌──────────────────────────────────────────────┐
+  │  4. TESTER REVIEWS CODE: Read the diff,       │
+  │     verify changes match OpenSpec tasks       │
+  └──────────┬───────────────────────────────────┘
              │
              ▼
-  ┌─────────────────────────────────────────────┐
-  │  5. TESTER REPORTS: QA results              │
-  │     (PASS/FAIL per interaction,             │
-  │      screenshots, console errors)           │
-  └──────────┬──────────────────────────────────┘
+  ┌──────────────────────────────────────────────┐
+  │  5. TESTER QA VALIDATION: Run Chrome          │
+  │     DevTools MCP tasks from QA file           │
+  └──────────┬───────────────────────────────────┘
              │
              ▼
-  ┌─────────────────────────────────────────────┐
-  │  6. If FAIL → implementer fixes + retest    │
-  │     If PASS → implementer archives change   │
-  └──────────┬──────────────────────────────────┘
+  ┌──────────────────────────────────────────────┐
+  │  6. TESTER REPORTS: Code review + QA results  │
+  │     (PASS/FAIL per interaction,              │
+  │      screenshots, console errors)            │
+  └──────────┬───────────────────────────────────┘
+             │
+             ▼
+  ┌──────────────────────────────────────────────┐
+  │  7. If FAIL → planner fixes + retest          │
+  │     If PASS → planner archives change         │
+  └──────────┬───────────────────────────────────┘
              │
              ▼
      (Proceed to next phase)
@@ -55,33 +59,37 @@
 
 ### Intercom Commands
 
-### Intercom Commands
+**Planner → Tester (phase complete, paused for code review + QA):**
+```
+intercom({ action: "send", to: "tester", message: "Phase X (<change-name>) complete. Commit: <hash>. Details: <summary of what changed, key files>" })
+```
+After sending, planner **STOPS and waits** (⏸️). No further implementation work until tester responds with both code review AND QA results.
 
-**Planner → Tester (phase complete, paused, awaiting QA):**
+**Tester → planner (code review findings):**
 ```
-intercom({ action: "send", to: "tester", message: "Phase X (<change-name>) complete. Ready for QA validation. Details: <summary of what changed>" })
+intercom({ action: "send", to: "planner", message: "Code review Phase X: <findings — logic correct, naming nits, edge cases>" })
 ```
-After sending, planner **STOPS and waits** (⏸️). No further implementation work until tester responds with QA results.
+Tester reads `git diff <previous-hash>..HEAD` to verify each task's implementation matches the spec. Check for bugs, edge cases, and style/pattern deviations.
 
 **Tester → planner (QA results, planner may proceed):**
 ```
 intercom({ action: "send", to: "planner", message: "QA Phase X results: X/Y PASS, Z FAIL. <link to findings>" })
 ```
-If ALL PASS → planner archives the change, notifies tester, and proceeds to next phase.
-If Z FAIL → planner reads failures, fixes, reruns local checks, and sends a follow-up for retest: "Phase X retest ready after fixing QA-Y, QA-Z." Planner does **NOT** proceed to next phase until all FAILs resolve.
+If ALL PASS on both code review + QA → planner archives the change, notifies tester, and proceeds.
+If Z FAIL → planner fixes, reruns local checks, and sends follow-up for retest. Planner does **NOT** proceed until all FAILs resolve.
 
-**Implementer → Tester (gate check, Phase 2 parallel streams complete):**
+**Planner → Tester (gate check, Phase 2 parallel streams complete):**
 After all three Phase 2 streams are implemented, tested, and committed:
 ```
-intercom({ action: "send", to: "tester", message: "Phase 2 gate check: openspec --all + vitest + tsc --noEmit all pass. All 3 streams (DataTable, Map, Sidebar) implemented and committed. Ready for final QA validation before Phase 3A." })
+intercom({ action: "send", to: "tester", message: "Phase 2 gate check: openspec --all + vitest + tsc --noEmit all pass. All 3 streams (DataTable, Map, Sidebar) implemented and committed. Ready for code review + final QA before Phase 3A." })
 ```
-Implementer **PAUSES** — no Phase 3A work until tester confirms QA passes on all three streams.
+Planner **PAUSES** — no Phase 3A work until tester confirms code review + QA passes on all three streams.
 
-**Tester → planner (escalation — bug found during QA):**
+**Tester → planner (escalation — bug found during code review or QA):**
 ```
-intercom({ action: "ask", to: "planner", message: "BLOCKER: Phase X, QA-Y: <description>. Spec says: <expected>. Actual: <observed>. Need fix before continuing." })
+intercom({ action: "ask", to: "planner", message: "BLOCKER: Phase X, <source: code review / QA-Y>. <description>. Spec says: <expected>. Actual: <observed>. Need fix before continuing." })
 ```
-Use `ask` (blocks) for blockers. Use `send` (fire-and-forget) for major/minor findings. Planner stops work immediately on blocker and reports back when fixed.
+Use `ask` (blocks) for blockers. Use `send` (fire-and-forget) for major/minor findings. Planner stops work immediately and reports back when fixed.
 
 ---
 
@@ -396,26 +404,27 @@ When the tester needs details about a specific interaction or expected behavior:
 
 ## Tester Escalation Protocol
 
-If tester finds a bug during QA validation:
+If tester finds a bug during code review or QA validation:
 
 1. **Determine severity:**
-   - **Blocker:** Bug prevents testing other interactions in this phase → use `ask` to interrupt implementer
+   - **Blocker:** Bug prevents testing other interactions in this phase → use `ask` to interrupt planner
    - **Major:** Valid bug but downstream testing can continue → use `send` with FAIL report
    - **Minor:** Cosmetic issue, low priority → use `send` with note
 
 2. **Format bug report:**
 ```
 BUG: <short description>
+Source: code review / QA-XX
 Spec says: <exact text from spec scenario>
 Actual: <what happened>
 Steps: <how to reproduce>
 Phase: <phase number>, Change: <change name>
-QA task: <QA-XX>
+File: <relevant file path>
 Screenshot: <attached if available>
 Console errors: <list if any>
 ```
 
-3. **Implementer response:**
+3. **Planner response:**
 - Blocker: Stop current work, fix the bug, push fix, notify tester
 - Major: Complete current task batch, then fix
 - Minor: Log as deferred, continue
