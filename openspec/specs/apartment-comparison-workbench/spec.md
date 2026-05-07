@@ -62,6 +62,17 @@ The initial design SHALL prioritize desktop legibility and direct side-by-side c
 - **WHEN** a user views the comparison workbench in a supported desktop browser
 - **THEN** the application presents a dense comparison-oriented layout that keeps multiple apartments visible at the same time
 
+### Requirement: The header SHALL display the best score and a persistent Compare button
+The header section SHALL display the best available decision score, computed as `max(finalDecisionScore)` across visible apartments. A persistent "Compare (N)" button SHALL be available in the header, opening the comparison sheet directly.
+
+#### Scenario: Header shows best final decision score
+- **WHEN** apartments have `finalDecisionScore` values available
+- **THEN** the "Best Score" header metric displays `max(finalDecisionScore)` across all visible apartments
+
+#### Scenario: Header Compare button opens the workbench
+- **WHEN** a user clicks "Compare (N)" in the header
+- **THEN** the comparison workbench opens, pre-populated with the current compare-selected apartments
+
 ### Requirement: The application SHALL support manual apartment review inputs
 The application SHALL allow users to record manual apartment review inputs including:
 - positive tags

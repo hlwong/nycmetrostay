@@ -1,7 +1,7 @@
 ## 1. Fix Best Score field in header (M26, M43)
 
 - [x] 1.1 In `section-cards.tsx`, change the "Best Score" computation from `Math.max(...apartments.map(a => a.searchFitScore))` to use `a.finalDecisionScore`.
-- [ ] 1.2 Verify displayed score matches computed `max(finalDecisionScore)` in the running app.
+- [x] 1.2 Verify displayed score matches computed `max(finalDecisionScore)` in the running app.
 
 ## 2. Create workflow status badge utility (M27)
 
@@ -48,4 +48,4 @@
 - [x] 7.1 Run `cd frontend-v2 && npx vitest run` — all tests pass.
 - [x] 7.2 Run `cd frontend-v2 && npx tsc --noEmit` — clean.
 - [x] 7.3 Run `cd frontend-v2 && npx biome check src/` — no new errors.
-- [ ] 7.4 QA: Verify Best Score correct, status badges colored, header not cluttered, compare button works.
+- [x] 7.4 QA: Verify Best Score correct, status badges colored, header not cluttered, compare button works.
