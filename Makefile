@@ -45,7 +45,7 @@ test-be:      ## Backend tests
 	cd backend && go test ./...
 
 test-fe:      ## Frontend tests
-	cd frontend && npm test
+	cd frontend-v2 && npm test
 
 test: test-be test-fe  ## Run all tests
 
@@ -55,7 +55,7 @@ fmt-be:       ## Format Go code
 	cd backend && gofmt -w .
 
 fmt-fe:       ## Format TypeScript (Biome)
-	cd frontend && npx biome check --write src/
+	cd frontend-v2 && npx biome check --write src/
 
 fmt: fmt-be fmt-fe  ## Format everything
 
