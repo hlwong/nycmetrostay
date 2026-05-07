@@ -40,6 +40,7 @@ import {
 } from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
+    Collapsible,
     CollapsibleContent,
     CollapsibleTrigger
 } from "@/components/ui/collapsible"
@@ -450,222 +451,249 @@ export function ApartmentDataTable({
     })
 
     return (
-        <Card className="flex h-full flex-col overflow-hidden rounded-4xl border-border/80 bg-card shadow-md">
-            <CardHeader
-                className={cn(
-                    "border-b",
-                    dockOpen
-                        ? "flex-row items-start justify-between gap-3 py-3"
-                        : "flex-row items-center justify-between gap-2 py-2"
-                )}
-            >
-                {dockOpen ? (
-                    <>
-                        <div className="space-y-1">
-                            <CardTitle className="text-base">
-                                Datatable
-                            </CardTitle>
-                        </div>
-                        <CardAction className="flex items-center gap-2">
-                            <Badge variant="secondary">
-                                {data.length} listings
-                            </Badge>
-                            <Tooltip>
-                                <TooltipTrigger asChild>
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        disabled={!canCompare}
-                                        onClick={() => {
-                                            if (canCompare) {
-                                                onCompare()
-                                            }
-                                        }}
-                                    >
-                                        Compare checked
-                                    </Button>
-                                </TooltipTrigger>
-                                <TooltipContent side="top">
-                                    {canCompare
-                                        ? "Compare selected apartments"
-                                        : "Select at least 2 apartments to compare"}
-                                </TooltipContent>
-                            </Tooltip>
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                onClick={event =>
-                                    onAddApartment(event.currentTarget)
-                                }
-                            >
-                                <PlusIcon data-icon="inline-start" />
-                                Add
-                            </Button>
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                disabled={!canEditApartment}
-                                onClick={event =>
-                                    onEditApartment(event.currentTarget)
-                                }
-                            >
-                                <PencilSimpleIcon data-icon="inline-start" />
-                                Edit
-                            </Button>
-                            <CollapsibleTrigger asChild>
-                                <Button variant="outline" size="sm">
-                                    <ArrowsInSimpleIcon data-icon="inline-start" />
-                                    Collapse
-                                </Button>
-                            </CollapsibleTrigger>
-                        </CardAction>
-                    </>
-                ) : (
-                    <CollapsibleTrigger asChild>
-                        <div
-                            role="button"
-                            tabIndex={0}
-                            className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-none px-3 py-1.5 text-left hover:bg-muted/30"
-                        >
-                            <div className="flex items-center gap-2">
-                                <CardTitle className="text-sm">
+        <Collapsible open={dockOpen} className="contents">
+            <Card className="flex h-full flex-col overflow-hidden rounded-4xl border-border/80 bg-card shadow-md">
+                <CardHeader
+                    className={cn(
+                        "border-b",
+                        dockOpen
+                            ? "flex-row items-start justify-between gap-3 py-3"
+                            : "flex-row items-center justify-between gap-2 py-2"
+                    )}
+                >
+                    {dockOpen ? (
+                        <>
+                            <div className="space-y-1">
+                                <CardTitle className="text-base">
                                     Datatable
                                 </CardTitle>
+                            </div>
+                            <CardAction className="flex items-center gap-2">
                                 <Badge variant="secondary">
                                     {data.length} listings
                                 </Badge>
-                                <Badge variant="outline" className="text-xs">
-                                    {compareSelectedIds.length}/3 compared
-                                </Badge>
-                            </div>
-                            <Button
-                                variant="ghost"
-                                size="xs"
-                                className="h-6 px-2"
-                            >
-                                <ArrowsOutSimpleIcon data-icon="inline-start" />
-                                Expand
-                            </Button>
-                        </div>
-                    </CollapsibleTrigger>
-                )}
-            </CardHeader>
-
-            <CollapsibleContent>
-                <CardContent className="min-h-0 flex-1 overflow-auto p-0">
-                    <div className="overflow-x-auto px-2 py-4">
-                        <Table className="min-w-full text-sm">
-                            <TableHeader>
-                                {table.getHeaderGroups().map(headerGroup => (
-                                    <TableRow key={headerGroup.id}>
-                                        {headerGroup.headers.map(header => {
-                                            const column = header.column
-                                            const canSort = column.getCanSort()
-                                            return canSort ? (
-                                                <SortHeader
-                                                    key={header.id}
-                                                    column={column}
-                                                >
-                                                    {flexRender(
-                                                        header.column.columnDef
-                                                            .header,
-                                                        header.getContext()
-                                                    )}
-                                                </SortHeader>
-                                            ) : (
-                                                <TableHead key={header.id}>
-                                                    {flexRender(
-                                                        header.column.columnDef
-                                                            .header,
-                                                        header.getContext()
-                                                    )}
-                                                </TableHead>
-                                            )
-                                        })}
-                                    </TableRow>
-                                ))}
-                            </TableHeader>
-                            <TableBody>
-                                {table.getRowModel().rows.map(row => {
-                                    const selected =
-                                        row.original.id === selectedId
-                                    return (
-                                        <TableRow
-                                            key={row.id}
-                                            className={cn(
-                                                "cursor-pointer transition-colors",
-                                                selected
-                                                    ? "bg-muted/30 [&>td]:bg-muted/30"
-                                                    : "hover:bg-muted/20 [&>td]:hover:bg-muted/20"
-                                            )}
-                                            tabIndex={0}
-                                            onClick={() =>
-                                                onSelect(row.original.id)
-                                            }
-                                            onDoubleClick={() =>
-                                                onOpenDetails(row.original.id)
-                                            }
-                                            onKeyDown={e => {
-                                                if (
-                                                    e.key === "Enter" ||
-                                                    e.key === " "
-                                                ) {
-                                                    e.preventDefault()
-                                                    onSelect(row.original.id)
+                                <Tooltip>
+                                    <TooltipTrigger asChild>
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            disabled={!canCompare}
+                                            onClick={() => {
+                                                if (canCompare) {
+                                                    onCompare()
                                                 }
                                             }}
                                         >
-                                            {row.getVisibleCells().map(cell => (
-                                                <TableCell key={cell.id}>
-                                                    {flexRender(
-                                                        cell.column.columnDef
-                                                            .cell,
-                                                        cell.getContext()
-                                                    )}
-                                                </TableCell>
-                                            ))}
-                                        </TableRow>
-                                    )
-                                })}
-                            </TableBody>
-                        </Table>
-                    </div>
-                </CardContent>
-
-                <CardFooter className="border-t px-4 py-3">
-                    <div className="flex w-full items-center justify-between gap-3 text-muted-foreground text-sm">
-                        <div className="flex items-center gap-2">
-                            <Badge variant="outline">
-                                {compareSelectedIds.length}/3 compared
-                            </Badge>
-                        </div>
-                        <div className="flex items-center gap-2">
-                            <div className="flex items-center gap-1 text-xs">
+                                            Compare checked
+                                        </Button>
+                                    </TooltipTrigger>
+                                    <TooltipContent side="top">
+                                        {canCompare
+                                            ? "Compare selected apartments"
+                                            : "Select at least 2 apartments to compare"}
+                                    </TooltipContent>
+                                </Tooltip>
                                 <Button
                                     variant="outline"
                                     size="sm"
-                                    disabled={!table.getCanPreviousPage()}
-                                    onClick={() => table.previousPage()}
+                                    onClick={event =>
+                                        onAddApartment(event.currentTarget)
+                                    }
                                 >
-                                    Previous
+                                    <PlusIcon data-icon="inline-start" />
+                                    Add
                                 </Button>
-                                <span className="px-2 tabular-nums">
-                                    {table.getState().pagination.pageIndex + 1}/
-                                    {table.getPageCount()}
-                                </span>
                                 <Button
                                     variant="outline"
                                     size="sm"
-                                    disabled={!table.getCanNextPage()}
-                                    onClick={() => table.nextPage()}
+                                    disabled={!canEditApartment}
+                                    onClick={event =>
+                                        onEditApartment(event.currentTarget)
+                                    }
                                 >
-                                    Next
+                                    <PencilSimpleIcon data-icon="inline-start" />
+                                    Edit
+                                </Button>
+                                <CollapsibleTrigger asChild>
+                                    <Button variant="outline" size="sm">
+                                        <ArrowsInSimpleIcon data-icon="inline-start" />
+                                        Collapse
+                                    </Button>
+                                </CollapsibleTrigger>
+                            </CardAction>
+                        </>
+                    ) : (
+                        <CollapsibleTrigger asChild>
+                            <div
+                                role="button"
+                                tabIndex={0}
+                                className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-none px-3 py-1.5 text-left hover:bg-muted/30"
+                            >
+                                <div className="flex items-center gap-2">
+                                    <CardTitle className="text-sm">
+                                        Datatable
+                                    </CardTitle>
+                                    <Badge variant="secondary">
+                                        {data.length} listings
+                                    </Badge>
+                                    <Badge
+                                        variant="outline"
+                                        className="text-xs"
+                                    >
+                                        {compareSelectedIds.length}/3 compared
+                                    </Badge>
+                                </div>
+                                <Button
+                                    variant="ghost"
+                                    size="xs"
+                                    className="h-6 px-2"
+                                >
+                                    <ArrowsOutSimpleIcon data-icon="inline-start" />
+                                    Expand
                                 </Button>
                             </div>
+                        </CollapsibleTrigger>
+                    )}
+                </CardHeader>
+
+                <CollapsibleContent>
+                    <CardContent className="min-h-0 flex-1 overflow-auto p-0">
+                        <div className="overflow-x-auto px-2 py-4">
+                            <Table className="min-w-full text-sm">
+                                <TableHeader>
+                                    {table
+                                        .getHeaderGroups()
+                                        .map(headerGroup => (
+                                            <TableRow key={headerGroup.id}>
+                                                {headerGroup.headers.map(
+                                                    header => {
+                                                        const column =
+                                                            header.column
+                                                        const canSort =
+                                                            column.getCanSort()
+                                                        return canSort ? (
+                                                            <SortHeader
+                                                                key={header.id}
+                                                                column={column}
+                                                            >
+                                                                {flexRender(
+                                                                    header
+                                                                        .column
+                                                                        .columnDef
+                                                                        .header,
+                                                                    header.getContext()
+                                                                )}
+                                                            </SortHeader>
+                                                        ) : (
+                                                            <TableHead
+                                                                key={header.id}
+                                                            >
+                                                                {flexRender(
+                                                                    header
+                                                                        .column
+                                                                        .columnDef
+                                                                        .header,
+                                                                    header.getContext()
+                                                                )}
+                                                            </TableHead>
+                                                        )
+                                                    }
+                                                )}
+                                            </TableRow>
+                                        ))}
+                                </TableHeader>
+                                <TableBody>
+                                    {table.getRowModel().rows.map(row => {
+                                        const selected =
+                                            row.original.id === selectedId
+                                        return (
+                                            <TableRow
+                                                key={row.id}
+                                                className={cn(
+                                                    "cursor-pointer transition-colors",
+                                                    selected
+                                                        ? "bg-muted/30 [&>td]:bg-muted/30"
+                                                        : "hover:bg-muted/20 [&>td]:hover:bg-muted/20"
+                                                )}
+                                                tabIndex={0}
+                                                onClick={() =>
+                                                    onSelect(row.original.id)
+                                                }
+                                                onDoubleClick={() =>
+                                                    onOpenDetails(
+                                                        row.original.id
+                                                    )
+                                                }
+                                                onKeyDown={e => {
+                                                    if (
+                                                        e.key === "Enter" ||
+                                                        e.key === " "
+                                                    ) {
+                                                        e.preventDefault()
+                                                        onSelect(
+                                                            row.original.id
+                                                        )
+                                                    }
+                                                }}
+                                            >
+                                                {row
+                                                    .getVisibleCells()
+                                                    .map(cell => (
+                                                        <TableCell
+                                                            key={cell.id}
+                                                        >
+                                                            {flexRender(
+                                                                cell.column
+                                                                    .columnDef
+                                                                    .cell,
+                                                                cell.getContext()
+                                                            )}
+                                                        </TableCell>
+                                                    ))}
+                                            </TableRow>
+                                        )
+                                    })}
+                                </TableBody>
+                            </Table>
                         </div>
-                    </div>
-                </CardFooter>
-            </CollapsibleContent>
-        </Card>
+                    </CardContent>
+
+                    <CardFooter className="border-t px-4 py-3">
+                        <div className="flex w-full items-center justify-between gap-3 text-muted-foreground text-sm">
+                            <div className="flex items-center gap-2">
+                                <Badge variant="outline">
+                                    {compareSelectedIds.length}/3 compared
+                                </Badge>
+                            </div>
+                            <div className="flex items-center gap-2">
+                                <div className="flex items-center gap-1 text-xs">
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={!table.getCanPreviousPage()}
+                                        onClick={() => table.previousPage()}
+                                    >
+                                        Previous
+                                    </Button>
+                                    <span className="px-2 tabular-nums">
+                                        {table.getState().pagination.pageIndex +
+                                            1}
+                                        /{table.getPageCount()}
+                                    </span>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={!table.getCanNextPage()}
+                                        onClick={() => table.nextPage()}
+                                    >
+                                        Next
+                                    </Button>
+                                </div>
+                            </div>
+                        </div>
+                    </CardFooter>
+                </CollapsibleContent>
+            </Card>
+        </Collapsible>
     )
 }

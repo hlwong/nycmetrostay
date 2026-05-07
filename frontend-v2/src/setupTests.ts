@@ -256,7 +256,27 @@ vi.mock("@/components/ui/map", async () => {
                 { "data-testid": "map-ui-tooltip" },
                 children
             ),
-        MapEmptySpaceHandler: () => null
+        MapEmptySpaceHandler: () => null,
+        MapFullscreenControl: () => null,
+        MapLayers: ({ children }: { children: React.ReactNode }) =>
+            React.createElement(
+                "div",
+                { "data-testid": "map-layers" },
+                children
+            ),
+        MapLayerGroup: ({ children }: { children: React.ReactNode }) =>
+            React.createElement(
+                "div",
+                { "data-testid": "map-layer-group" },
+                children
+            ),
+        MapLayersControl: () => null,
+        MapControlContainer: ({ children }: { children: React.ReactNode }) =>
+            React.createElement(
+                "div",
+                { "data-testid": "map-control-container" },
+                children
+            )
     }
 })
 

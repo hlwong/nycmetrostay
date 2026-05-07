@@ -20,6 +20,11 @@ import {
 } from "@/components/ui/tooltip"
 import {
     Map as MapContainer,
+    MapControlContainer,
+    MapFullscreenControl,
+    MapLayerGroup,
+    MapLayers,
+    MapLayersControl,
     MapMarker,
     MapMarkerClusterGroup,
     MapPolyline,
@@ -134,7 +139,7 @@ type MapViewportProps = {
     apartments: Apartment[]
     onSelectApartment: (id: number | null) => void
     pinsVisible: boolean
-    onTogglePins: () => void
+    onTogglePins?: () => void
     onRecenter: () => void
     mapFocusLabel: string
     zoom?: number
@@ -235,7 +240,6 @@ export function MapViewport({
     apartments,
     onSelectApartment,
     pinsVisible,
-    onTogglePins,
     onRecenter,
     mapFocusLabel,
     zoom = 15,
@@ -342,10 +346,7 @@ export function MapViewport({
     }, [apartment, mapDataByApartment])
 
     const shouldShowLegend =
-        pinsVisible &&
-        currentZoom >= 13 &&
-        !!selectedApartmentId &&
-        nearbyPOIs.length > 0
+        currentZoom >= 13 && !!selectedApartmentId && nearbyPOIs.length > 0
     const [showLegend, setShowLegend] = useState(shouldShowLegend)
     useEffect(() => {
         if (shouldShowLegend) {
@@ -386,79 +387,116 @@ export function MapViewport({
         })
     }
 
-    const { transitPOIs, otherPOIs } = useMemo(() => {
-        if (!nearbyPOIs.length) {
-            return { transitPOIs: [], otherPOIs: [] }
+    const categoryGroups = useMemo(() => {
+        const groups: Record<
+            string,
+            { label: string; color: string; pois: POIPoint[] }
+        > = {
+            transit: {
+                label: "Transit",
+                color: getPOIColor("transit"),
+                pois: []
+            },
+            dining: { label: "Dining", color: getPOIColor("dining"), pois: [] },
+            shopping: {
+                label: "Shopping",
+                color: getPOIColor("shopping"),
+                pois: []
+            },
+            parks: { label: "Parks", color: getPOIColor("parks"), pois: [] },
+            healthcare: {
+                label: "Healthcare",
+                color: getPOIColor("healthcare"),
+                pois: []
+            },
+            pharmacy: {
+                label: "Pharmacy",
+                color: getPOIColor("pharmacy"),
+                pois: []
+            }
         }
+
+        if (!nearbyPOIs.length) return groups
 
         const filtered = nearbyPOIs.filter(
             poi => poi.distanceM <= poiRadiusTier
         )
 
-        const transit: POIPoint[] = []
-        const other: POIPoint[] = []
-        const categoryCounts: Record<string, number> = {}
+        const categoryCaps: Record<string, number> = {}
 
         for (const poi of filtered) {
-            const isTransit = poi.type === "transit" || poi.type === "subway"
-            if (isTransit) {
-                transit.push(poi)
+            let cat: string
+            if (poi.type === "transit" || poi.type === "subway") {
+                cat = "transit"
+            } else if (poi.type === "dining" || poi.type === "restaurant") {
+                cat = "dining"
+            } else if (poi.type === "shopping" || poi.type === "supermarket") {
+                cat = "shopping"
+            } else if (poi.type === "parks" || poi.type === "park") {
+                cat = "parks"
+            } else if (poi.type === "healthcare" || poi.type === "hospital") {
+                cat = "healthcare"
+            } else if (poi.type === "pharmacy") {
+                cat = "pharmacy"
             } else {
-                const count = categoryCounts[poi.type] ?? 0
-                if (count < 3) {
-                    other.push(poi)
-                    categoryCounts[poi.type] = count + 1
-                }
+                cat = "dining"
+            }
+
+            const current = categoryCaps[cat] ?? 0
+            if (current < 3 || cat === "transit") {
+                groups[cat].pois.push(poi)
+                categoryCaps[cat] = current + 1
             }
         }
 
-        return { transitPOIs: transit, otherPOIs: other }
+        return groups
     }, [nearbyPOIs, poiRadiusTier])
 
     const poizone = showPOIZone
     const poiShowLabels = currentZoom >= 14
 
-    const poiMarkersMemo = useMemo(() => {
-        if (!pinsVisible || !poizone) return null
+    const poiLayerGroups = useMemo(() => {
+        if (!poizone) return null
 
-        return (
-            <>
-                {transitPOIs.length > 0 && (
-                    <MapMarkerClusterGroup
-                        animateAddingMarkers={true}
-                        spiderfyDistanceMultiplier={1.5}
-                        maxClusterRadius={60}
-                        polygonOptions={{
-                            className:
-                                "fill-foreground/20 stroke-foreground/40 stroke-1"
-                        }}
-                        icon={count => (
-                            <div className="flex size-5 items-center justify-center rounded-full bg-muted-foreground/40 font-semibold text-[10px] text-white shadow-sm ring-1 ring-white/20">
-                                {count}
-                            </div>
-                        )}
-                    >
-                        {transitPOIs.map(poi => (
-                            <POICircleMarker
-                                key={`transit-${poi.osmID}`}
-                                poi={poi}
-                                color={getPOIColor("transit")}
-                                showLabel={poiShowLabels}
-                            />
-                        ))}
-                    </MapMarkerClusterGroup>
-                )}
-
-                {otherPOIs.map(poi => (
+        return Object.entries(categoryGroups)
+            .filter(([, group]) => group.pois.length > 0)
+            .map(([key, group]) => {
+                const isTransit = key === "transit"
+                const markers = group.pois.map(poi => (
                     <POICircleMarker
-                        key={`${poi.type}-${poi.osmID}`}
+                        key={`${key}-${poi.osmID}`}
                         poi={poi}
-                        color={getPOIColor(poi.type)}
+                        color={group.color}
+                        showLabel={poiShowLabels}
                     />
-                ))}
-            </>
-        )
-    }, [pinsVisible, poiShowLabels, transitPOIs, otherPOIs, poizone])
+                ))
+
+                return (
+                    <MapLayerGroup key={key} name={group.label}>
+                        {isTransit ? (
+                            <MapMarkerClusterGroup
+                                animateAddingMarkers={true}
+                                spiderfyDistanceMultiplier={1.5}
+                                maxClusterRadius={60}
+                                polygonOptions={{
+                                    className:
+                                        "fill-foreground/20 stroke-foreground/40 stroke-1"
+                                }}
+                                icon={count => (
+                                    <div className="flex size-5 items-center justify-center rounded-full bg-muted-foreground/40 font-semibold text-[10px] text-white shadow-sm ring-1 ring-white/20">
+                                        {count}
+                                    </div>
+                                )}
+                            >
+                                {markers}
+                            </MapMarkerClusterGroup>
+                        ) : (
+                            markers
+                        )}
+                    </MapLayerGroup>
+                )
+            })
+    }, [categoryGroups, poizone, poiShowLabels])
 
     function handleRecenter() {
         if (!apartment) return
@@ -486,6 +524,7 @@ export function MapViewport({
                 <div className="absolute inset-0 z-10">
                     <MapContainer center={center} zoom={zoom}>
                         <MapTileLayer name="OSM" />
+                        <MapFullscreenControl />
 
                         <MapEmptySpaceHandler
                             onEmptySpaceClick={() => onSelectApartment(null)}
@@ -726,7 +765,22 @@ export function MapViewport({
                                 </MapPopup>
                             )}
 
-                        {poiMarkersMemo}
+                        {poiLayerGroups && (
+                            <MapLayers
+                                defaultTileLayer="OSM"
+                                defaultLayerGroups={[
+                                    "Transit",
+                                    "Dining",
+                                    "Shopping",
+                                    "Parks",
+                                    "Healthcare",
+                                    "Pharmacy"
+                                ]}
+                            >
+                                {poiLayerGroups}
+                                <MapLayersControl position="top-1 right-1" />
+                            </MapLayers>
+                        )}
                         {routePositions && (
                             <MapPolyline
                                 positions={routePositions}
@@ -747,7 +801,7 @@ export function MapViewport({
                 </div>
 
                 {showLegend && (
-                    <div
+                    <MapControlContainer
                         className={`absolute bottom-3 left-3 z-20 transition-opacity duration-300 ${
                             shouldShowLegend
                                 ? "opacity-100"
@@ -755,7 +809,7 @@ export function MapViewport({
                         }`}
                     >
                         <POILegend />
-                    </div>
+                    </MapControlContainer>
                 )}
 
                 <div className="absolute top-3 right-3 z-20 flex gap-1.5">
@@ -765,9 +819,6 @@ export function MapViewport({
                         onClick={handleRecenter}
                     >
                         Recenter
-                    </Button>
-                    <Button variant="outline" size="sm" onClick={onTogglePins}>
-                        {pinsVisible ? "Hide pins" : "Show pins"}
                     </Button>
                 </div>
             </CardContent>

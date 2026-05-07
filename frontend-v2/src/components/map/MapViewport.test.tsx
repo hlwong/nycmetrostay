@@ -38,7 +38,18 @@ vi.mock("@/components/ui/map", () => ({
     MapMarkerClusterGroup: ({ children }: { children: ReactNode }) => (
         <div data-testid="marker-cluster">{children}</div>
     ),
-    MapPolyline: () => null
+    MapPolyline: () => null,
+    MapFullscreenControl: () => null,
+    MapLayers: ({ children }: { children: ReactNode }) => (
+        <div data-testid="map-layers">{children}</div>
+    ),
+    MapLayerGroup: ({ children }: { children: ReactNode }) => (
+        <div data-testid="map-layer-group">{children}</div>
+    ),
+    MapLayersControl: () => null,
+    MapControlContainer: ({ children }: { children: ReactNode }) => (
+        <div data-testid="map-control-container">{children}</div>
+    )
 }))
 
 // Mock PinScoreDial
@@ -125,13 +136,15 @@ describe("MapViewport", () => {
         renderViewport({ mapFocusLabel: "Selected" })
         expect(screen.getByText("Selected")).toBeInTheDocument()
     })
-    it("renders Hide pins when visible", () => {
+    it("renders Recenter button", () => {
         renderViewport({ pinsVisible: true })
-        expect(screen.getByText("Hide pins")).toBeInTheDocument()
+        expect(screen.getByText("Recenter")).toBeInTheDocument()
     })
-    it("renders Show pins when hidden", () => {
-        renderViewport({ pinsVisible: false })
-        expect(screen.getByText("Show pins")).toBeInTheDocument()
+
+    it("does not render Hide pins/Show pins button", () => {
+        renderViewport({ pinsVisible: true })
+        expect(screen.queryByText("Hide pins")).not.toBeInTheDocument()
+        expect(screen.queryByText("Show pins")).not.toBeInTheDocument()
     })
     it("no placeholder text", () => {
         renderViewport()
