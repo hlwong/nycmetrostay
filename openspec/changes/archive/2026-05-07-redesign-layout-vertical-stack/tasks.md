@@ -73,7 +73,7 @@
 
 ## 8. Final Pass
 
-- [ ] 8.1 Run `openspec diff --change redesign-layout-vertical-stack` and verify no spec-implementation drift
-- [ ] 8.2 Run `openspec validate --all` — all 31 validations pass
-- [ ] 8.3 QA validation: Full UX evaluation across all 5 viewport sizes (1024×768, 768×1024, 1280×720, 1920×1080, 1400×900)
-- [ ] 8.4 Commit with Conventional Commit format: `feat(frontend): redesign layout to vertical stack with icon sidebar`
+- [x] 8.1 Run `openspec diff --change redesign-layout-vertical-stack` and verify no spec-implementation drift
+- [x] 8.2 Run `openspec validate --all` — all 32 validations pass
+- [x] 8.3 QA validation: Full UX evaluation across all 5 viewport sizes (1024×768, 768×1024, 1280×720, 1920×1080, 1400×900)
+- [x] 8.4 Commit with Conventional Commit format: `feat(frontend): redesign layout to vertical stack with icon sidebar`
