@@ -573,6 +573,9 @@ function App() {
                                                     )}
                                                     onOpenDetails={openDetails}
                                                     dockOpen={tableDockOpen}
+                                                    onCollapse={() =>
+                                                        setTableDockOpen(false)
+                                                    }
                                                     pagination={
                                                         clampedPagination
                                                     }

@@ -160,6 +160,7 @@ export function ApartmentDataTable({
     canEditApartment,
     onOpenDetails,
     dockOpen,
+    onCollapse,
     pagination,
     onPaginationChange
 }: {
@@ -175,6 +176,7 @@ export function ApartmentDataTable({
     canEditApartment: boolean
     onOpenDetails: (id: number) => void
     dockOpen: boolean
+    onCollapse?: () => void
     pagination?: {
         pageIndex: number
         pageSize: number
@@ -451,7 +453,13 @@ export function ApartmentDataTable({
     })
 
     return (
-        <Collapsible open={dockOpen} className="contents">
+        <Collapsible
+            className="contents"
+            defaultOpen
+            onOpenChange={open => {
+                if (!open) onCollapse?.()
+            }}
+        >
             <Card className="flex h-full flex-col overflow-hidden rounded-4xl border-border/80 bg-card shadow-md">
                 <CardHeader
                     className={cn(
