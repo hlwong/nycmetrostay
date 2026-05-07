@@ -79,3 +79,41 @@ C: Temporal     → Track change over time. Backend snapshots + diff UI.
 
 - **When to revisit**: After v1 is tested with real users and we see if apartment counts grow beyond 4–5
 - **Trigger event**: User complaints about "too many apartments to compare" or "can't see patterns across options"
+
+## Pressure Test Completion
+
+**Discussed**: 2026-05-07
+**Status**: Resolved
+
+### Summary
+
+All 8 pressure test OpenSpec changes implemented, QA-validated, and archived across 4 phases (~277 tasks total). Final state: 31/31 OpenSpec, 172 tests (17 files), tsc clean, all archives in `openspec/changes/archive/2026-05-07-*`.
+
+### Key architectural outcomes
+
+- **ResizablePanelGroup** split view for DataTable+MapViewport (replaced absolute positioning)
+- **getStatusBadgeVariant()** extracted to `src/lib/status-utils.ts` — typed Badge variant union, used across all comparison surfaces
+- **limitCompareSelection()** extracted to `src/utils/compare.ts` — shared compare-set max logic
+- **Best Score fallback**: `finalDecisionScore ?? searchFitScore ?? 0` for apartments without finalDecisionScore
+- **Phase 4 a11y**: tooltips on all interactive surfaces, ⌘K/Esc kbd hints, disabled button classes verified
+
+## Post-Pressure-Test Layout Issues
+
+**Discussed**: 2026-05-07
+**Status**: Deferred
+
+### Why deferred
+
+Both issues are viewport-dependent (1280-1440px laptop widths). The primary desktop experience at 1654px+ is solid. Real-user usage patterns will determine whether these are blockers or edge cases.
+
+### Findings
+
+| # | Issue | Root Cause | Suggested Fix |
+|---|-------|-----------|---------------|
+| 1 | Sidebar filters (Bedrooms, Cost, Amenities, Transit, Exclusions) invisible | ScoringConfigPanel accordion expands to 753px+ with no `max-height` constraint, pushing other sections out of scrollable area | Add `max-height` with `overflow-y-auto` to ScoringConfigPanel, or make sidebar sections scrollable independently |
+| 2 | DataTable squashed at laptop widths | ResizablePanel defaultSize={35} leaves too little width for table columns | Adjust split ratio (e.g., 45/55) or add min-width breakpoints |
+
+### Decision log
+
+- **When to revisit**: If real users report being unable to find sidebar controls, or if the DataTable becomes unusable at common laptop sizes
+- **Trigger event**: Bug report, user feedback, or observed usage at <1440px widths
