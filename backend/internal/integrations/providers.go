@@ -3,6 +3,7 @@ package integrations
 import (
 	"bytes"
 	"context"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -16,6 +17,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/paulmach/osm"
+
 	"nycmetrostay/backend/internal/data"
 	"nycmetrostay/backend/internal/models"
 )
@@ -27,6 +30,40 @@ type Clients struct {
 	openRouteServiceKey string
 	rentCastKey         string
 	rentCastEnabled     bool
+	overpassCache       *providerCache
+	geocodeCache        *providerCache
+}
+
+// --- In-memory cache with TTL ---
+
+type cacheEntry struct {
+	value     any
+	expiresAt time.Time
+}
+
+type providerCache struct {
+	mu    sync.RWMutex
+	items map[string]*cacheEntry
+}
+
+func newProviderCache() *providerCache {
+	return &providerCache{items: make(map[string]*cacheEntry)}
+}
+
+func (c *providerCache) get(key string) (any, bool) {
+	c.mu.RLock()
+	entry, ok := c.items[key]
+	c.mu.RUnlock()
+	if !ok || time.Now().After(entry.expiresAt) {
+		return nil, false
+	}
+	return entry.value, true
+}
+
+func (c *providerCache) set(key string, value any, ttl time.Duration) {
+	c.mu.Lock()
+	c.items[key] = &cacheEntry{value: value, expiresAt: time.Now().Add(ttl)}
+	c.mu.Unlock()
 }
 
 type providerMetricRegistry struct {
@@ -78,12 +115,22 @@ func NewClients(geoapifyKey, googleMapsKey, openRouteServiceKey, rentCastKey str
 
 func NewClientsWithVendorPolicy(geoapifyKey, googleMapsKey, openRouteServiceKey, rentCastKey string, rentCastEnabled bool) *Clients {
 	return &Clients{
-		httpClient:          &http.Client{Timeout: 20 * time.Second},
+		httpClient: &http.Client{
+			Timeout: 20 * time.Second,
+			Transport: &http.Transport{
+				TLSClientConfig: &tls.Config{
+					MinVersion: tls.VersionTLS12,
+				},
+				ForceAttemptHTTP2: false,
+			},
+		},
 		geoapifyKey:         geoapifyKey,
 		googleMapsKey:       googleMapsKey,
 		openRouteServiceKey: openRouteServiceKey,
 		rentCastKey:         rentCastKey,
 		rentCastEnabled:     rentCastEnabled,
+		overpassCache:       newProviderCache(),
+		geocodeCache:        newProviderCache(),
 	}
 }
 
@@ -287,7 +334,13 @@ func (c *Clients) geocode(ctx context.Context, address string) (models.GeocodeRe
 		err = fmt.Errorf("missing address")
 		return models.GeocodeResult{}, err
 	}
+	// Check cache first
+	normalized := strings.TrimSpace(strings.ToLower(address))
 	if c.geoapifyKey != "" {
+		cacheKey := "geoapify:" + normalized
+		if cached, ok := c.geocodeCache.get(cacheKey); ok {
+			return cached.(models.GeocodeResult), nil
+		}
 		query := url.Values{}
 		query.Set("text", address)
 		query.Set("apiKey", c.geoapifyKey)
@@ -304,9 +357,16 @@ func (c *Clients) geocode(ctx context.Context, address string) (models.GeocodeRe
 				} `json:"results"`
 			}
 			if decodeErr := json.NewDecoder(resp.Body).Decode(&payload); decodeErr == nil && len(payload.Results) > 0 {
-				return models.GeocodeResult{Provider: "geoapify", NormalizedAddress: payload.Results[0].Formatted, Latitude: payload.Results[0].Lat, Longitude: payload.Results[0].Lon}, nil
+				result := models.GeocodeResult{Provider: "geoapify", NormalizedAddress: payload.Results[0].Formatted, Latitude: payload.Results[0].Lat, Longitude: payload.Results[0].Lon}
+				c.geocodeCache.set(cacheKey, result, 24*time.Hour)
+				return result, nil
 			}
 		}
+	}
+	// Nominatim fallback with cache
+	nomCacheKey := "nominatim:" + normalized
+	if cached, ok := c.geocodeCache.get(nomCacheKey); ok {
+		return cached.(models.GeocodeResult), nil
 	}
 	query := url.Values{}
 	query.Set("q", address)
@@ -332,7 +392,9 @@ func (c *Clients) geocode(ctx context.Context, address string) (models.GeocodeRe
 		err = fmt.Errorf("no geocode result")
 		return models.GeocodeResult{}, err
 	}
-	return models.GeocodeResult{Provider: "nominatim", NormalizedAddress: payload[0].DisplayName, Latitude: asFloat(payload[0].Lat), Longitude: asFloat(payload[0].Lon)}, nil
+	result := models.GeocodeResult{Provider: "nominatim", NormalizedAddress: payload[0].DisplayName, Latitude: asFloat(payload[0].Lat), Longitude: asFloat(payload[0].Lon)}
+	c.geocodeCache.set(nomCacheKey, result, 24*time.Hour)
+	return result, nil
 }
 
 func (c *Clients) commute(ctx context.Context, store *data.Store, apartment *models.Apartment, prefs models.Scoring) (models.CommuteResult, error) {
@@ -425,25 +487,25 @@ func (c *Clients) commute(ctx context.Context, store *data.Store, apartment *mod
 
 func (c *Clients) subwayScoring(ctx context.Context, store *data.Store, apartment *models.Apartment, lat, lon float64) (models.SubwayScoringResult, error) {
 	query := `[out:json][timeout:20];(node["station"="subway"](around:1800,` + fmt.Sprintf("%f,%f", lat, lon) + `);node["railway"="station"]["subway"="yes"](around:1800,` + fmt.Sprintf("%f,%f", lat, lon) + `););out tags center;`
-	payload, err := c.overpass(ctx, query)
+	elements, err := c.overpass(ctx, query, 1*time.Hour)
 	if err != nil {
 		return models.SubwayScoringResult{}, err
 	}
-	if len(payload.Elements) == 0 {
+	if len(elements) == 0 {
 		return models.SubwayScoringResult{}, fmt.Errorf("no subway stations")
 	}
-	points := collectSubwayPoints(apartment.ID, lat, lon, payload.Elements, retainedPOICategoryLimit)
+	points := collectSubwayPoints(apartment.ID, lat, lon, elements, retainedPOICategoryLimit)
 	if err := persistPOIPoints(ctx, store, apartment.ID, points); err != nil {
 		return models.SubwayScoringResult{}, err
 	}
-	candidates := make([]candidate, 0, len(payload.Elements))
-	for idx, element := range payload.Elements {
+	candidates := make([]candidate, 0, len(elements))
+	for idx, element := range elements {
 		candidates = append(candidates, candidate{
 			Identifier: fmt.Sprintf("subway-%d", idx),
 			Name:       firstNonEmpty(element.Tags["name"], "Subway station"),
-			Latitude:   element.Latitude(),
-			Longitude:  element.Longitude(),
-			Distance:   float64(haversineMinutes(lat, lon, element.Latitude(), element.Longitude())),
+			Latitude:   element.Lat,
+			Longitude:  element.Lon,
+			Distance:   float64(haversineMinutes(lat, lon, element.Lat, element.Lon)),
 			Lines:      parseLines(element.Tags),
 		})
 	}
@@ -484,23 +546,23 @@ func (c *Clients) poiDisplay(ctx context.Context, store *data.Store, apartment *
 		way(around:%d,%f,%f)[sport];
 		way(around:%d,%f,%f)[aeroway];
 	);out tags center;`, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon)
-	payload, err := c.overpass(ctx, query)
+	elements, err := c.overpass(ctx, query, 5*time.Minute)
 	if err != nil {
 		return models.POIDisplayResult{}, err
 	}
 	result := models.POIDisplayResult{Provider: "overpass", RadiusMiles: radius, Counts: map[string]int{}, NearestMinutes: map[string]int{}}
-	for _, element := range payload.Elements {
+	for _, element := range elements {
 		category := classifyPOI(element.Tags)
 		if category == "" {
 			continue
 		}
 		result.Counts[category]++
-		minutes := haversineMinutes(lat, lon, element.Latitude(), element.Longitude())
+		minutes := haversineMinutes(lat, lon, element.Lat, element.Lon)
 		if current, ok := result.NearestMinutes[category]; !ok || minutes < current {
 			result.NearestMinutes[category] = minutes
 		}
 	}
-	points := collectPOIPoints(apartment.ID, lat, lon, payload.Elements, retainedPOICategoryLimit, nil)
+	points := collectPOIPoints(apartment.ID, lat, lon, elements, retainedPOICategoryLimit, nil)
 	if err := persistPOIPoints(ctx, store, apartment.ID, points); err != nil {
 		return models.POIDisplayResult{}, err
 	}
@@ -515,23 +577,23 @@ func (c *Clients) poiScoring(ctx context.Context, lat, lon float64) (models.POIS
 		way(around:%d,%f,%f)[shop];
 		way(around:%d,%f,%f)[amenity];
 	);out tags center;`, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon)
-	payload, err := c.overpass(ctx, query)
+	elements, err := c.overpass(ctx, query, 5*time.Minute)
 	if err != nil {
 		return models.POIScoringResult{}, err
 	}
 	var groceryCandidates []candidate
 	var pharmacyCandidates []candidate
 	essentialsNearbyCount := 0
-	for idx, element := range payload.Elements {
+	for idx, element := range elements {
 		category := classifyPOI(element.Tags)
 		if category != "grocery" && category != "pharmacy" {
 			continue
 		}
-		distance := float64(haversineMinutes(lat, lon, element.Latitude(), element.Longitude()))
+		distance := float64(haversineMinutes(lat, lon, element.Lat, element.Lon))
 		if distance <= (scoringRedundancyRadiusMiles/4.8)*60 {
 			essentialsNearbyCount++
 		}
-		cand := candidate{Identifier: fmt.Sprintf("%s-%d", category, idx), Name: firstNonEmpty(element.Tags["name"], strings.ToUpper(category[:1])+category[1:]), Latitude: element.Latitude(), Longitude: element.Longitude(), Distance: distance}
+		cand := candidate{Identifier: fmt.Sprintf("%s-%d", category, idx), Name: firstNonEmpty(element.Tags["name"], strings.ToUpper(category[:1])+category[1:]), Latitude: element.Lat, Longitude: element.Lon, Distance: distance}
 		if category == "grocery" {
 			groceryCandidates = append(groceryCandidates, cand)
 		} else {
@@ -550,34 +612,14 @@ func (c *Clients) poiScoring(ctx context.Context, lat, lon float64) (models.POIS
 	return models.POIScoringResult{Provider: "route-based", CandidateRadiusMiles: scoringCandidateRadiusMiles, RedundancyRadiusMiles: scoringRedundancyRadiusMiles, GroceryCandidates: toRoutedCandidates(groceryRouted), PharmacyCandidates: toRoutedCandidates(pharmacyRouted), NearestMinutes: nearest, EssentialsNearbyCount: essentialsNearbyCount}, nil
 }
 
-type overpassResponse struct {
-	Elements []overpassElement `json:"elements"`
-}
-type overpassElement struct {
-	ID     int64   `json:"id"`
-	Lat    float64 `json:"lat"`
-	Lon    float64 `json:"lon"`
-	Center *struct {
-		Lat float64 `json:"lat"`
-		Lon float64 `json:"lon"`
-	} `json:"center,omitempty"`
-	Tags map[string]string `json:"tags"`
+type osmElement struct {
+	ID   int64
+	Lat  float64
+	Lon  float64
+	Tags map[string]string
 }
 
-func (e overpassElement) Latitude() float64 {
-	if e.Center != nil {
-		return e.Center.Lat
-	}
-	return e.Lat
-}
-func (e overpassElement) Longitude() float64 {
-	if e.Center != nil {
-		return e.Center.Lon
-	}
-	return e.Lon
-}
-
-func collectPOIPoints(apartmentID int64, lat, lon float64, elements []overpassElement, limit int, categoryFilter func(string) bool) []models.POIPoint {
+func collectPOIPoints(apartmentID int64, lat, lon float64, elements []osmElement, limit int, categoryFilter func(string) bool) []models.POIPoint {
 	grouped := map[string][]models.POIPoint{}
 	for _, element := range elements {
 		category := classifyPOI(element.Tags)
@@ -591,9 +633,9 @@ func collectPOIPoints(apartmentID int64, lat, lon float64, elements []overpassEl
 			ApartmentID: apartmentID,
 			Name:        firstNonEmpty(element.Tags["name"], titleCaseWord(category)),
 			Type:        category,
-			Latitude:    element.Latitude(),
-			Longitude:   element.Longitude(),
-			DistanceM:   distanceMeters(lat, lon, element.Latitude(), element.Longitude()),
+			Latitude:    element.Lat,
+			Longitude:   element.Lon,
+			DistanceM:   distanceMeters(lat, lon, element.Lat, element.Lon),
 			OSMID:       element.ID,
 		}
 		grouped[category] = append(grouped[category], point)
@@ -630,16 +672,16 @@ func persistPOIPoints(ctx context.Context, store *data.Store, apartmentID int64,
 	return store.InsertPOIPoints(ctx, apartmentID, points)
 }
 
-func collectSubwayPoints(apartmentID int64, lat, lon float64, elements []overpassElement, limit int) []models.POIPoint {
+func collectSubwayPoints(apartmentID int64, lat, lon float64, elements []osmElement, limit int) []models.POIPoint {
 	points := make([]models.POIPoint, 0, len(elements))
 	for _, element := range elements {
 		points = append(points, models.POIPoint{
 			ApartmentID: apartmentID,
 			Name:        firstNonEmpty(element.Tags["name"], "Subway station"),
 			Type:        "subway",
-			Latitude:    element.Latitude(),
-			Longitude:   element.Longitude(),
-			DistanceM:   distanceMeters(lat, lon, element.Latitude(), element.Longitude()),
+			Latitude:    element.Lat,
+			Longitude:   element.Lon,
+			DistanceM:   distanceMeters(lat, lon, element.Lat, element.Lon),
 			OSMID:       element.ID,
 		})
 	}
@@ -655,37 +697,89 @@ func collectSubwayPoints(apartmentID int64, lat, lon float64, elements []overpas
 	return points
 }
 
-func (c *Clients) overpass(ctx context.Context, query string) (overpassResponse, error) {
+func (c *Clients) overpass(ctx context.Context, query string, ttl time.Duration) ([]osmElement, error) {
+	// Check cache first
+	if cached, ok := c.overpassCache.get(query); ok {
+		return cached.([]osmElement), nil
+	}
+
 	start := time.Now()
 	var err error
 	defer func() { observeProvider(ctx, "overpass", "query", start, err) }()
+
 	requestBody := "data=" + url.QueryEscape(query)
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "https://overpass-api.de/api/interpreter", bytes.NewBufferString(requestBody))
-	if err != nil {
-		return overpassResponse{}, err
+	req, reqErr := http.NewRequestWithContext(ctx, http.MethodPost, "https://overpass-api.de/api/interpreter", bytes.NewBufferString(requestBody))
+	if reqErr != nil {
+		err = reqErr
+		return nil, err
 	}
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/136.0.0.0 Safari/537.36")
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return overpassResponse{}, err
+	req.Header.Set("User-Agent", "NYCMetroStay/0.1")
+	resp, doErr := c.httpClient.Do(req)
+	if doErr != nil {
+		err = doErr
+		return nil, err
 	}
 	defer resp.Body.Close()
-	body, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return overpassResponse{}, err
+	body, readErr := io.ReadAll(resp.Body)
+	if readErr != nil {
+		err = readErr
+		return nil, err
 	}
 	if resp.StatusCode >= 300 {
 		err = fmt.Errorf("overpass status %d", resp.StatusCode)
-		return overpassResponse{}, err
+		return nil, err
 	}
-	var payload overpassResponse
-	if unmarshalErr := json.Unmarshal(body, &payload); unmarshalErr != nil {
+
+	// Parse with paulmach/osm
+	var osmData osm.OSM
+	if unmarshalErr := json.Unmarshal(body, &osmData); unmarshalErr != nil {
 		err = unmarshalErr
-		return overpassResponse{}, err
+		return nil, err
 	}
-	return payload, nil
+
+	// Convert osm types to flat element slice for callers
+	elements := make([]osmElement, 0, len(osmData.Nodes)+len(osmData.Ways))
+	for _, n := range osmData.Nodes {
+		elements = append(elements, osmElement{
+			ID:   int64(n.ID),
+			Lat:  n.Lat,
+			Lon:  n.Lon,
+			Tags: n.Tags.Map(),
+		})
+	}
+	// Extract way centers from raw JSON (osm.Way doesn't carry center)
+	type rawElement struct {
+		Center *struct {
+			Lat float64 `json:"lat"`
+			Lon float64 `json:"lon"`
+		} `json:"center,omitempty"`
+		Tags map[string]string `json:"tags"`
+	}
+	var raw struct {
+		Elements []struct {
+			Type string `json:"type"`
+			ID   int64  `json:"id"`
+			rawElement
+		} `json:"elements"`
+	}
+	if rawErr := json.Unmarshal(body, &raw); rawErr == nil {
+		for _, e := range raw.Elements {
+			if e.Type == "way" && e.Center != nil {
+				elements = append(elements, osmElement{
+					ID:   e.ID,
+					Lat:  e.Center.Lat,
+					Lon:  e.Center.Lon,
+					Tags: e.Tags,
+				})
+			}
+		}
+	}
+
+	// Cache the result
+	c.overpassCache.set(query, elements, ttl)
+
+	return elements, nil
 }
 
 func classifyPOI(tags map[string]string) string {

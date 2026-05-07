@@ -64,9 +64,9 @@ func TestClassifyPOISeparatesCoffeeAndBar(t *testing.T) {
 }
 
 func TestCollectPOIPointsCapsEachCategory(t *testing.T) {
-	elements := make([]overpassElement, 0, 9)
+	elements := make([]osmElement, 0, 9)
 	for i := 0; i < 5; i++ {
-		elements = append(elements, overpassElement{
+		elements = append(elements, osmElement{
 			ID:  int64(i + 1),
 			Lat: 40.0 + float64(i)*0.001,
 			Lon: -73.0,
@@ -77,7 +77,7 @@ func TestCollectPOIPointsCapsEachCategory(t *testing.T) {
 		})
 	}
 	for i := 0; i < 4; i++ {
-		elements = append(elements, overpassElement{
+		elements = append(elements, osmElement{
 			ID:  int64(100 + i),
 			Lat: 40.1 + float64(i)*0.001,
 			Lon: -73.01,
@@ -116,7 +116,7 @@ func TestCollectPOIPointsCapsEachCategory(t *testing.T) {
 }
 
 func TestCollectSubwayPointsCapsAndSorts(t *testing.T) {
-	elements := []overpassElement{
+	elements := []osmElement{
 		{ID: 3, Lat: 40.01, Lon: -73.0, Tags: map[string]string{"name": "Far"}},
 		{ID: 1, Lat: 40.0001, Lon: -73.0, Tags: map[string]string{"name": "Near"}},
 		{ID: 2, Lat: 40.005, Lon: -73.0, Tags: map[string]string{"name": "Middle"}},
