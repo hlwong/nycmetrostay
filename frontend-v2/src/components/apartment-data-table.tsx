@@ -553,8 +553,8 @@ export function ApartmentDataTable({
 
             <CollapsibleContent>
                 <CardContent className="min-h-0 flex-1 overflow-auto p-0">
-                    <div className="px-2 py-4">
-                        <Table className="w-full text-sm">
+                    <div className="overflow-x-auto px-2 py-4">
+                        <Table className="min-w-full text-sm">
                             <TableHeader>
                                 {table.getHeaderGroups().map(headerGroup => (
                                     <TableRow key={headerGroup.id}>
