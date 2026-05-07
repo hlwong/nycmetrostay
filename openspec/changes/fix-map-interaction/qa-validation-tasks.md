@@ -114,3 +114,30 @@
   Expected: All pins in default state after deselect
   Actual: _(filled during execution)_
   Verdict: PASS / FAIL
+
+### QA-09: POI vs apartment pins use distinct icon classes (N2)
+  Source: design.md → D4 — "Assign distinct CSS classes to POI vs apartment marker div icons"
+  Interaction type: visual + DOM inspection
+  MCP tools: take_snapshot, evaluate_script
+  Steps:
+    1. Navigate to localhost:5173
+    2. take_snapshot → find all icon elements in map container
+    3. evaluate_script → inspect className on each `.leaflet-div-icon` element
+    4. Verify two distinct class sets exist: `apartment-pin-icon` on apartment markers and `poi-marker-icon` on POI markers
+  Expected: Apartment pins have CSS class `apartment-pin-icon`. POI markers have CSS class `poi-marker-icon`. They are visually distinct (different color, shape, or size).
+  Actual: _(filled during execution)_
+  Verdict: PASS / FAIL
+
+### QA-10: Compare set max limit enforced from map popup (N4)
+  Source: specs/map-viewport-interaction/spec.md — "Add to compare from popup"
+  Interaction type: click
+  MCP tools: click, evaluate_script, take_snapshot
+  Steps:
+    1. Click 3 different apartment pins → for each, click "+ Compare" to fill compare set
+    2. Click a 4th apartment pin → verify popup shows compare set is full
+    3. Click "+ Compare" on the 4th apartment → verify it does NOT add (set stays at 3)
+    4. evaluate_script → read compare count
+    5. Verify compare count stays at 3 (not 4)
+  Expected: Compare set cannot exceed 3 items, even when triggered from map popup
+  Actual: _(filled during execution)_
+  Verdict: PASS / FAIL

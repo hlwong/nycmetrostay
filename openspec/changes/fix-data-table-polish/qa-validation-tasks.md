@@ -105,10 +105,37 @@
   Interaction type: click
   MCP tools: take_snapshot, click, evaluate_script
   Steps:
-    1. take_snapshot → locate checkboxes for all rows
+    1. take_snapshot → locate checkboxes for all rows (12 apartments available)
     2. Click 4+ checkboxes in sequence
     3. evaluate_script → read compare count badge
     4. Verify count never shows > 3
   Expected: Compare set maxes at 3 items
+  Actual: _(filled during execution)_
+  Verdict: PASS / FAIL
+
+### QA-09: Keyboard Tab navigation moves through table cells (N5)
+  Source: specs/apartment-data-table/spec.md → "Data table rows SHALL be keyboard-accessible"
+  Interaction type: keyboard
+  MCP tools: take_snapshot, press_key, evaluate_script, take_screenshot
+  Steps:
+    1. Navigate to localhost:5173
+    2. Click into table to focus first row
+    3. press_key Tab → focus moves to next cell/row
+    4. take_snapshot → verify focused element changed
+    5. Repeat Tab 5+ times → verify focus cycles through rows in logical order
+  Expected: Tab key navigates through table cells in logical left-to-right, top-to-bottom order. Focus indicator visible on each cell. No cells trap focus.
+  Actual: _(filled during execution)_
+  Verdict: PASS / FAIL
+
+### QA-10: Escape key closes popup from focused cell (N5)
+  Source: tasks.md → keyboard accessibility tasks
+  Interaction type: keyboard
+  MCP tools: take_snapshot, press_key, evaluate_script
+  Steps:
+    1. Tab to a table cell that opens a popup/action on click
+    2. press_key Enter → open popup (if applicable)
+    3. press_key Escape
+    4. take_snapshot → verify popup closed, focus returns to table
+  Expected: Escape closes any open popup/dialog and returns focus to trigger element
   Actual: _(filled during execution)_
   Verdict: PASS / FAIL
