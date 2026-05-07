@@ -1,4 +1,5 @@
 import polylineDecoder from "@mapbox/polyline"
+import { Compass, MapPin } from "@phosphor-icons/react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useMap, useMapEvents } from "react-leaflet"
 import { toast } from "sonner"
@@ -18,10 +19,14 @@ import {
     MapMarkerClusterGroup,
     MapPolyline,
     MapPopup,
-    MapTileLayer,
-    MapTooltip
+    MapTileLayer
 } from "@/components/ui/map"
 import type { Apartment, MapDataApartment, POIPoint } from "@/types"
+import {
+    buildApartmentMapsUrl,
+    buildCommuteMapsUrl,
+    buildPOIMapsUrl
+} from "@/utils/google-maps-url"
 import { PinScoreDial } from "./PinScoreDial"
 import { POILegend } from "./POILegend"
 
@@ -71,6 +76,20 @@ const POI_COLORS: Record<string, string> = {
     park: "#22c55e",
     healthcare: "#ef4444",
     hospital: "#ef4444"
+}
+
+const CATEGORY_LABELS: Record<string, string> = {
+    transit: "Transit",
+    subway: "Transit",
+    dining: "Dining",
+    restaurant: "Dining",
+    shopping: "Shopping",
+    supermarket: "Shopping",
+    parks: "Parks",
+    park: "Parks",
+    healthcare: "Health",
+    hospital: "Health",
+    pharmacy: "Pharmacy"
 }
 
 function getPOIColor(type: string): string {
@@ -129,9 +148,17 @@ function POICircleMarker({
     color: string
     showLabel?: boolean
 }) {
+    const label =
+        CATEGORY_LABELS[poi.type] ??
+        poi.type.charAt(0).toUpperCase() + poi.type.slice(1)
+    const distance =
+        poi.distanceM < 1000
+            ? `${Math.round(poi.distanceM)}m`
+            : `${(poi.distanceM / 1000).toFixed(1)}km`
+    const mapsUrl = buildPOIMapsUrl(poi)
+
     return (
         <MapMarker
-            pane="overlayPane"
             position={[poi.latitude, poi.longitude]}
             icon={
                 <div className="flex items-center gap-1">
@@ -147,17 +174,33 @@ function POICircleMarker({
                 </div>
             }
         >
-            <MapTooltip side="top" sideOffset={8}>
-                <div className="text-xs">
-                    <span className="font-medium">{poi.name}</span>
-                    <span className="text-muted-foreground">
-                        {" · "}
-                        {poi.distanceM < 1000
-                            ? `${poi.distanceM}m`
-                            : `${(poi.distanceM / 1000).toFixed(1)}km`}
-                    </span>
+            <MapPopup>
+                <div className="min-w-[140px] space-y-1.5">
+                    <div className="flex items-center gap-1.5">
+                        <div
+                            className="size-2.5 shrink-0 rounded-full"
+                            style={{ backgroundColor: color }}
+                        />
+                        <span className="font-medium text-sm leading-none">
+                            {poi.name}
+                        </span>
+                    </div>
+                    <div className="text-muted-foreground text-xs">
+                        {distance} · {label}
+                    </div>
+                    {mapsUrl && (
+                        <a
+                            href={mapsUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 text-blue-600 text-xs hover:text-blue-700 hover:underline"
+                            onClick={e => e.stopPropagation()}
+                        >
+                            View on Google Maps
+                        </a>
+                    )}
                 </div>
-            </MapTooltip>
+            </MapPopup>
         </MapMarker>
     )
 }
@@ -217,13 +260,16 @@ export function MapViewport({
     useEffect(() => {
         let cancelled = false
         fetchMapData()
-            .then(response => {
+            .then(items => {
                 if (cancelled) return
-                const map = new Map(mapDataByApartment)
-                for (const item of response.data) {
-                    map.set(item.id, item)
-                }
-                setMapDataByApartment(map)
+                if (!items || !Array.isArray(items)) return
+                setMapDataByApartment(prev => {
+                    const map = new Map(prev)
+                    for (const item of items) {
+                        map.set(item.id, item)
+                    }
+                    return map
+                })
             })
             .catch(() => {
                 // silently ignore — POI markers won't render
@@ -231,7 +277,7 @@ export function MapViewport({
         return () => {
             cancelled = true
         }
-    }, [mapDataByApartment])
+    }, [])
 
     // Staleness check: re-fetch if POI data > 1 hour old on apartment selection
     useEffect(() => {
@@ -248,11 +294,12 @@ export function MapViewport({
 
         let cancelled = false
         fetchMapData()
-            .then(response => {
+            .then(items => {
                 if (cancelled) return
+                if (!items || !Array.isArray(items)) return
                 setMapDataByApartment(prev => {
                     const map = new Map(prev)
-                    for (const item of response.data) {
+                    for (const item of items) {
                         map.set(item.id, item)
                     }
                     return map
@@ -270,6 +317,8 @@ export function MapViewport({
     const nearbyPOIs: POIPoint[] = apartment
         ? (mapDataByApartment.get(apartment.id)?.poiPoints ?? [])
         : []
+
+    // Route polyline for selected apartment
 
     // Route polyline for selected apartment
     const routePositions = useMemo(() => {
@@ -383,7 +432,7 @@ export function MapViewport({
                     >
                         {transitPOIs.map(poi => (
                             <POICircleMarker
-                                key={`transit-${poi.name}`}
+                                key={`transit-${poi.osmID}`}
                                 poi={poi}
                                 color={getPOIColor("transit")}
                                 showLabel={poiShowLabels}
@@ -394,7 +443,7 @@ export function MapViewport({
 
                 {otherPOIs.map(poi => (
                     <POICircleMarker
-                        key={`${poi.type}-${poi.name}`}
+                        key={`${poi.type}-${poi.osmID}`}
                         poi={poi}
                         color={getPOIColor(poi.type)}
                     />
@@ -624,6 +673,52 @@ export function MapViewport({
                                                 }}
                                             >
                                                 + Compare
+                                            </Button>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 pt-1">
+                                            <Button
+                                                variant="outline"
+                                                size="xs"
+                                                className="h-6 px-2 text-[11px]"
+                                                onClick={() => {
+                                                    const url =
+                                                        buildApartmentMapsUrl(
+                                                            apartment
+                                                        )
+                                                    if (url)
+                                                        window.open(
+                                                            url,
+                                                            "_blank",
+                                                            "noopener,noreferrer"
+                                                        )
+                                                }}
+                                            >
+                                                <MapPin className="mr-1 size-2.5" />
+                                                Maps
+                                            </Button>
+                                            <Button
+                                                variant="outline"
+                                                size="xs"
+                                                className="h-6 px-2 text-[11px]"
+                                                onClick={() => {
+                                                    const url =
+                                                        buildCommuteMapsUrl(
+                                                            apartment
+                                                        )
+                                                    if (url)
+                                                        window.open(
+                                                            url,
+                                                            "_blank",
+                                                            "noopener,noreferrer"
+                                                        )
+                                                    else
+                                                        toast.error(
+                                                            "No commute destination configured."
+                                                        )
+                                                }}
+                                            >
+                                                <Compass className="mr-1 size-2.5" />
+                                                Commute
                                             </Button>
                                         </div>
                                     </div>
