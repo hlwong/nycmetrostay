@@ -31,6 +31,11 @@ import {
 } from "@/components/ui/sidebar"
 import { Slider } from "@/components/ui/slider"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger
+} from "@/components/ui/tooltip"
 import type { BedroomFilter, SortFilter } from "@/types"
 
 export type { BedroomFilter, SortFilter }
@@ -86,8 +91,13 @@ export function AppSidebar({
             <SidebarHeader>
                 <div className="rounded-2xl border border-sidebar-border bg-sidebar-accent/30 p-4">
                     <div className="flex flex-col gap-1">
-                        <div className="font-semibold text-sm">
-                            Apartment Desk
+                        <div className="flex items-center gap-2">
+                            <div className="font-semibold text-sm">
+                                Apartment Desk
+                            </div>
+                            <kbd className="rounded-md border bg-muted px-1.5 font-mono text-[10px] text-muted-foreground">
+                                ⌘K
+                            </kbd>
                         </div>
                         <div className="text-sidebar-foreground/70 text-xs">
                             Filter and score apartments
@@ -113,44 +123,61 @@ export function AppSidebar({
                                 onSearchQueryChange(event.target.value)
                             }
                         />
-                        <Select
-                            value={sort}
-                            onValueChange={value =>
-                                onSortChange(value as SortFilter)
-                            }
-                        >
-                            <SelectTrigger
-                                aria-label="Sort results"
-                                size="sm"
-                                className="w-full"
-                            >
-                                <SelectValue placeholder="Sort results" />
-                            </SelectTrigger>
-                            <SelectContent>
-                                <SelectGroup>
-                                    <SelectLabel>Sort</SelectLabel>
-                                    <SelectItem value="final-score">
-                                        Final Score
-                                    </SelectItem>
-                                    <SelectItem value="search-score">
-                                        Search Score
-                                    </SelectItem>
-                                    <SelectItem value="price-low">
-                                        Price: low to high
-                                    </SelectItem>
-                                    <SelectItem value="price-high">
-                                        Price: high to low
-                                    </SelectItem>
-                                </SelectGroup>
-                            </SelectContent>
-                        </Select>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <Select
+                                    value={sort}
+                                    onValueChange={value =>
+                                        onSortChange(value as SortFilter)
+                                    }
+                                >
+                                    <SelectTrigger
+                                        aria-label="Sort results"
+                                        size="sm"
+                                        className="w-full"
+                                    >
+                                        <SelectValue placeholder="Sort results" />
+                                    </SelectTrigger>
+                                    <SelectContent>
+                                        <SelectGroup>
+                                            <SelectLabel>Sort</SelectLabel>
+                                            <SelectItem value="final-score">
+                                                Final Score
+                                            </SelectItem>
+                                            <SelectItem value="search-score">
+                                                Search Score
+                                            </SelectItem>
+                                            <SelectItem value="price-low">
+                                                Price: low to high
+                                            </SelectItem>
+                                            <SelectItem value="price-high">
+                                                Price: high to low
+                                            </SelectItem>
+                                        </SelectGroup>
+                                    </SelectContent>
+                                </Select>
+                            </TooltipTrigger>
+                            <TooltipContent side="right">
+                                Sort apartments by score, price, or other
+                                dimensions
+                            </TooltipContent>
+                        </Tooltip>
                     </SidebarGroupContent>
                 </SidebarGroup>
 
                 <SidebarSeparator />
 
                 <SidebarGroup>
-                    <SidebarGroupLabel>Core filters</SidebarGroupLabel>
+                    <SidebarGroupLabel>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <span>Core filters</span>
+                            </TooltipTrigger>
+                            <TooltipContent side="right">
+                                Filter apartments by bedrooms and price range
+                            </TooltipContent>
+                        </Tooltip>
+                    </SidebarGroupLabel>
                     <SidebarGroupContent className="grid gap-4">
                         <div className="grid gap-2">
                             <Label className="text-sidebar-foreground/60 text-xs uppercase tracking-wide">
@@ -210,7 +237,14 @@ export function AppSidebar({
 
                 <SidebarGroup>
                     <SidebarGroupLabel className="text-[11px] text-sidebar-foreground/55 uppercase tracking-[0.18em]">
-                        Secondary filters
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <span>Secondary filters</span>
+                            </TooltipTrigger>
+                            <TooltipContent side="right">
+                                Filter by amenities, transit, and exclusions
+                            </TooltipContent>
+                        </Tooltip>
                     </SidebarGroupLabel>
                     <SidebarGroupContent className="grid gap-2">
                         <Accordion
@@ -328,7 +362,14 @@ export function AppSidebar({
 
             <SidebarGroup>
                 <SidebarGroupLabel className="text-[11px] text-sidebar-foreground/55 uppercase tracking-[0.18em]">
-                    Scoring Config
+                    <Tooltip>
+                        <TooltipTrigger asChild>
+                            <span>Scoring Config</span>
+                        </TooltipTrigger>
+                        <TooltipContent side="right">
+                            Adjust scoring weights and commute preferences
+                        </TooltipContent>
+                    </Tooltip>
                 </SidebarGroupLabel>
                 <SidebarGroupContent>
                     <ScoringConfigPanel />

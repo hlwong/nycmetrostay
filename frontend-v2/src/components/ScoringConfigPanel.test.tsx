@@ -1,6 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { ScoringConfigPanel } from "./ScoringConfigPanel"
 
 // mockScoring is defined inside vi.mock factory to avoid hoisting TDZ issue
@@ -40,7 +41,11 @@ describe("ScoringConfigPanel", () => {
 
     it("renders Budget Min/Max spinbuttons with values", async () => {
         const user = userEvent.setup()
-        render(<ScoringConfigPanel />)
+        render(
+            <TooltipProvider>
+                <ScoringConfigPanel />
+            </TooltipProvider>
+        )
 
         // Budget is collapsed by default — expand it first
         await waitFor(() => {
@@ -57,7 +62,11 @@ describe("ScoringConfigPanel", () => {
     })
 
     it("renders Commute Destination input", async () => {
-        render(<ScoringConfigPanel />)
+        render(
+            <TooltipProvider>
+                <ScoringConfigPanel />
+            </TooltipProvider>
+        )
 
         await waitFor(() => {
             const inputs = screen
@@ -68,7 +77,11 @@ describe("ScoringConfigPanel", () => {
     })
 
     it("renders POI Radius spinner", async () => {
-        render(<ScoringConfigPanel />)
+        render(
+            <TooltipProvider>
+                <ScoringConfigPanel />
+            </TooltipProvider>
+        )
 
         await waitFor(() => {
             const inputs = screen
@@ -79,7 +92,11 @@ describe("ScoringConfigPanel", () => {
     })
 
     it("renders Arrive By hour/minute spinners", async () => {
-        render(<ScoringConfigPanel />)
+        render(
+            <TooltipProvider>
+                <ScoringConfigPanel />
+            </TooltipProvider>
+        )
 
         await waitFor(() => {
             const hourInputs = screen
@@ -97,7 +114,11 @@ describe("ScoringConfigPanel", () => {
     })
 
     it("renders loading state initially", () => {
-        render(<ScoringConfigPanel />)
+        render(
+            <TooltipProvider>
+                <ScoringConfigPanel />
+            </TooltipProvider>
+        )
         expect(
             screen.getByText("Loading scoring config...")
         ).toBeInTheDocument()
@@ -106,7 +127,11 @@ describe("ScoringConfigPanel", () => {
     // --- Fix-specific tests ---
 
     it("Feature Importance section is expanded by default", async () => {
-        render(<ScoringConfigPanel />)
+        render(
+            <TooltipProvider>
+                <ScoringConfigPanel />
+            </TooltipProvider>
+        )
 
         await waitFor(() => {
             // AccordionTrigger with Feature Importance should be visible
@@ -115,7 +140,11 @@ describe("ScoringConfigPanel", () => {
     })
 
     it("feature importance labels render as Required/Preferred/Don't Care", async () => {
-        render(<ScoringConfigPanel />)
+        render(
+            <TooltipProvider>
+                <ScoringConfigPanel />
+            </TooltipProvider>
+        )
 
         await waitFor(() => {
             // The Select triggers should contain the label values

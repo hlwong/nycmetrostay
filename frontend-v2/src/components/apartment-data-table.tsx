@@ -26,6 +26,11 @@ import { refreshApartment, refreshBatch } from "@/api/client"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger
+} from "@/components/ui/tooltip"
+import {
     Card,
     CardAction,
     CardContent,
@@ -465,18 +470,27 @@ export function ApartmentDataTable({
                             <Badge variant="secondary">
                                 {data.length} listings
                             </Badge>
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                disabled={!canCompare}
-                                onClick={() => {
-                                    if (canCompare) {
-                                        onCompare()
-                                    }
-                                }}
-                            >
-                                Compare checked
-                            </Button>
+                            <Tooltip>
+                                <TooltipTrigger asChild>
+                                    <Button
+                                        variant="outline"
+                                        size="sm"
+                                        disabled={!canCompare}
+                                        onClick={() => {
+                                            if (canCompare) {
+                                                onCompare()
+                                            }
+                                        }}
+                                    >
+                                        Compare checked
+                                    </Button>
+                                </TooltipTrigger>
+                                <TooltipContent side="top">
+                                    {canCompare
+                                        ? "Compare selected apartments"
+                                        : "Select at least 2 apartments to compare"}
+                                </TooltipContent>
+                            </Tooltip>
                             <Button
                                 variant="outline"
                                 size="sm"

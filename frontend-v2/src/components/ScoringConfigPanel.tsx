@@ -17,6 +17,11 @@ import {
     SelectTrigger,
     SelectValue
 } from "@/components/ui/select"
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger
+} from "@/components/ui/tooltip"
 import type { Importance, Scoring } from "@/types"
 
 function importanceOptions(): Importance[] {
@@ -95,7 +100,14 @@ export function ScoringConfigPanel() {
             <Accordion type="multiple" defaultValue={["feature-importance"]}>
                 <AccordionItem value="budget">
                     <AccordionTrigger className="font-medium text-xs">
-                        Budget
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <span>Budget</span>
+                            </TooltipTrigger>
+                            <TooltipContent side="right">
+                                Monthly rent range for scoring
+                            </TooltipContent>
+                        </Tooltip>
                     </AccordionTrigger>
                     <AccordionContent>
                         <div className="grid grid-cols-2 gap-3 pt-2">

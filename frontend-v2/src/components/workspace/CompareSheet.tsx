@@ -3,6 +3,11 @@ import { getStatusBadgeVariant } from "@/lib/status-utils"
 import { Button } from "@/components/ui/button"
 import { cn } from "@/lib/utils"
 import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger
+} from "@/components/ui/tooltip"
+import {
     Card,
     CardContent,
     CardDescription,
@@ -93,9 +98,20 @@ function ApartmentPanel({
             <CardHeader className="border-b">
                 <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0 space-y-1">
-                        <CardDescription>
-                            {rank === 0 ? "Selected" : `Alternative ${rank}`}
-                        </CardDescription>
+                        <Tooltip>
+                            <TooltipTrigger asChild>
+                                <CardDescription>
+                                    {rank === 0
+                                        ? "Selected"
+                                        : `Alternative ${rank}`}
+                                </CardDescription>
+                            </TooltipTrigger>
+                            <TooltipContent side="top">
+                                {rank === 0
+                                    ? "Your baseline apartment for comparison"
+                                    : "Comparison apartment"}
+                            </TooltipContent>
+                        </Tooltip>
                         <CardTitle className="truncate text-lg">
                             {apartment.addressInput}
                         </CardTitle>
@@ -148,8 +164,17 @@ function ApartmentPanel({
                                             "font-bold ring-1 ring-amber-500/50"
                                     )}
                                 >
-                                    {apartment.finalDecisionScore ??
-                                        apartment.searchFitScore}
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                            <span>
+                                                {apartment.finalDecisionScore ??
+                                                    apartment.searchFitScore}
+                                            </span>
+                                        </TooltipTrigger>
+                                        <TooltipContent side="top">
+                                            Score: final decision value
+                                        </TooltipContent>
+                                    </Tooltip>
                                 </Badge>
                             </div>
                             <Separator />
@@ -316,7 +341,10 @@ export function CompareSheet({
                             size="sm"
                             onClick={() => onOpenChange(false)}
                         >
-                            Close
+                            Close{" "}
+                            <kbd className="ml-1 rounded-md border bg-muted px-1 font-mono text-[10px] text-muted-foreground">
+                                Esc
+                            </kbd>
                         </Button>
                     </div>
                 </DialogFooter>

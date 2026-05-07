@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { Collapsible } from "@/components/ui/collapsible"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { describe, expect, it, vi } from "vitest"
 import type { ComputedBreakdown } from "@/types"
 import { createMockApartment } from "@/test-utils/mockApartment"
@@ -67,23 +68,25 @@ const mockApartments = [
 
 function renderTable(overrides: Record<string, unknown> = {}) {
     return render(
-        <Collapsible open={true}>
-            <ApartmentDataTable
-                data={mockApartments}
-                selectedId={null}
-                compareSelectedIds={[]}
-                onCompareSelectedIdsChange={vi.fn()}
-                onSelect={vi.fn()}
-                onCompare={vi.fn()}
-                canCompare={false}
-                onAddApartment={vi.fn()}
-                onEditApartment={vi.fn()}
-                canEditApartment={false}
-                onOpenDetails={vi.fn()}
-                dockOpen={true}
-                {...overrides}
-            />
-        </Collapsible>
+        <TooltipProvider>
+            <Collapsible open={true}>
+                <ApartmentDataTable
+                    data={mockApartments}
+                    selectedId={null}
+                    compareSelectedIds={[]}
+                    onCompareSelectedIdsChange={vi.fn()}
+                    onSelect={vi.fn()}
+                    onCompare={vi.fn()}
+                    canCompare={false}
+                    onAddApartment={vi.fn()}
+                    onEditApartment={vi.fn()}
+                    canEditApartment={false}
+                    onOpenDetails={vi.fn()}
+                    dockOpen={true}
+                    {...overrides}
+                />
+            </Collapsible>
+        </TooltipProvider>
     )
 }
 

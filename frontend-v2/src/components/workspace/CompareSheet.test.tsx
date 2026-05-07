@@ -2,6 +2,7 @@ import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 import { createMockApartment } from "@/test-utils/mockApartment"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { CompareSheet } from "./CompareSheet"
 
 const apt1 = createMockApartment({
@@ -51,12 +52,14 @@ const apt3 = createMockApartment({
 describe("CompareSheet", () => {
     it("renders title and badges when open with apartments", () => {
         render(
-            <CompareSheet
-                open
-                onOpenChange={vi.fn()}
-                apartments={[apt1, apt2]}
-                onSelectApartment={vi.fn()}
-            />
+            <TooltipProvider>
+                <CompareSheet
+                    open
+                    onOpenChange={vi.fn()}
+                    apartments={[apt1, apt2]}
+                    onSelectApartment={vi.fn()}
+                />
+            </TooltipProvider>
         )
         expect(screen.getByText("Compare apartments")).toBeInTheDocument()
         expect(screen.getByText("2 apartments")).toBeInTheDocument()
@@ -65,12 +68,14 @@ describe("CompareSheet", () => {
 
     it("renders selected label for first apartment", () => {
         render(
-            <CompareSheet
-                open
-                onOpenChange={vi.fn()}
-                apartments={[apt1, apt2]}
-                onSelectApartment={vi.fn()}
-            />
+            <TooltipProvider>
+                <CompareSheet
+                    open
+                    onOpenChange={vi.fn()}
+                    apartments={[apt1, apt2]}
+                    onSelectApartment={vi.fn()}
+                />
+            </TooltipProvider>
         )
         expect(screen.getByText("Selected")).toBeInTheDocument()
         expect(screen.getByText("Alternative 1")).toBeInTheDocument()
@@ -78,24 +83,28 @@ describe("CompareSheet", () => {
 
     it("renders 'Alternative 2' for third apartment", () => {
         render(
-            <CompareSheet
-                open
-                onOpenChange={vi.fn()}
-                apartments={[apt1, apt2, apt3]}
-                onSelectApartment={vi.fn()}
-            />
+            <TooltipProvider>
+                <CompareSheet
+                    open
+                    onOpenChange={vi.fn()}
+                    apartments={[apt1, apt2, apt3]}
+                    onSelectApartment={vi.fn()}
+                />
+            </TooltipProvider>
         )
         expect(screen.getByText("Alternative 2")).toBeInTheDocument()
     })
 
     it("renders apartment details for all compare items", () => {
         render(
-            <CompareSheet
-                open
-                onOpenChange={vi.fn()}
-                apartments={[apt1, apt2]}
-                onSelectApartment={vi.fn()}
-            />
+            <TooltipProvider>
+                <CompareSheet
+                    open
+                    onOpenChange={vi.fn()}
+                    apartments={[apt1, apt2]}
+                    onSelectApartment={vi.fn()}
+                />
+            </TooltipProvider>
         )
         expect(screen.getByText("201 W 72nd St")).toBeInTheDocument()
         expect(screen.getByText("118 Wythe Ave")).toBeInTheDocument()
@@ -105,12 +114,14 @@ describe("CompareSheet", () => {
 
     it("caps at 3 apartments", () => {
         render(
-            <CompareSheet
-                open
-                onOpenChange={vi.fn()}
-                apartments={[apt1, apt2, apt3, apt1]}
-                onSelectApartment={vi.fn()}
-            />
+            <TooltipProvider>
+                <CompareSheet
+                    open
+                    onOpenChange={vi.fn()}
+                    apartments={[apt1, apt2, apt3, apt1]}
+                    onSelectApartment={vi.fn()}
+                />
+            </TooltipProvider>
         )
         expect(screen.getByText("3 apartments")).toBeInTheDocument()
     })
@@ -119,12 +130,14 @@ describe("CompareSheet", () => {
         const onSelect = vi.fn()
         const onOpenChange = vi.fn()
         render(
-            <CompareSheet
-                open
-                onOpenChange={onOpenChange}
-                apartments={[apt2]}
-                onSelectApartment={onSelect}
-            />
+            <TooltipProvider>
+                <CompareSheet
+                    open
+                    onOpenChange={onOpenChange}
+                    apartments={[apt2]}
+                    onSelectApartment={onSelect}
+                />
+            </TooltipProvider>
         )
         const focusButtons = screen.getAllByText("Focus this apartment")
         await userEvent.click(focusButtons[0])
@@ -136,12 +149,14 @@ describe("CompareSheet", () => {
     it("calls onOpenChange(false) when close clicked", async () => {
         const onOpenChange = vi.fn()
         render(
-            <CompareSheet
-                open
-                onOpenChange={onOpenChange}
-                apartments={[apt1]}
-                onSelectApartment={vi.fn()}
-            />
+            <TooltipProvider>
+                <CompareSheet
+                    open
+                    onOpenChange={onOpenChange}
+                    apartments={[apt1]}
+                    onSelectApartment={vi.fn()}
+                />
+            </TooltipProvider>
         )
         await userEvent.click(screen.getByText("Close"))
         expect(onOpenChange).toHaveBeenCalledWith(false)
@@ -149,12 +164,14 @@ describe("CompareSheet", () => {
 
     it("renders features for each apartment", () => {
         render(
-            <CompareSheet
-                open
-                onOpenChange={vi.fn()}
-                apartments={[apt1, apt2]}
-                onSelectApartment={vi.fn()}
-            />
+            <TooltipProvider>
+                <CompareSheet
+                    open
+                    onOpenChange={vi.fn()}
+                    apartments={[apt1, apt2]}
+                    onSelectApartment={vi.fn()}
+                />
+            </TooltipProvider>
         )
         expect(screen.getByText("Doorman")).toBeInTheDocument()
         expect(screen.getByText("Laundry")).toBeInTheDocument()
@@ -164,12 +181,14 @@ describe("CompareSheet", () => {
 
     it("renders score badges for each apartment", () => {
         render(
-            <CompareSheet
-                open
-                onOpenChange={vi.fn()}
-                apartments={[apt1, apt2]}
-                onSelectApartment={vi.fn()}
-            />
+            <TooltipProvider>
+                <CompareSheet
+                    open
+                    onOpenChange={vi.fn()}
+                    apartments={[apt1, apt2]}
+                    onSelectApartment={vi.fn()}
+                />
+            </TooltipProvider>
         )
         expect(screen.getByText("94")).toBeInTheDocument()
         expect(screen.getByText("89")).toBeInTheDocument()

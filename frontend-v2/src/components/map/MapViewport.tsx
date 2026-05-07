@@ -14,6 +14,11 @@ import {
     CardTitle
 } from "@/components/ui/card"
 import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger
+} from "@/components/ui/tooltip"
+import {
     Map as MapContainer,
     MapMarker,
     MapMarkerClusterGroup,
@@ -647,50 +652,75 @@ export function MapViewport({
                                             </Button>
                                         </div>
                                         <div className="flex items-center gap-1.5 pt-1">
-                                            <Button
-                                                variant="outline"
-                                                size="xs"
-                                                className="h-6 px-2 text-[11px]"
-                                                onClick={() => {
-                                                    const url =
-                                                        buildApartmentMapsUrl(
-                                                            apartment
-                                                        )
-                                                    if (url)
-                                                        window.open(
-                                                            url,
-                                                            "_blank",
-                                                            "noopener,noreferrer"
-                                                        )
-                                                }}
-                                            >
-                                                <MapPin className="mr-1 size-2.5" />
-                                                Maps
-                                            </Button>
-                                            <Button
-                                                variant="outline"
-                                                size="xs"
-                                                className="h-6 px-2 text-[11px]"
-                                                onClick={() => {
-                                                    const url =
-                                                        buildCommuteMapsUrl(
-                                                            apartment
-                                                        )
-                                                    if (url)
-                                                        window.open(
-                                                            url,
-                                                            "_blank",
-                                                            "noopener,noreferrer"
-                                                        )
-                                                    else
-                                                        toast.error(
-                                                            "No commute destination configured."
-                                                        )
-                                                }}
-                                            >
-                                                <Compass className="mr-1 size-2.5" />
-                                                Commute
-                                            </Button>
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <Tooltip>
+                                                        <TooltipTrigger asChild>
+                                                            <Button
+                                                                variant="outline"
+                                                                size="xs"
+                                                                className="h-6 px-2 text-[11px]"
+                                                                onClick={() => {
+                                                                    const url =
+                                                                        buildApartmentMapsUrl(
+                                                                            apartment
+                                                                        )
+                                                                    if (url)
+                                                                        window.open(
+                                                                            url,
+                                                                            "_blank",
+                                                                            "noopener,noreferrer"
+                                                                        )
+                                                                }}
+                                                            >
+                                                                <MapPin className="mr-1 size-2.5" />
+                                                                Maps
+                                                            </Button>
+                                                        </TooltipTrigger>
+                                                        <TooltipContent side="top">
+                                                            Get commute
+                                                            directions to
+                                                            configured
+                                                            destination
+                                                        </TooltipContent>
+                                                    </Tooltip>
+                                                </TooltipTrigger>
+                                                <TooltipContent side="top">
+                                                    Open location in Google Maps
+                                                </TooltipContent>
+                                            </Tooltip>
+                                            <Tooltip>
+                                                <TooltipTrigger asChild>
+                                                    <Button
+                                                        variant="outline"
+                                                        size="xs"
+                                                        className="h-6 px-2 text-[11px]"
+                                                        onClick={() => {
+                                                            const url =
+                                                                buildCommuteMapsUrl(
+                                                                    apartment
+                                                                )
+                                                            if (url)
+                                                                window.open(
+                                                                    url,
+                                                                    "_blank",
+                                                                    "noopener,noreferrer"
+                                                                )
+                                                            else
+                                                                toast.error(
+                                                                    "No commute destination configured."
+                                                                )
+                                                        }}
+                                                    >
+                                                        <Compass className="mr-1 size-2.5" />
+                                                        Commute
+                                                    </Button>
+                                                </TooltipTrigger>
+                                                <TooltipContent side="top">
+                                                    Get commute directions to
+                                                    configured destination
+                                                </TooltipContent>
+                                            </Tooltip>
                                         </div>
                                     </div>
                                 </MapPopup>

@@ -410,7 +410,10 @@ export function ApartmentDetailsDialog({
                             size="sm"
                             onClick={() => onOpenChange(false)}
                         >
-                            Close
+                            Close{" "}
+                            <kbd className="ml-1 rounded-md border bg-muted px-1 font-mono text-[10px] text-muted-foreground">
+                                Esc
+                            </kbd>
                         </Button>
                     </div>
                 </DialogFooter>
