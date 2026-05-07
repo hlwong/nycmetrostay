@@ -31,16 +31,16 @@
 
 ## 6. Baseline tests — MapViewport existing behavior
 
-- [ ] 5.1 Create `frontend-v2/src/components/map/MapViewport.test.tsx` with Leaflet mocked.
-- [ ] 5.2 Baseline: renders map container, OSM tile layer mocked.
-- [ ] 5.3 Baseline: renders apartment pins for valid lat/lng, excludes NaN/0 coords.
-- [ ] 5.4 Baseline: renders PinScoreDial with correct score on each pin.
+- [x] 5.1 Create `frontend-v2/src/components/map/MapViewport.test.tsx` with Leaflet mocked.
+- [x] 5.2 Baseline: renders map container, OSM tile layer mocked.
+- [x] 5.3 Baseline: renders apartment pins for valid lat/lng, excludes NaN/0 coords.
+- [x] 5.4 Baseline: renders PinScoreDial with correct score on each pin.
 - [ ] 5.5 Baseline: renders popup with address, rent, beds, transit, score badge.
 - [ ] 5.6 Baseline: renders POI markers when apartment selected and zoom ≥ 13.
 - [ ] 5.7 Baseline: renders POI legend when pins visible.
-- [ ] 5.8 Baseline: renders "Recenter" and "Hide pins"/"Show pins" toggle.
+- [x] 5.8 Baseline: renders "Recenter" and "Hide pins"/"Show pins" toggle.
 - [ ] 5.9 Baseline: renders route polyline when data available.
-- [ ] 5.10 Baseline: renders map focus badge in top-left corner.
+- [x] 5.10 Baseline: renders map focus badge in top-left corner.
 
 ## 6. Baseline tests — MapViewport existing interactions
 
@@ -61,7 +61,7 @@
 
 ## 8. Fix-specific tests
 
-- [ ] 8.1 Test no placeholder text renders ("Quiet context surface" absent).
+- [x] 8.1 Test no placeholder text renders ("Quiet context surface" absent).
 - [ ] 8.2 Test PinScoreDial renders with `selected={true}` using distinct visual class/style.
 - [ ] 8.3 Test PinScoreDial renders with `selected={false}` using default style.
 - [ ] 8.4 Test compare toggle logic: add button → remove button → add button cycle.

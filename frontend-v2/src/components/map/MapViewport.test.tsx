@@ -2,12 +2,12 @@ import { render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import type { ReactNode } from "react"
 
-// Mock leaflet
+// Mock leaflet core
 vi.mock("leaflet", () => ({
     divIcon: () => ({})
 }))
 
-// Mock react-leaflet for sub-components (MapEmptySpaceHandler, MapZoomTracker)
+// Mock react-leaflet hooks
 vi.mock("react-leaflet", () => ({
     useMap: () => ({
         flyTo: vi.fn(),
@@ -23,7 +23,7 @@ vi.mock("react-leaflet", () => ({
     Polyline: () => null
 }))
 
-// Mock the custom map UI components
+// Mock custom map UI components
 vi.mock("@/components/ui/map", () => ({
     Map: ({ children }: { children: ReactNode }) => (
         <div data-testid="map-container">{children}</div>
@@ -66,10 +66,7 @@ function createApartment(overrides: Record<string, unknown> = {}) {
         bathrooms: 1,
         squareFeet: 900,
         searchFitScore: 94,
-        computed: {
-            nearestSubwayMinutes: 4,
-            commuteMinutes: 15
-        },
+        computed: { nearestSubwayMinutes: 4, commuteMinutes: 15 },
         ...overrides
     }
 }
@@ -90,79 +87,59 @@ function renderViewport(overrides: Record<string, unknown> = {}) {
 }
 
 describe("MapViewport", () => {
-    // --- Baseline tests ---
-
     it("renders map container", () => {
         renderViewport()
         expect(screen.getByTestId("map-container")).toBeInTheDocument()
     })
-
     it("renders tile layer", () => {
         renderViewport()
         expect(screen.getByTestId("tile-layer")).toBeInTheDocument()
     })
-
     it("renders apartment pin for valid lat/lng", () => {
         renderViewport({
             apartment: createApartment() as any,
             apartments: [createApartment()]
         })
-        expect(screen.getByTestId("map-container")).toBeInTheDocument()
         expect(screen.getByTestId("pin-score")).toBeInTheDocument()
     })
-
-    it("renders PinScoreDial with correct score on each pin", () => {
+    it("renders PinScoreDial on each pin", () => {
         renderViewport({
             apartment: createApartment() as any,
             apartments: [
-                createApartment({ id: 1, searchFitScore: 94 }),
+                createApartment({ id: 1 }),
                 createApartment({
                     id: 2,
-                    searchFitScore: 82,
                     addressInput: "145 Bergen St",
                     latitude: 40.68,
                     longitude: -73.97
                 })
             ]
         })
-        const scores = screen.getAllByTestId("pin-score")
-        expect(scores.length).toBe(2)
+        expect(screen.getAllByTestId("pin-score").length).toBe(2)
     })
-
-    it("renders 'Recenter' button when apartment selected", () => {
-        renderViewport({
-            apartment: createApartment() as any
-        })
+    it("renders Recenter button when apartment selected", () => {
+        renderViewport({ apartment: createApartment() as any })
         expect(screen.getByText("Recenter")).toBeInTheDocument()
     })
-
     it("renders focus badge", () => {
-        renderViewport({
-            mapFocusLabel: "Selected"
-        })
+        renderViewport({ mapFocusLabel: "Selected" })
         expect(screen.getByText("Selected")).toBeInTheDocument()
     })
-
-    it("renders pin visibility toggle", () => {
+    it("renders Hide pins when visible", () => {
         renderViewport({ pinsVisible: true })
         expect(screen.getByText("Hide pins")).toBeInTheDocument()
     })
-
-    it("renders 'Show pins' when pins hidden", () => {
+    it("renders Show pins when hidden", () => {
         renderViewport({ pinsVisible: false })
         expect(screen.getByText("Show pins")).toBeInTheDocument()
     })
-
-    // --- Fix-specific tests ---
-
-    it("no placeholder text renders ('Quiet context surface' absent)", () => {
+    it("no placeholder text", () => {
         renderViewport()
         expect(
             screen.queryByText(/quiet context surface/i)
         ).not.toBeInTheDocument()
     })
-
-    it("displays 'Interactive map view' description", () => {
+    it("shows Interactive map view", () => {
         renderViewport()
         expect(screen.getByText("Interactive map view")).toBeInTheDocument()
     })
