@@ -390,7 +390,7 @@ function App() {
                     {showError && (
                         <ErrorBanner
                             message={workspace.error}
-                            onDismiss={() => {}}
+                            onDismiss={() => workspace.actions.clearError()}
                         />
                     )}
 

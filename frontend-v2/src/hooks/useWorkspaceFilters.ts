@@ -498,6 +498,10 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
         /* dispatched via App.tsx */
     }, [])
 
+    const clearError = useCallback(() => {
+        setError(undefined)
+    }, [])
+
     return {
         // Lifecycle state (idle | loading | loaded + optional error)
         status,
@@ -535,6 +539,7 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
             saveApartment: saveApartmentAction,
             openAddApartment,
             openEditApartment,
+            clearError,
             saveFilters: () =>
                 saveWorkspaceFilters({
                     searchQuery,

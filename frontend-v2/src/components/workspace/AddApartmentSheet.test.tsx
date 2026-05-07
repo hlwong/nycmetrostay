@@ -95,4 +95,141 @@ describe("AddApartmentSheet", () => {
             )
         })
     })
+
+    it("Listing URL input has placeholder text", () => {
+        render(
+            <AddApartmentSheet
+                open
+                mode="create"
+                apartment={null}
+                existingAddresses={[]}
+                onOpenChange={vi.fn()}
+                onSaveApartment={vi.fn()}
+            />
+        )
+        const listingUrlInput = screen.getByLabelText("Listing URL")
+        expect(listingUrlInput).toHaveAttribute(
+            "placeholder",
+            "https://streeteasy.com/..."
+        )
+    })
+
+    it("Detailed Note textarea has placeholder text", () => {
+        render(
+            <AddApartmentSheet
+                open
+                mode="create"
+                apartment={null}
+                existingAddresses={[]}
+                onOpenChange={vi.fn()}
+                onSaveApartment={vi.fn()}
+            />
+        )
+        const detailedNote = screen.getByLabelText("Detailed Note")
+        expect(detailedNote).toHaveAttribute(
+            "placeholder",
+            expect.stringContaining("Detailed")
+        )
+    })
+
+    it("duplicate address disables submit button", () => {
+        render(
+            <AddApartmentSheet
+                open
+                mode="edit"
+                apartment={mockApt}
+                existingAddresses={[{ id: 2, address: "201 W 72nd St" }]}
+                onOpenChange={vi.fn()}
+                onSaveApartment={vi.fn()}
+            />
+        )
+        const submitButton = screen.getByRole("button", {
+            name: /save changes/i
+        })
+        expect(submitButton).toBeDisabled()
+    })
+
+    it("duplicate error text visible", () => {
+        render(
+            <AddApartmentSheet
+                open
+                mode="edit"
+                apartment={mockApt}
+                existingAddresses={[{ id: 2, address: "201 W 72nd St" }]}
+                onOpenChange={vi.fn()}
+                onSaveApartment={vi.fn()}
+            />
+        )
+        expect(
+            screen.getByText("That address already exists.")
+        ).toBeInTheDocument()
+    })
+
+    it("duplicate error clears when address changes", async () => {
+        const user = userEvent.setup()
+        render(
+            <AddApartmentSheet
+                open
+                mode="edit"
+                apartment={{
+                    ...mockApt,
+                    addressInput: "201 W 72nd St"
+                }}
+                existingAddresses={[{ id: 2, address: "201 W 72nd St" }]}
+                onOpenChange={vi.fn()}
+                onSaveApartment={vi.fn()}
+            />
+        )
+        expect(
+            screen.getByText("That address already exists.")
+        ).toBeInTheDocument()
+
+        const addressInput = screen.getByLabelText("Address")
+        await user.clear(addressInput)
+        await user.type(addressInput, "155 Mercer St")
+
+        expect(
+            screen.queryByText("That address already exists.")
+        ).not.toBeInTheDocument()
+
+        const submitButton = screen.getByRole("button", {
+            name: /save changes/i
+        })
+        expect(submitButton).not.toBeDisabled()
+    })
+
+    it("view mode renders read-only fields", () => {
+        render(
+            <AddApartmentSheet
+                open
+                mode="view"
+                apartment={mockApt}
+                existingAddresses={[]}
+                onOpenChange={vi.fn()}
+                onSaveApartment={vi.fn()}
+            />
+        )
+        expect(screen.getByText("Great building.")).toBeInTheDocument()
+        expect(screen.getByRole("button", { name: "Edit" })).toBeInTheDocument()
+    })
+
+    it("edit mode renders editable fields", () => {
+        render(
+            <AddApartmentSheet
+                open
+                mode="edit"
+                apartment={mockApt}
+                existingAddresses={[]}
+                onOpenChange={vi.fn()}
+                onSaveApartment={vi.fn()}
+            />
+        )
+        const addressInput = screen.getByLabelText(
+            "Address"
+        ) as HTMLInputElement
+        expect(addressInput.value).toBe("201 W 72nd St")
+        expect(
+            screen.getByRole("button", { name: /save changes/i })
+        ).toBeInTheDocument()
+    })
 })

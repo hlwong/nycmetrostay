@@ -14,8 +14,6 @@ export function SiteHeader({ totalListings }: SiteHeaderProps) {
                         {totalListings} listings
                     </div>
                 </div>
-
-                <div className="hidden" />
             </div>
         </header>
     )

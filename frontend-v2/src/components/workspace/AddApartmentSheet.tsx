@@ -363,7 +363,7 @@ function ApartmentEditorForm(props: AddApartmentSheetProps) {
         })
     }, [apartment?.id, draft.addressInput, existingAddresses, mode])
 
-    const canSubmit = draft.addressInput.trim().length > 0
+    const canSubmit = draft.addressInput.trim().length > 0 && !duplicateAddress
 
     return (
         <SheetContent
@@ -729,22 +729,27 @@ export function AddApartmentSheet(props: AddApartmentSheetProps) {
 
     return (
         <Sheet open={open} onOpenChange={props.onOpenChange}>
-            {open ? (
-                internalMode === "view" ? (
-                    <ApartmentViewForm
-                        key={`view-${apartment?.id ?? "new"}`}
-                        {...props}
-                        apartment={apartment}
-                        onEditClick={handleEditClick}
-                    />
-                ) : (
-                    <ApartmentEditorForm
-                        key={`${editorMode}-${apartment?.id ?? "new"}`}
-                        {...props}
-                        mode={editorMode}
-                    />
-                )
-            ) : null}
+            <div
+                key={`content-${internalMode}`}
+                className="fade-in animate-in duration-200"
+            >
+                {open ? (
+                    internalMode === "view" ? (
+                        <ApartmentViewForm
+                            key={`view-${apartment?.id ?? "new"}`}
+                            {...props}
+                            apartment={apartment}
+                            onEditClick={handleEditClick}
+                        />
+                    ) : (
+                        <ApartmentEditorForm
+                            key={`${editorMode}-${apartment?.id ?? "new"}`}
+                            {...props}
+                            mode={editorMode}
+                        />
+                    )
+                ) : null}
+            </div>
         </Sheet>
     )
 }
