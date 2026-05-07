@@ -24,9 +24,9 @@
 
 ## 4. Tooltips — section cards (section-cards.tsx)
 
-- [ ] 4.1 Add tooltip to "Listings" badge: "Number of apartments in the current workspace".
-- [ ] 4.2 Add tooltip to "Median Rent": "Midpoint rent across all listings".
-- [ ] 4.3 Add tooltip to "Selected" field: "Currently selected apartment (click a pin or table row to change)".
+- [x] 4.1 Add tooltip to "Listings" badge: "Number of apartments in the current workspace".
+- [x] 4.2 Add tooltip to "Median Rent": "Midpoint rent across all listings".
+- [x] 4.3 Add tooltip to "Selected" field: "Currently selected apartment (click a pin or table row to change)".
 
 ## 5. Tooltips — CompareSheet (CompareSheet.tsx)
 

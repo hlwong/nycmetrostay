@@ -1,16 +1,19 @@
 import { render, screen } from "@testing-library/react"
 import { describe, expect, it } from "vitest"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { SectionCards } from "./section-cards"
 
 function renderCards(overrides: Record<string, unknown> = {}) {
     return render(
-        <SectionCards
-            totalListings={2}
-            medianRent="$3,950"
-            bestScore={88}
-            selectedApartment="201 W 72nd St"
-            {...overrides}
-        />
+        <TooltipProvider>
+            <SectionCards
+                totalListings={2}
+                medianRent="$3,950"
+                bestScore={88}
+                selectedApartment="201 W 72nd St"
+                {...overrides}
+            />
+        </TooltipProvider>
     )
 }
 

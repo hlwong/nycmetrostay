@@ -2,7 +2,16 @@ import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 import { server } from "@/mocks/server"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import App from "./App"
+
+function renderApp() {
+    return render(
+        <TooltipProvider>
+            <App />
+        </TooltipProvider>
+    )
+}
 
 beforeAll(() => server.listen())
 afterEach(() => server.resetHandlers())
@@ -15,7 +24,7 @@ function getCompareCountText() {
 describe("workspace slide-over", () => {
     it("opens add mode and restores focus on close", async () => {
         const user = userEvent.setup()
-        render(<App />)
+        renderApp()
 
         // Wait for apartments to load
         await screen.findByText(/201 W 72nd St/i)
@@ -40,7 +49,7 @@ describe("workspace slide-over", () => {
 
     it("opens edit mode from selected apartment and preloads values", async () => {
         const user = userEvent.setup()
-        render(<App />)
+        renderApp()
 
         // Wait for apartments to load
         await screen.findByText(/201 W 72nd St/i)
@@ -74,7 +83,7 @@ describe("workspace slide-over", () => {
 
     it("saves a new apartment without disturbing compare state", async () => {
         const user = userEvent.setup()
-        render(<App />)
+        renderApp()
 
         await screen.findByText(/201 W 72nd St/i)
 
@@ -117,7 +126,7 @@ describe("workspace slide-over", () => {
 
     it("saves an edit in place and keeps compare state intact", async () => {
         const user = userEvent.setup()
-        render(<App />)
+        renderApp()
 
         await screen.findByText(/201 W 72nd St/i)
 
