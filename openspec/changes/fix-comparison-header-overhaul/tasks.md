@@ -64,7 +64,15 @@
 - [ ] 9.3 Test status badge uses correct color variant.
 - [ ] 9.4 Test transit info with correct formatting.
 
-## 10. Verification
+## 10. Surface unused data fields in detail dialog (m17, M31)
+
+- [ ] 10.1 In `ApartmentDetailsDialog.tsx` view mode, add a read-only section for `positiveTags` (displayed as green badges) and `warningTags` (displayed as amber badges) if present.
+- [ ] 10.2 Add a read-only section for review ratings (`layoutSpaceRating`, `buildingCommonRating`, `streetNoiseRating`, `valueAfterSeeingRating`) when post-tour data exists. Show as labeled numeric values with description.
+- [ ] 10.3 Add a read-only section for listing source info (`sourceName`, `sourceListingId`) if present.
+- [ ] 10.4 Add a data freshness section showing `displayContextStale` flag: render an amber "Data may be stale" badge when true, or show the most recent refresh timestamp.
+- [ ] 10.5 Add tests in `ApartmentDetailsDialog.test.tsx`: test positiveTags render as badges, warningTags render as badges, review ratings show when present, freshness indicator shows when displayContextStale is true.
+
+## 11. Verification
 
 - [ ] 10.1 Run `cd frontend-v2 && npx vitest run` — all tests pass.
 - [ ] 10.2 Run `cd frontend-v2 && npx tsc --noEmit` — clean.
