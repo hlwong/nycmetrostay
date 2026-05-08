@@ -44,8 +44,8 @@ repos:
             verbose: true
 
           - id: biome-lint
-            name: TypeScript linting (warn only)
-            entry: bash -c 'cd frontend-v2 && npx biome lint src/ || true'
+            name: TypeScript linting
+            entry: bash -c 'cd frontend-v2 && npx biome lint src/ || false'
             language: system
             files: '\.(ts|tsx|js|jsx)$'
             pass_filenames: false
