@@ -1,8 +1,9 @@
-import { XIcon } from "@phosphor-icons/react"
+import { ArrowCounterClockwise, XIcon } from "@phosphor-icons/react"
 import { useMemo, useState } from "react"
+import { toast } from "sonner"
+import { refreshApartment } from "@/api/client"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
@@ -24,6 +25,7 @@ import {
     SheetTitle
 } from "@/components/ui/sheet"
 import { Textarea } from "@/components/ui/textarea"
+import { cn } from "@/lib/utils"
 
 import type {
     Apartment,
@@ -160,12 +162,7 @@ function ApartmentViewForm(
             <SheetHeader className="border-b px-6 py-5">
                 <div className="flex items-start justify-between gap-3">
                     <div className="flex flex-col gap-1">
-                        <div className="flex items-center gap-2">
-                            <SheetTitle>{apartment.addressInput}</SheetTitle>
-                            <Badge variant="secondary">
-                                {formatRent(apartment.rent)}
-                            </Badge>
-                        </div>
+                        <SheetTitle>{apartment.addressInput}</SheetTitle>
                         <SheetDescription>
                             {borough
                                 ? `Read-only details for ${borough}.`
@@ -363,7 +360,27 @@ function ApartmentEditorForm(props: AddApartmentSheetProps) {
         })
     }, [apartment?.id, draft.addressInput, existingAddresses, mode])
 
+    const [refreshing, setRefreshing] = useState(false)
     const canSubmit = draft.addressInput.trim().length > 0 && !duplicateAddress
+
+    async function handleRefresh() {
+        if (!apartment?.id) return
+        setRefreshing(true)
+        try {
+            await refreshApartment(apartment.id, [
+                "vendor",
+                "geocode",
+                "commute",
+                "subway",
+                "poi"
+            ])
+            toast.success("Apartment refreshed")
+        } catch {
+            toast.error("Refresh failed")
+        } finally {
+            setRefreshing(false)
+        }
+    }
 
     return (
         <SheetContent
@@ -386,9 +403,6 @@ function ApartmentEditorForm(props: AddApartmentSheetProps) {
                         </SheetDescription>
                     </div>
                     <div className="flex items-start gap-2">
-                        <Badge variant="secondary">
-                            {mode === "edit" ? "Edit" : "Create"}
-                        </Badge>
                         <SheetClose asChild>
                             <Button
                                 variant="ghost"
@@ -667,6 +681,23 @@ function ApartmentEditorForm(props: AddApartmentSheetProps) {
                 >
                     Cancel
                 </Button>
+                {mode === "edit" && apartment?.id && (
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={refreshing}
+                        className="gap-1"
+                        onClick={handleRefresh}
+                    >
+                        <ArrowCounterClockwise
+                            className={cn(
+                                "size-4",
+                                refreshing && "animate-spin"
+                            )}
+                        />
+                        Refresh
+                    </Button>
+                )}
                 <Button
                     type="button"
                     disabled={!canSubmit}

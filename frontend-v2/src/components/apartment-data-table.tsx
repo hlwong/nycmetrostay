@@ -1,14 +1,10 @@
 import {
-    ArrowCounterClockwise,
     ArrowDown,
-    ArrowsInSimpleIcon,
-    ArrowsOutSimpleIcon,
     ArrowUp,
     CaretUpDown,
     PencilSimpleIcon,
     PlusIcon
 } from "@phosphor-icons/react"
-import { Columns } from "lucide-react"
 import {
     type ColumnDef,
     flexRender,
@@ -21,24 +17,11 @@ import {
     type SortingState,
     useReactTable
 } from "@tanstack/react-table"
+import { Columns } from "lucide-react"
 import { useMemo, useState } from "react"
-import { toast } from "sonner"
-import { refreshApartment, refreshBatch } from "@/api/client"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
-import {
-    Card,
-    CardContent,
-    CardFooter,
-    CardHeader,
-    CardTitle
-} from "@/components/ui/card"
 import { Checkbox } from "@/components/ui/checkbox"
-import {
-    Collapsible,
-    CollapsibleContent,
-    CollapsibleTrigger
-} from "@/components/ui/collapsible"
 import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
@@ -141,7 +124,7 @@ function SortHeader({
                 ) : sorted === "desc" ? (
                     <ArrowDown className="size-3" weight="bold" />
                 ) : (
-                    <CaretUpDown className="size-3 text-muted-foreground/40" />
+                    <CaretUpDown className="size-3 text-muted-foreground/60" />
                 )}
             </div>
         </TableHead>
@@ -160,8 +143,9 @@ export function ApartmentDataTable({
     onEditApartment,
     canEditApartment,
     onOpenDetails,
-    dockOpen,
-    onCollapse,
+    totalListings,
+    medianRent,
+    bestScore,
     pagination,
     onPaginationChange
 }: {
@@ -176,8 +160,9 @@ export function ApartmentDataTable({
     onEditApartment: (trigger?: HTMLElement) => void
     canEditApartment: boolean
     onOpenDetails: (id: number) => void
-    dockOpen: boolean
-    onCollapse?: () => void
+    totalListings: number
+    medianRent: string
+    bestScore: number
     pagination?: {
         pageIndex: number
         pageSize: number
@@ -188,8 +173,6 @@ export function ApartmentDataTable({
     const [columnVisibility, setColumnVisibility] = useState<
         Record<string, boolean>
     >({})
-    const [refreshingIds, setRefreshingIds] = useState<Set<number>>(new Set())
-
     const columns = useMemo<ColumnDef<Apartment>[]>(
         () => [
             {
@@ -252,84 +235,7 @@ export function ApartmentDataTable({
                     )
                 }
             },
-            {
-                id: "actions",
-                header: () => (
-                    <Button
-                        variant="ghost"
-                        size="xs"
-                        className="h-6 w-6 p-0"
-                        title="Refresh all visible"
-                        onClick={async () => {
-                            const ids = data.map(a => a.id)
-                            if (ids.length === 0) return
-                            ids.forEach(id => {
-                                setRefreshingIds(prev => new Set(prev).add(id))
-                            })
-                            try {
-                                await refreshBatch(ids, [
-                                    "vendor",
-                                    "geocode",
-                                    "commute",
-                                    "subway",
-                                    "poi"
-                                ])
-                                toast.success(
-                                    `Refreshed ${ids.length} apartment${ids.length !== 1 ? "s" : ""}`
-                                )
-                            } catch {
-                                toast.error("Batch refresh failed")
-                            } finally {
-                                setRefreshingIds(new Set())
-                            }
-                        }}
-                    >
-                        <ArrowCounterClockwise className="size-3" />
-                    </Button>
-                ),
-                cell: ({ row }) => {
-                    const isRefreshing = refreshingIds.has(row.original.id)
-                    return (
-                        <Button
-                            variant="ghost"
-                            size="xs"
-                            className="h-6 w-6 p-0"
-                            disabled={isRefreshing}
-                            title="Refresh apartment"
-                            onClick={async e => {
-                                e.stopPropagation()
-                                const id = row.original.id
-                                setRefreshingIds(prev => new Set(prev).add(id))
-                                try {
-                                    await refreshApartment(id, [
-                                        "vendor",
-                                        "geocode",
-                                        "commute",
-                                        "subway",
-                                        "poi"
-                                    ])
-                                    toast.success("Apartment refreshed")
-                                } catch {
-                                    toast.error("Refresh failed")
-                                } finally {
-                                    setRefreshingIds(prev => {
-                                        const next = new Set(prev)
-                                        next.delete(id)
-                                        return next
-                                    })
-                                }
-                            }}
-                        >
-                            <ArrowCounterClockwise
-                                className={cn(
-                                    "size-3",
-                                    isRefreshing && "animate-spin"
-                                )}
-                            />
-                        </Button>
-                    )
-                }
-            },
+
             {
                 accessorKey: "addressInput",
                 header: "Apartment",
@@ -344,7 +250,7 @@ export function ApartmentDataTable({
                                 {row.original.addressInput}
                             </div>
                             {borough && (
-                                <div className="text-muted-foreground text-xs">
+                                <div className="text-muted-foreground/70 text-xs">
                                     {borough}
                                 </div>
                             )}
@@ -403,7 +309,7 @@ export function ApartmentDataTable({
                 header: "Transit",
                 enableSorting: false,
                 cell: ({ row }) => (
-                    <span className="whitespace-nowrap text-muted-foreground text-xs">
+                    <span className="whitespace-nowrap text-muted-foreground/70 text-xs">
                         {formatTransit(row.original)}
                     </span>
                 )
@@ -426,13 +332,7 @@ export function ApartmentDataTable({
                 )
             }
         ],
-        [
-            data.length,
-            compareSelectedIds,
-            onCompareSelectedIdsChange,
-            data.map,
-            refreshingIds
-        ]
+        [data.length, compareSelectedIds, onCompareSelectedIdsChange, data.map]
     )
 
     const table = useReactTable({
@@ -459,282 +359,192 @@ export function ApartmentDataTable({
     })
 
     return (
-        <Collapsible
-            className="contents"
-            defaultOpen
-            onOpenChange={open => {
-                if (!open) onCollapse?.()
-            }}
-        >
-            <Card className="flex h-full flex-col overflow-hidden rounded-4xl border-border/80 bg-card shadow-md">
-                <CardHeader
-                    className={cn(
-                        "border-b",
-                        dockOpen
-                            ? "flex-row items-start justify-between gap-3 py-3"
-                            : "flex-row items-center justify-between gap-2 py-2"
-                    )}
-                >
-                    {dockOpen ? (
-                        <div className="flex items-center gap-2">
-                            <CardTitle className="text-base">
-                                Datatable
-                            </CardTitle>
-                            <Badge variant="secondary">
-                                {data.length} listings
-                            </Badge>
-                        </div>
-                    ) : (
-                        <CollapsibleTrigger asChild>
-                            {/* biome-ignore lint/a11y/useSemanticElements: Radix CollapsibleTrigger renders a button; div with button role is intentional for asChild pattern */}
-                            <div
-                                role="button"
-                                tabIndex={0}
-                                className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-none px-3 py-1.5 text-left hover:bg-muted/30"
-                            >
-                                <div className="flex items-center gap-2">
-                                    <CardTitle className="text-sm">
-                                        Datatable
-                                    </CardTitle>
-                                    <Badge variant="secondary">
-                                        {data.length} listings
-                                    </Badge>
-                                    <Badge
-                                        variant="outline"
-                                        className="text-xs"
+        <div className="flex h-full flex-col overflow-hidden">
+            <div className="flex items-center justify-between gap-3 border-b px-4 py-2">
+                <div className="flex items-center gap-2">
+                    <Badge variant="secondary">{totalListings} listings</Badge>
+                    <Badge variant="secondary">Median: {medianRent}</Badge>
+                    <Badge variant="secondary">Best: {bestScore}</Badge>
+                </div>
+                <div className="flex items-center gap-2">
+                    <Badge variant="secondary">
+                        {compareSelectedIds.length}/3 compared
+                    </Badge>
+                    <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                            <Button variant="outline" size="sm">
+                                <Columns className="size-4" />
+                                Columns
+                            </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end" className="w-48">
+                            {table
+                                .getAllColumns()
+                                .filter(
+                                    column =>
+                                        typeof column.accessorFn !==
+                                            "undefined" ||
+                                        column.id === "select" ||
+                                        column.id === "transit"
+                                )
+                                .map(column => (
+                                    <DropdownMenuCheckboxItem
+                                        key={column.id}
+                                        checked={column.getIsVisible()}
+                                        onCheckedChange={value =>
+                                            column.toggleVisibility(!!value)
+                                        }
                                     >
-                                        {compareSelectedIds.length}/3 compared
-                                    </Badge>
-                                </div>
-                                <Button
-                                    variant="ghost"
-                                    size="xs"
-                                    className="h-6 px-2"
-                                >
-                                    <ArrowsOutSimpleIcon data-icon="inline-start" />
-                                    Expand
-                                </Button>
-                            </div>
-                        </CollapsibleTrigger>
-                    )}
-                </CardHeader>
-
-                {dockOpen && (
-                    <div className="flex items-center justify-between gap-3 border-b px-4 py-2">
-                        <Badge variant="outline">
-                            {compareSelectedIds.length}/3 compared
-                        </Badge>
-                        <div className="flex items-center gap-2">
-                            <DropdownMenu>
-                                <DropdownMenuTrigger asChild>
-                                    <Button variant="outline" size="sm">
-                                        <Columns className="size-4" />
-                                        Columns
-                                    </Button>
-                                </DropdownMenuTrigger>
-                                <DropdownMenuContent
-                                    align="end"
-                                    className="w-48"
-                                >
-                                    {table
-                                        .getAllColumns()
-                                        .filter(
-                                            column =>
-                                                typeof column.accessorFn !==
-                                                    "undefined" ||
-                                                column.id === "select" ||
-                                                column.id === "actions" ||
-                                                column.id === "transit"
-                                        )
-                                        .map(column => (
-                                            <DropdownMenuCheckboxItem
-                                                key={column.id}
-                                                checked={column.getIsVisible()}
-                                                onCheckedChange={value =>
-                                                    column.toggleVisibility(
-                                                        !!value
-                                                    )
-                                                }
-                                            >
-                                                {typeof column.columnDef
-                                                    .header === "string"
-                                                    ? column.columnDef.header
-                                                    : column.id === "select"
-                                                      ? "Compare"
-                                                      : column.id === "actions"
-                                                        ? "Actions"
-                                                        : column.id ===
-                                                            "transit"
-                                                          ? "Transit"
-                                                          : column.id}
-                                            </DropdownMenuCheckboxItem>
-                                        ))}
-                                </DropdownMenuContent>
-                            </DropdownMenu>
-                            <Button
-                                variant="default"
-                                size="sm"
-                                onClick={event =>
-                                    onAddApartment(event.currentTarget)
-                                }
-                            >
-                                <PlusIcon data-icon="inline-start" />
-                                Add
-                            </Button>
-                            <Button
-                                variant="outline"
-                                size="sm"
-                                disabled={!canEditApartment}
-                                onClick={event =>
-                                    onEditApartment(event.currentTarget)
-                                }
-                            >
-                                <PencilSimpleIcon data-icon="inline-start" />
-                                Edit
-                            </Button>
-                            <CollapsibleTrigger asChild>
-                                <Button variant="ghost" size="sm">
-                                    <ArrowsInSimpleIcon data-icon="inline-start" />
-                                    Collapse
-                                </Button>
-                            </CollapsibleTrigger>
-                        </div>
+                                        {typeof column.columnDef.header ===
+                                        "string"
+                                            ? column.columnDef.header
+                                            : column.id === "select"
+                                              ? "Compare"
+                                              : column.id === "transit"
+                                                ? "Transit"
+                                                : column.id}
+                                    </DropdownMenuCheckboxItem>
+                                ))}
+                        </DropdownMenuContent>
+                    </DropdownMenu>
+                    <div className="flex items-center gap-0">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={!_canCompare}
+                            onClick={_event => {
+                                _onCompare()
+                            }}
+                        >
+                            Compare
+                        </Button>
+                        <Button
+                            variant="default"
+                            size="sm"
+                            onClick={event =>
+                                onAddApartment(event.currentTarget)
+                            }
+                        >
+                            <PlusIcon data-icon="inline-start" />
+                            Add
+                        </Button>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={!canEditApartment}
+                            onClick={event =>
+                                onEditApartment(event.currentTarget)
+                            }
+                        >
+                            <PencilSimpleIcon data-icon="inline-start" />
+                            Edit
+                        </Button>
                     </div>
-                )}
-
-                <CollapsibleContent>
-                    <CardContent className="min-h-0 flex-1 overflow-auto p-0">
-                        <div className="overflow-x-auto px-2 py-4">
-                            <Table className="min-w-full text-sm">
-                                <TableHeader>
-                                    {table
-                                        .getHeaderGroups()
-                                        .map(headerGroup => (
-                                            <TableRow key={headerGroup.id}>
-                                                {headerGroup.headers.map(
-                                                    header => {
-                                                        const column =
-                                                            header.column
-                                                        const canSort =
-                                                            column.getCanSort()
-                                                        return canSort ? (
-                                                            <SortHeader
-                                                                key={header.id}
-                                                                column={column}
-                                                            >
-                                                                {flexRender(
-                                                                    header
-                                                                        .column
-                                                                        .columnDef
-                                                                        .header,
-                                                                    header.getContext()
-                                                                )}
-                                                            </SortHeader>
-                                                        ) : (
-                                                            <TableHead
-                                                                key={header.id}
-                                                            >
-                                                                {flexRender(
-                                                                    header
-                                                                        .column
-                                                                        .columnDef
-                                                                        .header,
-                                                                    header.getContext()
-                                                                )}
-                                                            </TableHead>
-                                                        )
-                                                    }
-                                                )}
-                                            </TableRow>
-                                        ))}
-                                </TableHeader>
-                                <TableBody>
-                                    {table.getRowModel().rows.map(row => {
-                                        const selected =
-                                            row.original.id === selectedId
-                                        return (
-                                            <TableRow
-                                                key={row.id}
-                                                className={cn(
-                                                    "cursor-pointer transition-colors",
-                                                    selected
-                                                        ? "bg-muted/30 [&>td]:bg-muted/30"
-                                                        : "hover:bg-muted/20 [&>td]:hover:bg-muted/20"
-                                                )}
-                                                tabIndex={0}
-                                                onClick={() =>
-                                                    onSelect(row.original.id)
-                                                }
-                                                onDoubleClick={() =>
-                                                    onOpenDetails(
-                                                        row.original.id
-                                                    )
-                                                }
-                                                onKeyDown={e => {
-                                                    if (
-                                                        e.key === "Enter" ||
-                                                        e.key === " "
-                                                    ) {
-                                                        e.preventDefault()
-                                                        onSelect(
-                                                            row.original.id
-                                                        )
-                                                    }
-                                                }}
+                </div>
+            </div>
+            <div className="min-h-0 flex-1 overflow-auto">
+                <div className="overflow-x-auto px-2 py-4">
+                    <Table className="min-w-full text-sm">
+                        <TableHeader>
+                            {table.getHeaderGroups().map(headerGroup => (
+                                <TableRow key={headerGroup.id}>
+                                    {headerGroup.headers.map(header => {
+                                        const column = header.column
+                                        const canSort = column.getCanSort()
+                                        return canSort ? (
+                                            <SortHeader
+                                                key={header.id}
+                                                column={column}
                                             >
-                                                {row
-                                                    .getVisibleCells()
-                                                    .map(cell => (
-                                                        <TableCell
-                                                            key={cell.id}
-                                                        >
-                                                            {flexRender(
-                                                                cell.column
-                                                                    .columnDef
-                                                                    .cell,
-                                                                cell.getContext()
-                                                            )}
-                                                        </TableCell>
-                                                    ))}
-                                            </TableRow>
+                                                {flexRender(
+                                                    header.column.columnDef
+                                                        .header,
+                                                    header.getContext()
+                                                )}
+                                            </SortHeader>
+                                        ) : (
+                                            <TableHead key={header.id}>
+                                                {flexRender(
+                                                    header.column.columnDef
+                                                        .header,
+                                                    header.getContext()
+                                                )}
+                                            </TableHead>
                                         )
                                     })}
-                                </TableBody>
-                            </Table>
-                        </div>
-                    </CardContent>
-
-                    <CardFooter className="border-t px-4 py-3">
-                        <div className="flex w-full items-center justify-end gap-3 text-muted-foreground text-sm">
-                            <div className="flex items-center gap-2">
-                                <div className="flex items-center gap-1 text-xs">
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        disabled={!table.getCanPreviousPage()}
-                                        onClick={() => table.previousPage()}
+                                </TableRow>
+                            ))}
+                        </TableHeader>
+                        <TableBody>
+                            {table.getRowModel().rows.map(row => {
+                                const selected = row.original.id === selectedId
+                                return (
+                                    <TableRow
+                                        key={row.id}
+                                        className={cn(
+                                            "cursor-pointer transition-colors",
+                                            selected
+                                                ? "bg-muted/30 [&>td]:bg-muted/30"
+                                                : "hover:bg-muted/20 [&>td]:hover:bg-muted/20"
+                                        )}
+                                        tabIndex={0}
+                                        onClick={() =>
+                                            onSelect(row.original.id)
+                                        }
+                                        onDoubleClick={() =>
+                                            onOpenDetails(row.original.id)
+                                        }
+                                        onKeyDown={e => {
+                                            if (
+                                                e.key === "Enter" ||
+                                                e.key === " "
+                                            ) {
+                                                e.preventDefault()
+                                                onSelect(row.original.id)
+                                            }
+                                        }}
                                     >
-                                        Previous
-                                    </Button>
-                                    <span className="px-2 tabular-nums">
-                                        {table.getState().pagination.pageIndex +
-                                            1}
-                                        /{table.getPageCount()}
-                                    </span>
-                                    <Button
-                                        variant="outline"
-                                        size="sm"
-                                        disabled={!table.getCanNextPage()}
-                                        onClick={() => table.nextPage()}
-                                    >
-                                        Next
-                                    </Button>
-                                </div>
-                            </div>
-                        </div>
-                    </CardFooter>
-                </CollapsibleContent>
-            </Card>
-        </Collapsible>
+                                        {row.getVisibleCells().map(cell => (
+                                            <TableCell key={cell.id}>
+                                                {flexRender(
+                                                    cell.column.columnDef.cell,
+                                                    cell.getContext()
+                                                )}
+                                            </TableCell>
+                                        ))}
+                                    </TableRow>
+                                )
+                            })}
+                        </TableBody>
+                    </Table>
+                </div>
+            </div>
+            <div className="flex w-full items-center justify-end gap-3 border-t px-4 py-3 text-muted-foreground text-sm">
+                <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-1 text-xs">
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={!table.getCanPreviousPage()}
+                            onClick={() => table.previousPage()}
+                        >
+                            Previous
+                        </Button>
+                        <span className="px-2 tabular-nums">
+                            {table.getState().pagination.pageIndex + 1}/
+                            {table.getPageCount()}
+                        </span>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={!table.getCanNextPage()}
+                            onClick={() => table.nextPage()}
+                        >
+                            Next
+                        </Button>
+                    </div>
+                </div>
+            </div>
+        </div>
     )
 }

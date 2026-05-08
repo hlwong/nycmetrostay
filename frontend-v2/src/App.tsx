@@ -12,9 +12,7 @@ import { ApartmentDataTable } from "@/components/apartment-data-table"
 import { AppSidebar } from "@/components/app-sidebar"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
 import { MapViewport } from "@/components/map/MapViewport"
-import { SectionCards } from "@/components/section-cards"
 import { SiteHeader } from "@/components/site-header"
-import { SummaryBar } from "@/components/summary-bar"
 import { Button } from "@/components/ui/button"
 import {
     ResizableHandle,
@@ -29,14 +27,6 @@ import { initialApartments } from "@/data/mock-apartments"
 import { useWorkspaceFilters } from "@/hooks/useWorkspaceFilters"
 import type { Apartment, ApartmentInput, SortFilter } from "@/types"
 
-function formatRent(value: number) {
-    return new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD",
-        maximumFractionDigits: 0
-    }).format(value)
-}
-
 import { limitCompareSelection } from "@/utils/compare"
 
 function uniqueApartments(apartments: Apartment[]) {
@@ -44,6 +34,14 @@ function uniqueApartments(apartments: Apartment[]) {
 }
 
 // --- Loading state UI ---
+
+function formatRent(value: number) {
+    return new Intl.NumberFormat("en-US", {
+        style: "currency",
+        currency: "USD",
+        maximumFractionDigits: 0
+    }).format(value)
+}
 
 function LoadingBanner() {
     return (
@@ -94,12 +92,8 @@ function App() {
     const [apartmentSheetTarget, setApartmentSheetTarget] =
         useState<Apartment | null>(null)
     const apartmentSheetReturnFocusRef = useRef<HTMLElement | null>(null)
-    const [tableDockOpen, setTableDockOpen] = useState(true)
     const [compareSelectedIds, setCompareSelectedIds] = useState<number[]>([])
     const [pinsVisible, setPinsVisible] = useState(true)
-    const [mapFocusMode, setMapFocusMode] = useState<"selected" | "filtered">(
-        "selected"
-    )
     const [tablePagination, setTablePagination] = useState({
         pageIndex: 0,
         pageSize: 5
@@ -175,7 +169,6 @@ function App() {
 
     function handleSearchQueryChange(value: string) {
         workspace.actions.setSearchQuery(value)
-        setMapFocusMode("filtered")
         if (value.trim()) {
             sendTelemetry({
                 event_name: "viewport_search",
@@ -188,7 +181,6 @@ function App() {
 
     function handleBedroomsChange(value: "all" | "studio" | "1br" | "2br") {
         workspace.actions.setBedrooms(value)
-        setMapFocusMode("filtered")
         if (value !== "all") {
             sendTelemetry({
                 event_name: "viewport_search",
@@ -201,7 +193,6 @@ function App() {
 
     function handlePriceRangeChange(value: [number, number]) {
         workspace.actions.setPriceRange(value)
-        setMapFocusMode("filtered")
         sendTelemetry({
             event_name: "viewport_search",
             flow_name: "workspace_interaction",
@@ -212,7 +203,6 @@ function App() {
 
     function handleSortChange(value: string) {
         workspace.actions.setSort(value as SortFilter)
-        setMapFocusMode("filtered")
     }
 
     function handleAmenityToggle(value: string, checked: boolean) {
@@ -225,7 +215,6 @@ function App() {
                 prev.filter(item => item !== value)
             )
         }
-        setMapFocusMode("filtered")
     }
 
     function handleTransitToggle(value: string, checked: boolean) {
@@ -238,7 +227,6 @@ function App() {
                 prev.filter(item => item !== value)
             )
         }
-        setMapFocusMode("filtered")
     }
 
     function handleExclusionToggle(value: string, checked: boolean) {
@@ -251,7 +239,6 @@ function App() {
                 prev.filter(item => item !== value)
             )
         }
-        setMapFocusMode("filtered")
     }
 
     function handleSelectApartment(id: number | null) {
@@ -362,7 +349,6 @@ function App() {
 
     function handleRecenter() {
         if (!selectedApartment) return
-        setMapFocusMode("selected")
         toast.success(`Centered on ${selectedApartment.addressInput}`)
     }
 
@@ -410,7 +396,6 @@ function App() {
                     }
                     onExclusionToggle={handleExclusionToggle}
                     onSaveFilters={handleSaveFilters}
-                    workspaceStatus="Cache-first · Active"
                 />
                 <SidebarInset>
                     <SiteHeader
@@ -428,44 +413,6 @@ function App() {
                     )}
 
                     <div className="@container/main flex flex-1 flex-col gap-6 p-6 pt-6">
-                        {/* T5.2: Loading state for SectionCards */}
-                        {isLoading ? (
-                            <LoadingBanner />
-                        ) : (
-                            <div className="flex min-w-0 flex-1 items-center gap-2">
-                                <SectionCards
-                                    totalListings={
-                                        workspace.derived.filteredApartments
-                                            .length
-                                    }
-                                    medianRent={
-                                        workspace.derived.filteredApartments
-                                            .length > 0
-                                            ? formatRent(
-                                                  workspace.derived.medianRent
-                                              )
-                                            : "—"
-                                    }
-                                    bestScore={
-                                        workspace.derived.filteredApartments
-                                            .length > 0
-                                            ? Math.max(
-                                                  ...workspace.derived.filteredApartments.map(
-                                                      a =>
-                                                          a.finalDecisionScore ??
-                                                          a.searchFitScore ??
-                                                          0
-                                                  )
-                                              )
-                                            : 0
-                                    }
-                                    selectedApartment={
-                                        selectedApartment?.addressInput ?? ""
-                                    }
-                                />
-                            </div>
-                        )}
-
                         <div
                             ref={panelContainerRef}
                             className="@container/panels relative flex h-full w-full flex-1"
@@ -486,11 +433,6 @@ function App() {
                                                 pinsVisible={pinsVisible}
                                                 onTogglePins={handleTogglePins}
                                                 onRecenter={handleRecenter}
-                                                mapFocusLabel={
-                                                    mapFocusMode === "selected"
-                                                        ? "Active"
-                                                        : "Filtered view"
-                                                }
                                                 compareSelectedIds={
                                                     normalizedCompareSelectedIds
                                                 }
@@ -536,58 +478,62 @@ function App() {
                                                 : "flex-1"
                                         }
                                     >
-                                        {tableDockOpen ? (
-                                            <ApartmentDataTable
-                                                data={
-                                                    workspace.derived
-                                                        .visibleApartments
-                                                }
-                                                selectedId={activeSelectedId}
-                                                compareSelectedIds={
-                                                    normalizedCompareSelectedIds
-                                                }
-                                                canCompare={canCompare}
-                                                onCompareSelectedIdsChange={
-                                                    handleCompareSelectedIdsChange
-                                                }
-                                                onSelect={handleSelectApartment}
-                                                onCompare={() => {
-                                                    setCompareOpen(true)
-                                                }}
-                                                onAddApartment={
-                                                    openAddApartment
-                                                }
-                                                onEditApartment={
-                                                    openEditApartment
-                                                }
-                                                canEditApartment={Boolean(
-                                                    selectedApartment
-                                                )}
-                                                onOpenDetails={openDetails}
-                                                dockOpen={tableDockOpen}
-                                                onCollapse={() =>
-                                                    setTableDockOpen(false)
-                                                }
-                                                pagination={clampedPagination}
-                                                onPaginationChange={
-                                                    setTablePagination
-                                                }
-                                            />
-                                        ) : (
-                                            <SummaryBar
-                                                listCount={
-                                                    workspace.derived
-                                                        .filteredApartments
-                                                        .length
-                                                }
-                                                compareCount={
-                                                    normalizedCompareSelectedIds.length
-                                                }
-                                                onExpand={() =>
-                                                    setTableDockOpen(true)
-                                                }
-                                            />
-                                        )}
+                                        <ApartmentDataTable
+                                            data={
+                                                workspace.derived
+                                                    .visibleApartments
+                                            }
+                                            selectedId={activeSelectedId}
+                                            compareSelectedIds={
+                                                normalizedCompareSelectedIds
+                                            }
+                                            canCompare={canCompare}
+                                            onCompareSelectedIdsChange={
+                                                handleCompareSelectedIdsChange
+                                            }
+                                            onSelect={handleSelectApartment}
+                                            onCompare={() => {
+                                                setCompareOpen(true)
+                                            }}
+                                            onAddApartment={openAddApartment}
+                                            onEditApartment={openEditApartment}
+                                            canEditApartment={Boolean(
+                                                selectedApartment
+                                            )}
+                                            onOpenDetails={openDetails}
+                                            pagination={clampedPagination}
+                                            onPaginationChange={
+                                                setTablePagination
+                                            }
+                                            totalListings={
+                                                workspace.derived
+                                                    .filteredApartments.length
+                                            }
+                                            medianRent={
+                                                workspace.derived
+                                                    .filteredApartments.length >
+                                                0
+                                                    ? formatRent(
+                                                          workspace.derived
+                                                              .medianRent
+                                                      )
+                                                    : "—"
+                                            }
+                                            bestScore={
+                                                workspace.derived
+                                                    .filteredApartments.length >
+                                                0
+                                                    ? Math.max(
+                                                          ...workspace.derived.filteredApartments.map(
+                                                              a =>
+                                                                  a.finalDecisionScore ??
+                                                                  a.searchFitScore ??
+                                                                  0
+                                                          )
+                                                      )
+                                                    : 0
+                                            }
+                                        />
                                     </div>
                                 </div>
                             ) : (
@@ -627,12 +573,6 @@ function App() {
                                                         handleTogglePins
                                                     }
                                                     onRecenter={handleRecenter}
-                                                    mapFocusLabel={
-                                                        mapFocusMode ===
-                                                        "selected"
-                                                            ? "Active"
-                                                            : "Filtered view"
-                                                    }
                                                     compareSelectedIds={
                                                         normalizedCompareSelectedIds
                                                     }
@@ -698,79 +638,82 @@ function App() {
                                                     ])
                                                 }
                                             >
-                                                {tableDockOpen ? (
-                                                    <ApartmentDataTable
-                                                        data={
-                                                            workspace.derived
-                                                                .visibleApartments
-                                                        }
-                                                        selectedId={
-                                                            activeSelectedId
-                                                        }
-                                                        compareSelectedIds={
-                                                            normalizedCompareSelectedIds
-                                                        }
-                                                        canCompare={canCompare}
-                                                        onCompareSelectedIdsChange={
-                                                            handleCompareSelectedIdsChange
-                                                        }
-                                                        onSelect={
-                                                            handleSelectApartment
-                                                        }
-                                                        onCompare={() => {
-                                                            setCompareOpen(true)
-                                                            sendTelemetry({
-                                                                event_name:
-                                                                    "compare_mode_entered",
-                                                                flow_name:
-                                                                    "workspace_interaction",
-                                                                outcome:
-                                                                    "success",
-                                                                context: `compare_count: ${normalizedCompareSelectedIds.length}`
-                                                            }).catch(() => {})
-                                                        }}
-                                                        onAddApartment={
-                                                            openAddApartment
-                                                        }
-                                                        onEditApartment={
-                                                            openEditApartment
-                                                        }
-                                                        canEditApartment={Boolean(
-                                                            selectedApartment
-                                                        )}
-                                                        onOpenDetails={
-                                                            openDetails
-                                                        }
-                                                        dockOpen={tableDockOpen}
-                                                        onCollapse={() =>
-                                                            setTableDockOpen(
-                                                                false
-                                                            )
-                                                        }
-                                                        pagination={
-                                                            clampedPagination
-                                                        }
-                                                        onPaginationChange={
-                                                            setTablePagination
-                                                        }
-                                                    />
-                                                ) : (
-                                                    <SummaryBar
-                                                        listCount={
-                                                            workspace.derived
-                                                                .filteredApartments
-                                                                .length
-                                                        }
-                                                        compareCount={
-                                                            normalizedCompareSelectedIds.length
-                                                        }
-                                                        onExpand={() =>
-                                                            setTableDockOpen(
-                                                                true
-                                                            )
-                                                        }
-                                                    />
-                                                )}
+                                                <ApartmentDataTable
+                                                    data={
+                                                        workspace.derived
+                                                            .visibleApartments
+                                                    }
+                                                    selectedId={
+                                                        activeSelectedId
+                                                    }
+                                                    compareSelectedIds={
+                                                        normalizedCompareSelectedIds
+                                                    }
+                                                    canCompare={canCompare}
+                                                    onCompareSelectedIdsChange={
+                                                        handleCompareSelectedIdsChange
+                                                    }
+                                                    onSelect={
+                                                        handleSelectApartment
+                                                    }
+                                                    onCompare={() => {
+                                                        setCompareOpen(true)
+                                                        sendTelemetry({
+                                                            event_name:
+                                                                "compare_mode_entered",
+                                                            flow_name:
+                                                                "workspace_interaction",
+                                                            outcome: "success",
+                                                            context: `compare_count: ${normalizedCompareSelectedIds.length}`
+                                                        }).catch(() => {})
+                                                    }}
+                                                    onAddApartment={
+                                                        openAddApartment
+                                                    }
+                                                    onEditApartment={
+                                                        openEditApartment
+                                                    }
+                                                    canEditApartment={Boolean(
+                                                        selectedApartment
+                                                    )}
+                                                    onOpenDetails={openDetails}
+                                                    pagination={
+                                                        clampedPagination
+                                                    }
+                                                    onPaginationChange={
+                                                        setTablePagination
+                                                    }
+                                                    totalListings={
+                                                        workspace.derived
+                                                            .filteredApartments
+                                                            .length
+                                                    }
+                                                    medianRent={
+                                                        workspace.derived
+                                                            .filteredApartments
+                                                            .length > 0
+                                                            ? formatRent(
+                                                                  workspace
+                                                                      .derived
+                                                                      .medianRent
+                                                              )
+                                                            : "—"
+                                                    }
+                                                    bestScore={
+                                                        workspace.derived
+                                                            .filteredApartments
+                                                            .length > 0
+                                                            ? Math.max(
+                                                                  ...workspace.derived.filteredApartments.map(
+                                                                      a =>
+                                                                          a.finalDecisionScore ??
+                                                                          a.searchFitScore ??
+                                                                          0
+                                                                  )
+                                                              )
+                                                            : 0
+                                                    }
+                                                />
                                             </ResizablePanel>
                                         </>
                                     )}

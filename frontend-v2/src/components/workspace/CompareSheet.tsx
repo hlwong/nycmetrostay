@@ -1,12 +1,5 @@
 import { Badge } from "@/components/ui/badge"
-import { getStatusBadgeVariant } from "@/lib/status-utils"
 import { Button } from "@/components/ui/button"
-import { cn } from "@/lib/utils"
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipTrigger
-} from "@/components/ui/tooltip"
 import {
     Card,
     CardContent,
@@ -25,7 +18,14 @@ import {
 } from "@/components/ui/dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger
+} from "@/components/ui/tooltip"
 import { PropertyStatsBar } from "@/components/workspace/PropertyStatsBar"
+import { getStatusBadgeVariant } from "@/lib/status-utils"
+import { cn } from "@/lib/utils"
 import type { Apartment } from "@/types"
 
 type CompareSheetProps = {

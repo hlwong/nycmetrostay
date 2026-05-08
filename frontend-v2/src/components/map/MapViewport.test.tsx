@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react"
-import { describe, expect, it, vi } from "vitest"
 import type { ReactNode } from "react"
+import { describe, expect, it, vi } from "vitest"
 import type { Apartment } from "@/types"
 
 // Mock leaflet core
@@ -48,6 +48,7 @@ vi.mock("@/components/ui/map", () => ({
         <div data-testid="map-layer-group">{children}</div>
     ),
     MapLayersControl: () => null,
+    MapZoomControl: () => null,
     MapControlContainer: ({ children }: { children: ReactNode }) => (
         <div data-testid="map-control-container">{children}</div>
     )
@@ -92,7 +93,6 @@ function renderViewport(overrides: Record<string, unknown> = {}) {
             onRecenter={vi.fn()}
             pinsVisible={true}
             onTogglePins={vi.fn()}
-            mapFocusLabel="Selected"
             {...overrides}
         />
     )
@@ -133,10 +133,6 @@ describe("MapViewport", () => {
         renderViewport({ apartment: createApartment() as Apartment })
         expect(screen.getByText("Recenter")).toBeInTheDocument()
     })
-    it("renders focus badge", () => {
-        renderViewport({ mapFocusLabel: "Selected" })
-        expect(screen.getByText("Selected")).toBeInTheDocument()
-    })
     it("renders Recenter button", () => {
         renderViewport({ pinsVisible: true })
         expect(screen.getByText("Recenter")).toBeInTheDocument()
@@ -153,8 +149,11 @@ describe("MapViewport", () => {
             screen.queryByText(/quiet context surface/i)
         ).not.toBeInTheDocument()
     })
-    it("shows Interactive map view", () => {
+    it("does not render Card wrapper title or subtitle", () => {
         renderViewport()
-        expect(screen.getByText("Interactive map view")).toBeInTheDocument()
+        expect(screen.queryByText("Map viewport")).not.toBeInTheDocument()
+        expect(
+            screen.queryByText("Interactive map view")
+        ).not.toBeInTheDocument()
     })
 })

@@ -7,18 +7,6 @@ import { fetchMapData } from "@/api/client"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
-    Card,
-    CardContent,
-    CardDescription,
-    CardHeader,
-    CardTitle
-} from "@/components/ui/card"
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipTrigger
-} from "@/components/ui/tooltip"
-import {
     Map as MapContainer,
     MapControlContainer,
     MapFullscreenControl,
@@ -29,8 +17,14 @@ import {
     MapMarkerClusterGroup,
     MapPolyline,
     MapPopup,
-    MapTileLayer
+    MapTileLayer,
+    MapZoomControl
 } from "@/components/ui/map"
+import {
+    Tooltip,
+    TooltipContent,
+    TooltipTrigger
+} from "@/components/ui/tooltip"
 import type { Apartment, MapDataApartment, POIPoint } from "@/types"
 import {
     buildApartmentMapsUrl,
@@ -141,7 +135,6 @@ type MapViewportProps = {
     pinsVisible: boolean
     onTogglePins?: () => void
     onRecenter: () => void
-    mapFocusLabel: string
     zoom?: number
     compareSelectedIds?: number[]
     onCompareAdd?: (id: number) => void
@@ -241,7 +234,6 @@ export function MapViewport({
     onSelectApartment,
     pinsVisible,
     onRecenter,
-    mapFocusLabel,
     zoom = 15,
     compareSelectedIds: compareIds = [],
     onCompareAdd,
@@ -513,26 +505,13 @@ export function MapViewport({
     }
 
     return (
-        <Card className="flex h-full flex-col overflow-hidden">
-            <CardHeader className="flex-row items-start justify-between gap-3 border-b px-4 py-3">
-                <div className="space-y-1">
-                    <CardTitle className="text-base">Map viewport</CardTitle>
-                    <CardDescription>Interactive map view</CardDescription>
-                </div>
-                <div className="flex items-center gap-2">
-                    {apartment && (
-                        <Badge variant="secondary">
-                            {apartment.searchFitScore} score
-                        </Badge>
-                    )}
-                </div>
-            </CardHeader>
-
-            <CardContent className="relative min-h-96 flex-1 p-0">
+        <div className="flex h-full flex-col overflow-hidden rounded-4xl bg-card shadow-md">
+            <div className="relative flex-1">
                 <div className="absolute inset-0 z-10">
                     <MapContainer center={center} zoom={zoom}>
                         <MapTileLayer name="OSM" />
                         <MapFullscreenControl />
+                        <MapZoomControl position="top-1 left-1" />
 
                         <MapEmptySpaceHandler
                             onEmptySpaceClick={() => onSelectApartment(null)}
@@ -795,12 +774,6 @@ export function MapViewport({
                     </MapContainer>
                 </div>
 
-                <div className="absolute top-3 left-3 z-20">
-                    <Badge variant="secondary" className="px-2 py-0.5 text-xs">
-                        {mapFocusLabel}
-                    </Badge>
-                </div>
-
                 {showLegend && (
                     <MapControlContainer
                         className={`absolute bottom-3 left-3 z-20 transition-opacity duration-300 ${
@@ -813,7 +786,7 @@ export function MapViewport({
                     </MapControlContainer>
                 )}
 
-                <div className="absolute top-3 right-3 z-20 flex gap-1.5">
+                <MapControlContainer className="absolute bottom-3 left-3 z-20">
                     <Button
                         variant="outline"
                         size="sm"
@@ -821,8 +794,8 @@ export function MapViewport({
                     >
                         Recenter
                     </Button>
-                </div>
-            </CardContent>
-        </Card>
+                </MapControlContainer>
+            </div>
+        </div>
     )
 }

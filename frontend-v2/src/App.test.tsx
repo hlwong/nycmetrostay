@@ -1,8 +1,8 @@
 import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
-import { server } from "@/mocks/server"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { server } from "@/mocks/server"
 import App from "./App"
 
 function renderApp() {

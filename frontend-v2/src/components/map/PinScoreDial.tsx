@@ -21,9 +21,9 @@ export function PinScoreDial({
     // Interpolate color along red → orange → yellow → green based on score
     const stops = [
         { pos: 0, h: 0, s: 80, l: 55 },
-        { pos: 30, h: 25, s: 85, l: 55 },
-        { pos: 60, h: 50, s: 85, l: 48 },
-        { pos: 100, h: 120, s: 70, l: 42 }
+        { pos: 30, h: 25, s: 85, l: 42 },
+        { pos: 60, h: 50, s: 85, l: 36 },
+        { pos: 100, h: 120, s: 70, l: 34 }
     ]
     const clamped = Math.max(0, Math.min(100, score))
     let lower = stops[0]

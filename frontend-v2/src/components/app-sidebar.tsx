@@ -41,7 +41,7 @@ type AppSidebarProps = React.ComponentProps<typeof Sidebar> & {
     selectedExclusionFilters: string[]
     onExclusionToggle: (value: string, checked: boolean) => void
     onSaveFilters: () => void
-    workspaceStatus: string
+    cacheAvailable?: boolean
 }
 
 export function AppSidebar({
@@ -61,7 +61,7 @@ export function AppSidebar({
     selectedExclusionFilters,
     onExclusionToggle,
     onSaveFilters,
-    workspaceStatus,
+    cacheAvailable,
     ...props
 }: AppSidebarProps) {
     return (
@@ -149,17 +149,26 @@ export function AppSidebar({
                 </SidebarGroup>
             </SidebarContent>
             <SidebarFooter>
-                <div className="flex items-center gap-2 px-2 py-2">
+                <div className="flex items-center gap-2 px-2 py-2 group-data-[collapsible=icon]:hidden">
                     <div className="flex flex-1 items-center gap-2">
-                        <span className="truncate text-muted-foreground text-xs group-data-[collapsible=icon]:hidden">
-                            {workspaceStatus}
+                        <span className="truncate font-medium text-xs">
+                            Local Cache
                         </span>
-                        <Badge
-                            variant="secondary"
-                            className="shrink-0 text-[10px]"
-                        >
-                            Active
-                        </Badge>
+                        {cacheAvailable ? (
+                            <Badge
+                                variant="default"
+                                className="shrink-0 bg-emerald-500 text-[10px] text-white"
+                            >
+                                Enabled
+                            </Badge>
+                        ) : (
+                            <Badge
+                                variant="default"
+                                className="shrink-0 bg-amber-500 text-[10px] text-white"
+                            >
+                                Disabled
+                            </Badge>
+                        )}
                     </div>
                 </div>
             </SidebarFooter>

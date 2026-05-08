@@ -1,7 +1,6 @@
 import { Compass, MapPin } from "@phosphor-icons/react"
 import { toast } from "sonner"
 import { Badge } from "@/components/ui/badge"
-import { getStatusBadgeVariant } from "@/lib/status-utils"
 import { Button } from "@/components/ui/button"
 import {
     Card,
@@ -22,6 +21,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import { PropertyStatsBar } from "@/components/workspace/PropertyStatsBar"
+import { getStatusBadgeVariant } from "@/lib/status-utils"
 import type { Apartment } from "@/types"
 import {
     buildApartmentMapsUrl,

@@ -1,8 +1,8 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
-import { createMockApartment } from "@/test-utils/mockApartment"
 import { TooltipProvider } from "@/components/ui/tooltip"
+import { createMockApartment } from "@/test-utils/mockApartment"
 import { CompareSheet } from "./CompareSheet"
 
 const apt1 = createMockApartment({

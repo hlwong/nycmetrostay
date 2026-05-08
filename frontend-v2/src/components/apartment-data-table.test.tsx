@@ -1,10 +1,9 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { Collapsible } from "@/components/ui/collapsible"
-import { TooltipProvider } from "@/components/ui/tooltip"
 import { describe, expect, it, vi } from "vitest"
-import type { ComputedBreakdown } from "@/types"
+import { TooltipProvider } from "@/components/ui/tooltip"
 import { createMockApartment } from "@/test-utils/mockApartment"
+import type { ComputedBreakdown } from "@/types"
 import { ApartmentDataTable } from "./apartment-data-table"
 
 const defaultComputed: ComputedBreakdown = {
@@ -69,23 +68,23 @@ const mockApartments = [
 function renderTable(overrides: Record<string, unknown> = {}) {
     return render(
         <TooltipProvider>
-            <Collapsible open={true}>
-                <ApartmentDataTable
-                    data={mockApartments}
-                    selectedId={null}
-                    compareSelectedIds={[]}
-                    onCompareSelectedIdsChange={vi.fn()}
-                    onSelect={vi.fn()}
-                    onCompare={vi.fn()}
-                    canCompare={false}
-                    onAddApartment={vi.fn()}
-                    onEditApartment={vi.fn()}
-                    canEditApartment={false}
-                    onOpenDetails={vi.fn()}
-                    dockOpen={true}
-                    {...overrides}
-                />
-            </Collapsible>
+            <ApartmentDataTable
+                data={mockApartments}
+                selectedId={null}
+                compareSelectedIds={[]}
+                onCompareSelectedIdsChange={vi.fn()}
+                onSelect={vi.fn()}
+                onCompare={vi.fn()}
+                canCompare={false}
+                onAddApartment={vi.fn()}
+                onEditApartment={vi.fn()}
+                canEditApartment={false}
+                onOpenDetails={vi.fn()}
+                totalListings={2}
+                medianRent="$4,300"
+                bestScore={94}
+                {...overrides}
+            />
         </TooltipProvider>
     )
 }
@@ -214,18 +213,30 @@ describe("ApartmentDataTable", () => {
         expect(screen.getByText("—")).toBeInTheDocument()
     })
 
-    it("collapsed state shows 'compared' badge", () => {
-        renderTable({ dockOpen: false, compareSelectedIds: [1, 2] })
-        const badges = screen.getAllByText("2/3 compared")
-        expect(badges.length).toBeGreaterThanOrEqual(1)
+    it("shows 'compared' badge when apartments selected", () => {
+        renderTable({ compareSelectedIds: [1, 2] })
+        expect(screen.getByText("2/3 compared")).toBeInTheDocument()
     })
 
-    it("expanded state shows 'compared' badge", () => {
+    it("shows workspace metric badges", () => {
         renderTable({
-            dockOpen: true,
-            compareSelectedIds: [1, 2]
+            totalListings: 5,
+            medianRent: "$4,000",
+            bestScore: 94
         })
-        const badges = screen.getAllByText("2/3 compared")
-        expect(badges.length).toBeGreaterThanOrEqual(1)
+        expect(screen.getByText("5 listings")).toBeInTheDocument()
+        expect(screen.getByText("Median: $4,000")).toBeInTheDocument()
+        expect(screen.getByText("Best: 94")).toBeInTheDocument()
+    })
+
+    it("shows Compare button", () => {
+        renderTable({ canCompare: true })
+        expect(screen.getByText("Compare")).toBeInTheDocument()
+    })
+
+    it("Compare button disabled when canCompare is false", () => {
+        renderTable({ canCompare: false })
+        const btn = screen.getByText("Compare")
+        expect(btn).toBeDisabled()
     })
 })
