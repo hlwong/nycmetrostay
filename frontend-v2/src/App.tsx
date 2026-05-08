@@ -540,22 +540,16 @@ function App() {
                                 <ResizablePanelGroup
                                     orientation="vertical"
                                     className="h-full w-full"
+                                    onLayoutChanged={(
+                                        layout: Record<number, number>
+                                    ) => setPanelSizes(Object.values(layout))}
                                 >
                                     {/* Map viewport panel — top */}
                                     {!isLoading && (
                                         <>
                                             <ResizablePanel
                                                 defaultSize={panelSizes[0]}
-                                                minSize={30}
-                                                maxSize={75}
-                                                onResize={size =>
-                                                    setPanelSizes(prev => [
-                                                        typeof size === "number"
-                                                            ? size
-                                                            : prev[0],
-                                                        prev[1]
-                                                    ])
-                                                }
+                                                minSize={20}
                                             >
                                                 <MapViewport
                                                     apartment={
@@ -629,14 +623,7 @@ function App() {
                                             <ResizableHandle withHandle />
                                             <ResizablePanel
                                                 defaultSize={panelSizes[1]}
-                                                onResize={size =>
-                                                    setPanelSizes(prev => [
-                                                        prev[0],
-                                                        typeof size === "number"
-                                                            ? size
-                                                            : prev[1]
-                                                    ])
-                                                }
+                                                minSize={20}
                                             >
                                                 <ApartmentDataTable
                                                     data={

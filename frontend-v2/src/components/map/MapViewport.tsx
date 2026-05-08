@@ -337,18 +337,6 @@ export function MapViewport({
         }
     }, [apartment, mapDataByApartment])
 
-    const shouldShowLegend =
-        currentZoom >= 13 && !!selectedApartmentId && nearbyPOIs.length > 0
-    const [showLegend, setShowLegend] = useState(shouldShowLegend)
-    useEffect(() => {
-        if (shouldShowLegend) {
-            setShowLegend(true)
-        } else {
-            const timer = setTimeout(() => setShowLegend(false), 300)
-            return () => clearTimeout(timer)
-        }
-    }, [shouldShowLegend])
-
     const hasEnteredZone = currentZoom >= 13
     const [showPOIZone, setShowPOIZone] = useState(hasEnteredZone)
 
@@ -774,22 +762,15 @@ export function MapViewport({
                     </MapContainer>
                 </div>
 
-                {showLegend && (
-                    <MapControlContainer
-                        className={`absolute bottom-3 left-3 z-20 transition-opacity duration-300 ${
-                            shouldShowLegend
-                                ? "opacity-100"
-                                : "pointer-events-none opacity-0"
-                        }`}
-                    >
-                        <POILegend />
-                    </MapControlContainer>
-                )}
+                <MapControlContainer className="absolute bottom-3 left-3 z-30">
+                    <POILegend />
+                </MapControlContainer>
 
                 <MapControlContainer className="absolute bottom-3 left-3 z-20">
                     <Button
-                        variant="outline"
+                        variant="secondary"
                         size="sm"
+                        className="bg-background/90 shadow-sm"
                         onClick={handleRecenter}
                     >
                         Recenter
