@@ -420,6 +420,11 @@ function MapLayers({
         defaultLayerGroups
     ])
 
+    // Sync active layers when prop changes (e.g., apartment selection)
+    useEffect(() => {
+        setActiveLayerGroups(defaultLayerGroups)
+    }, [defaultLayerGroups])
+
     return (
         <MapLayersContext.Provider
             value={{
