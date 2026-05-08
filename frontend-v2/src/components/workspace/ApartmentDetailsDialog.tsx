@@ -157,9 +157,9 @@ export function ApartmentDetailsDialog({
                                                 </span>
                                                 <div className="flex flex-wrap gap-1.5">
                                                     {apartment.positiveTags.map(
-                                                        (tag, i) => (
+                                                        tag => (
                                                             <Badge
-                                                                key={i}
+                                                                key={tag}
                                                                 variant={
                                                                     "default"
                                                                 }
@@ -185,9 +185,9 @@ export function ApartmentDetailsDialog({
                                                 </span>
                                                 <div className="flex flex-wrap gap-1.5">
                                                     {apartment.warningTags.map(
-                                                        (tag, i) => (
+                                                        tag => (
                                                             <Badge
-                                                                key={i}
+                                                                key={tag}
                                                                 variant={
                                                                     "outline"
                                                                 }

@@ -19,7 +19,7 @@ export function SectionCards({
     selectedApartment
 }: SectionCardsProps) {
     return (
-        <div className="flex-1 min-w-0 *:data-[slot=card]:bg-gradient-to-t *:data-[slot=card]:from-primary/5 *:data-[slot=card]:to-card">
+        <div className="min-w-0 flex-1 *:data-[slot=card]:bg-gradient-to-t *:data-[slot=card]:from-primary/5 *:data-[slot=card]:to-card">
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                 {/* Listings card */}
                 <Card className="@container/card">

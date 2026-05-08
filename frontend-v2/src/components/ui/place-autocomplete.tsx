@@ -237,6 +237,7 @@ function usePlaceSearch({
         props.lon,
         props.zoom,
         props.locationBiasScale,
+        // biome-ignore lint/correctness/useExhaustiveDependencies: props is the combined dep object
         props
     ])
 

@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import type { ReactNode } from "react"
+import type { Apartment } from "@/types"
 
 // Mock leaflet core
 vi.mock("leaflet", () => ({
@@ -108,16 +109,16 @@ describe("MapViewport", () => {
     })
     it("renders apartment pin for valid lat/lng", () => {
         renderViewport({
-            apartment: createApartment() as any,
-            apartments: [createApartment()]
+            apartment: createApartment() as Apartment,
+            apartments: [createApartment() as Apartment]
         })
         expect(screen.getByTestId("pin-score")).toBeInTheDocument()
     })
     it("renders PinScoreDial on each pin", () => {
         renderViewport({
-            apartment: createApartment() as any,
+            apartment: createApartment() as Apartment,
             apartments: [
-                createApartment({ id: 1 }),
+                createApartment({ id: 1 }) as Apartment,
                 createApartment({
                     id: 2,
                     addressInput: "145 Bergen St",
@@ -129,7 +130,7 @@ describe("MapViewport", () => {
         expect(screen.getAllByTestId("pin-score").length).toBe(2)
     })
     it("renders Recenter button when apartment selected", () => {
-        renderViewport({ apartment: createApartment() as any })
+        renderViewport({ apartment: createApartment() as Apartment })
         expect(screen.getByText("Recenter")).toBeInTheDocument()
     })
     it("renders focus badge", () => {

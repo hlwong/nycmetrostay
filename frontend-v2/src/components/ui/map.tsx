@@ -96,6 +96,7 @@ import {
 } from "react-leaflet"
 import type { MarkerClusterGroupProps } from "react-leaflet-markercluster"
 
+// biome-ignore lint/suspicious/noExplicitAny: shadcn-map generated component factory generic
 function createLazyComponent<T extends ComponentType<any>>(
     factory: () => Promise<{ default: T }>
 ) {
@@ -186,6 +187,7 @@ const LeafletMarkerClusterGroup = createLazyComponent(async () =>
     }))
 )
 
+// biome-ignore lint/suspicious/noShadowRestrictedNames: shadcn-map component named Map by design
 function Map({
     zoom = 15,
     maxZoom = 18,
@@ -910,6 +912,7 @@ function MapLocateControl({
         setIsLocating(false)
     }
 
+    // biome-ignore lint/correctness/useExhaustiveDependencies: shadcn-map cleanup effect, stopLocating captures refs
     useEffect(() => () => stopLocating(), [stopLocating])
 
     return (
@@ -1037,6 +1040,7 @@ function MapDrawControl({
             map.off(L.Draw.Event.EDITED, handleDrawEditedOrDeleted)
             map.off(L.Draw.Event.DELETED, handleDrawEditedOrDeleted)
         }
+        // biome-ignore lint/correctness/useExhaustiveDependencies: shadcn-map Leaflet draw integration, L and LeafletDraw are external refs
     }, [L, LeafletDraw, map, handleDrawCreated, handleDrawEditedOrDeleted])
 
     return (

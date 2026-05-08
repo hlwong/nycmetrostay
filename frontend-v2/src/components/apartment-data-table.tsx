@@ -486,6 +486,7 @@ export function ApartmentDataTable({
                         </div>
                     ) : (
                         <CollapsibleTrigger asChild>
+                            {/* biome-ignore lint/a11y/useSemanticElements: Radix CollapsibleTrigger renders a button; div with button role is intentional for asChild pattern */}
                             <div
                                 role="button"
                                 tabIndex={0}

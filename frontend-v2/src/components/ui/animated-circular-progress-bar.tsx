@@ -44,6 +44,7 @@ export function AnimatedCircularProgressBar({
                 className="size-full"
                 strokeWidth="2"
                 viewBox="0 0 100 100"
+                aria-hidden="true"
             >
                 {currentPercent <= 90 && currentPercent >= 0 && (
                     <circle

@@ -16,7 +16,7 @@ describe("a11y polish — tooltip rendering", () => {
             <TooltipProvider>
                 <Tooltip>
                     <TooltipTrigger asChild>
-                        <button>Hover me</button>
+                        <button type="button">Hover me</button>
                     </TooltipTrigger>
                     <TooltipContent>Helpful text</TooltipContent>
                 </Tooltip>

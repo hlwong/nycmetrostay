@@ -75,7 +75,7 @@ export function FilterPopover({
         <div className="flex flex-col gap-4">
             {/* Search */}
             <div className="flex flex-col gap-1.5">
-                <Label htmlFor="filter-search" className="text-xs font-medium">
+                <Label htmlFor="filter-search" className="font-medium text-xs">
                     Search
                 </Label>
                 <Input
@@ -88,7 +88,7 @@ export function FilterPopover({
 
             {/* Sort */}
             <div className="flex flex-col gap-1.5">
-                <Label className="text-xs font-medium">Sort</Label>
+                <Label className="font-medium text-xs">Sort</Label>
                 <Tooltip>
                     <TooltipTrigger asChild>
                         <Select

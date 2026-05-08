@@ -26,6 +26,7 @@ function ButtonGroup({
     ...props
 }: React.ComponentProps<"div"> & VariantProps<typeof buttonGroupVariants>) {
     return (
+        // biome-ignore lint/a11y/useSemanticElements: shadcn uses div with role=group for button group pattern
         <div
             role="group"
             data-slot="button-group"

@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils"
 
 function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
     return (
+        // biome-ignore lint/a11y/useSemanticElements: shadcn input group uses div with role=group
         <div
             data-slot="input-group"
             role="group"
@@ -48,6 +49,8 @@ function InputGroupAddon({
     ...props
 }: React.ComponentProps<"div"> & VariantProps<typeof inputGroupAddonVariants>) {
     return (
+        // biome-ignore lint/a11y/useSemanticElements: shadcn input group addon uses div with role=group
+        // biome-ignore lint/a11y/useKeyWithClickEvents: click-to-focus-input is a convenience, keyboard users have direct input access
         <div
             role="group"
             data-slot="input-group-addon"

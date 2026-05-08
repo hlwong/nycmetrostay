@@ -57,6 +57,8 @@ function BreadcrumbLink({
 
 function BreadcrumbPage({ className, ...props }: React.ComponentProps<"span">) {
     return (
+        // biome-ignore lint/a11y/useFocusableInteractive: breadcrumb current page is decorative, not a real link
+        // biome-ignore lint/a11y/useSemanticElements: shadcn breadcrumb page uses span with role=link for current page
         <span
             data-slot="breadcrumb-page"
             role="link"
