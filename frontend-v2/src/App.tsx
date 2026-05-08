@@ -1,4 +1,11 @@
-import { type CSSProperties, useMemo, useRef, useState } from "react"
+import {
+    type CSSProperties,
+    useCallback,
+    useEffect,
+    useMemo,
+    useRef,
+    useState
+} from "react"
 import { toast } from "sonner"
 import { sendTelemetry } from "@/api/client"
 import { ApartmentDataTable } from "@/components/apartment-data-table"
@@ -97,6 +104,28 @@ function App() {
         pageIndex: 0,
         pageSize: 5
     })
+
+    // Responsive panel state
+    const panelContainerRef = useRef<HTMLDivElement>(null)
+    const [panelSizes, setPanelSizes] = useState<number[]>([60, 40])
+    const [isNarrowLayout, setIsNarrowLayout] = useState(false)
+    const [mapExpanded, setMapExpanded] = useState(false)
+
+    const checkLayoutWidth = useCallback(() => {
+        const el = panelContainerRef.current
+        if (el) {
+            setIsNarrowLayout(el.clientWidth < 768)
+        }
+    }, [])
+
+    useEffect(() => {
+        checkLayoutWidth()
+        const el = panelContainerRef.current
+        if (!el) return
+        const observer = new ResizeObserver(() => checkLayoutWidth())
+        observer.observe(el)
+        return () => observer.disconnect()
+    }, [checkLayoutWidth])
 
     // Use apartments from hook's internal state (T4.2)
     const apartmentList = workspace.apartments
@@ -381,6 +410,7 @@ function App() {
                     }
                     onExclusionToggle={handleExclusionToggle}
                     onSaveFilters={handleSaveFilters}
+                    workspaceStatus="Cache-first · Active"
                 />
                 <SidebarInset>
                     <SiteHeader
@@ -402,7 +432,7 @@ function App() {
                         {isLoading ? (
                             <LoadingBanner />
                         ) : (
-                            <div className="flex items-center gap-2">
+                            <div className="flex min-w-0 flex-1 items-center gap-2">
                                 <SectionCards
                                     totalListings={
                                         workspace.derived.filteredApartments
@@ -433,44 +463,17 @@ function App() {
                                         selectedApartment?.addressInput ?? ""
                                     }
                                 />
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    className="shrink-0"
-                                    disabled={
-                                        normalizedCompareSelectedIds.length ===
-                                        0
-                                    }
-                                    onClick={() => {
-                                        setCompareOpen(true)
-                                        sendTelemetry({
-                                            event_name: "compare_board_opened",
-                                            flow_name: "workspace_interaction",
-                                            outcome: "success",
-                                            context: "surface: header_button"
-                                        }).catch(() => {})
-                                    }}
-                                >
-                                    Compare
-                                    {normalizedCompareSelectedIds.length > 0 &&
-                                        ` (${normalizedCompareSelectedIds.length})`}
-                                </Button>
                             </div>
                         )}
 
-                        <div className="relative flex h-full w-full flex-1">
-                            <ResizablePanelGroup
-                                orientation="vertical"
-                                className="h-full w-full"
-                            >
-                                {/* Map viewport panel — top */}
-                                {!isLoading && (
-                                    <>
-                                        <ResizablePanel
-                                            defaultSize="60%"
-                                            minSize="30%"
-                                            maxSize="75%"
-                                        >
+                        <div
+                            ref={panelContainerRef}
+                            className="@container/panels relative flex h-full w-full flex-1"
+                        >
+                            {isNarrowLayout ? (
+                                <div className="flex h-full w-full flex-col gap-2">
+                                    {mapExpanded && (
+                                        <div className="min-h-0 flex-1">
                                             <MapViewport
                                                 apartment={selectedApartment}
                                                 apartments={
@@ -499,15 +502,6 @@ function App() {
                                                                 ? [...prev, id]
                                                                 : prev
                                                     )
-                                                    sendTelemetry({
-                                                        event_name:
-                                                            "compare_set_changed",
-                                                        flow_name:
-                                                            "workspace_interaction",
-                                                        outcome: "success",
-                                                        context:
-                                                            "surface: map_popup"
-                                                    }).catch(() => {})
                                                 }}
                                                 onCompareRemove={id => {
                                                     setCompareSelectedIds(
@@ -516,98 +510,278 @@ function App() {
                                                                 i => i !== id
                                                             )
                                                     )
-                                                    sendTelemetry({
-                                                        event_name:
-                                                            "compare_set_removed",
-                                                        flow_name:
-                                                            "workspace_interaction",
-                                                        outcome: "success",
-                                                        context:
-                                                            "surface: map_popup"
-                                                    }).catch(() => {})
                                                 }}
                                                 onOpenViewMode={openViewMode}
                                                 selectedApartmentId={selectedId}
                                             />
-                                        </ResizablePanel>
-                                        <ResizableHandle withHandle />
-                                        <ResizablePanel defaultSize="40%">
-                                            {tableDockOpen ? (
-                                                <ApartmentDataTable
-                                                    data={
+                                        </div>
+                                    )}
+                                    <div className="flex items-center justify-center">
+                                        <Button
+                                            variant="outline"
+                                            size="sm"
+                                            onClick={() =>
+                                                setMapExpanded(prev => !prev)
+                                            }
+                                        >
+                                            {mapExpanded
+                                                ? "Hide Map"
+                                                : "Show Map"}
+                                        </Button>
+                                    </div>
+                                    <div
+                                        className={
+                                            mapExpanded
+                                                ? "min-h-0 flex-1"
+                                                : "flex-1"
+                                        }
+                                    >
+                                        {tableDockOpen ? (
+                                            <ApartmentDataTable
+                                                data={
+                                                    workspace.derived
+                                                        .visibleApartments
+                                                }
+                                                selectedId={activeSelectedId}
+                                                compareSelectedIds={
+                                                    normalizedCompareSelectedIds
+                                                }
+                                                canCompare={canCompare}
+                                                onCompareSelectedIdsChange={
+                                                    handleCompareSelectedIdsChange
+                                                }
+                                                onSelect={handleSelectApartment}
+                                                onCompare={() => {
+                                                    setCompareOpen(true)
+                                                }}
+                                                onAddApartment={
+                                                    openAddApartment
+                                                }
+                                                onEditApartment={
+                                                    openEditApartment
+                                                }
+                                                canEditApartment={Boolean(
+                                                    selectedApartment
+                                                )}
+                                                onOpenDetails={openDetails}
+                                                dockOpen={tableDockOpen}
+                                                onCollapse={() =>
+                                                    setTableDockOpen(false)
+                                                }
+                                                pagination={clampedPagination}
+                                                onPaginationChange={
+                                                    setTablePagination
+                                                }
+                                            />
+                                        ) : (
+                                            <SummaryBar
+                                                listCount={
+                                                    workspace.derived
+                                                        .filteredApartments
+                                                        .length
+                                                }
+                                                compareCount={
+                                                    normalizedCompareSelectedIds.length
+                                                }
+                                                onExpand={() =>
+                                                    setTableDockOpen(true)
+                                                }
+                                            />
+                                        )}
+                                    </div>
+                                </div>
+                            ) : (
+                                <ResizablePanelGroup
+                                    orientation="vertical"
+                                    className="h-full w-full"
+                                >
+                                    {/* Map viewport panel — top */}
+                                    {!isLoading && (
+                                        <>
+                                            <ResizablePanel
+                                                defaultSize={panelSizes[0]}
+                                                minSize={30}
+                                                maxSize={75}
+                                                onResize={size =>
+                                                    setPanelSizes(prev => [
+                                                        typeof size === "number"
+                                                            ? size
+                                                            : prev[0],
+                                                        prev[1]
+                                                    ])
+                                                }
+                                            >
+                                                <MapViewport
+                                                    apartment={
+                                                        selectedApartment
+                                                    }
+                                                    apartments={
                                                         workspace.derived
                                                             .visibleApartments
                                                     }
-                                                    selectedId={
-                                                        activeSelectedId
+                                                    onSelectApartment={
+                                                        handleSelectApartment
+                                                    }
+                                                    pinsVisible={pinsVisible}
+                                                    onTogglePins={
+                                                        handleTogglePins
+                                                    }
+                                                    onRecenter={handleRecenter}
+                                                    mapFocusLabel={
+                                                        mapFocusMode ===
+                                                        "selected"
+                                                            ? "Active"
+                                                            : "Filtered view"
                                                     }
                                                     compareSelectedIds={
                                                         normalizedCompareSelectedIds
                                                     }
-                                                    canCompare={canCompare}
-                                                    onCompareSelectedIdsChange={
-                                                        handleCompareSelectedIdsChange
-                                                    }
-                                                    onSelect={
-                                                        handleSelectApartment
-                                                    }
-                                                    onCompare={() => {
-                                                        setCompareOpen(true)
+                                                    onCompareAdd={id => {
+                                                        setCompareSelectedIds(
+                                                            prev =>
+                                                                prev.length <
+                                                                    3 &&
+                                                                !prev.includes(
+                                                                    id
+                                                                )
+                                                                    ? [
+                                                                          ...prev,
+                                                                          id
+                                                                      ]
+                                                                    : prev
+                                                        )
                                                         sendTelemetry({
                                                             event_name:
-                                                                "compare_mode_entered",
+                                                                "compare_set_changed",
                                                             flow_name:
                                                                 "workspace_interaction",
                                                             outcome: "success",
-                                                            context: `compare_count: ${normalizedCompareSelectedIds.length}`
+                                                            context:
+                                                                "surface: map_popup"
                                                         }).catch(() => {})
                                                     }}
-                                                    onAddApartment={
-                                                        openAddApartment
+                                                    onCompareRemove={id => {
+                                                        setCompareSelectedIds(
+                                                            prev =>
+                                                                prev.filter(
+                                                                    i =>
+                                                                        i !== id
+                                                                )
+                                                        )
+                                                        sendTelemetry({
+                                                            event_name:
+                                                                "compare_set_removed",
+                                                            flow_name:
+                                                                "workspace_interaction",
+                                                            outcome: "success",
+                                                            context:
+                                                                "surface: map_popup"
+                                                        }).catch(() => {})
+                                                    }}
+                                                    onOpenViewMode={
+                                                        openViewMode
                                                     }
-                                                    onEditApartment={
-                                                        openEditApartment
-                                                    }
-                                                    canEditApartment={Boolean(
-                                                        selectedApartment
-                                                    )}
-                                                    onOpenDetails={openDetails}
-                                                    dockOpen={tableDockOpen}
-                                                    onCollapse={() =>
-                                                        setTableDockOpen(false)
-                                                    }
-                                                    pagination={
-                                                        clampedPagination
-                                                    }
-                                                    onPaginationChange={
-                                                        setTablePagination
-                                                    }
-                                                />
-                                            ) : (
-                                                <SummaryBar
-                                                    listCount={
-                                                        workspace.derived
-                                                            .filteredApartments
-                                                            .length
-                                                    }
-                                                    compareCount={
-                                                        normalizedCompareSelectedIds.length
-                                                    }
-                                                    onExpand={() =>
-                                                        setTableDockOpen(true)
+                                                    selectedApartmentId={
+                                                        selectedId
                                                     }
                                                 />
-                                            )}
-                                        </ResizablePanel>
-                                    </>
-                                )}
+                                            </ResizablePanel>
+                                            <ResizableHandle withHandle />
+                                            <ResizablePanel
+                                                defaultSize={panelSizes[1]}
+                                                onResize={size =>
+                                                    setPanelSizes(prev => [
+                                                        prev[0],
+                                                        typeof size === "number"
+                                                            ? size
+                                                            : prev[1]
+                                                    ])
+                                                }
+                                            >
+                                                {tableDockOpen ? (
+                                                    <ApartmentDataTable
+                                                        data={
+                                                            workspace.derived
+                                                                .visibleApartments
+                                                        }
+                                                        selectedId={
+                                                            activeSelectedId
+                                                        }
+                                                        compareSelectedIds={
+                                                            normalizedCompareSelectedIds
+                                                        }
+                                                        canCompare={canCompare}
+                                                        onCompareSelectedIdsChange={
+                                                            handleCompareSelectedIdsChange
+                                                        }
+                                                        onSelect={
+                                                            handleSelectApartment
+                                                        }
+                                                        onCompare={() => {
+                                                            setCompareOpen(true)
+                                                            sendTelemetry({
+                                                                event_name:
+                                                                    "compare_mode_entered",
+                                                                flow_name:
+                                                                    "workspace_interaction",
+                                                                outcome:
+                                                                    "success",
+                                                                context: `compare_count: ${normalizedCompareSelectedIds.length}`
+                                                            }).catch(() => {})
+                                                        }}
+                                                        onAddApartment={
+                                                            openAddApartment
+                                                        }
+                                                        onEditApartment={
+                                                            openEditApartment
+                                                        }
+                                                        canEditApartment={Boolean(
+                                                            selectedApartment
+                                                        )}
+                                                        onOpenDetails={
+                                                            openDetails
+                                                        }
+                                                        dockOpen={tableDockOpen}
+                                                        onCollapse={() =>
+                                                            setTableDockOpen(
+                                                                false
+                                                            )
+                                                        }
+                                                        pagination={
+                                                            clampedPagination
+                                                        }
+                                                        onPaginationChange={
+                                                            setTablePagination
+                                                        }
+                                                    />
+                                                ) : (
+                                                    <SummaryBar
+                                                        listCount={
+                                                            workspace.derived
+                                                                .filteredApartments
+                                                                .length
+                                                        }
+                                                        compareCount={
+                                                            normalizedCompareSelectedIds.length
+                                                        }
+                                                        onExpand={() =>
+                                                            setTableDockOpen(
+                                                                true
+                                                            )
+                                                        }
+                                                    />
+                                                )}
+                                            </ResizablePanel>
+                                        </>
+                                    )}
 
-                                {isLoading && (
-                                    <div className="flex h-full w-full items-center justify-center bg-background/80">
-                                        <LoadingBanner />
-                                    </div>
-                                )}
-                            </ResizablePanelGroup>
+                                    {isLoading && (
+                                        <div className="flex h-full w-full items-center justify-center bg-background/80">
+                                            <LoadingBanner />
+                                        </div>
+                                    )}
+                                </ResizablePanelGroup>
+                            )}
                         </div>
                     </div>
                     <CompareSheet

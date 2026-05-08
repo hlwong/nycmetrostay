@@ -8,6 +8,7 @@ import {
     PencilSimpleIcon,
     PlusIcon
 } from "@phosphor-icons/react"
+import { Columns } from "lucide-react"
 import {
     type ColumnDef,
     flexRender,
@@ -26,13 +27,7 @@ import { refreshApartment, refreshBatch } from "@/api/client"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
-    Tooltip,
-    TooltipContent,
-    TooltipTrigger
-} from "@/components/ui/tooltip"
-import {
     Card,
-    CardAction,
     CardContent,
     CardFooter,
     CardHeader,
@@ -44,6 +39,12 @@ import {
     CollapsibleContent,
     CollapsibleTrigger
 } from "@/components/ui/collapsible"
+import {
+    DropdownMenu,
+    DropdownMenuCheckboxItem,
+    DropdownMenuContent,
+    DropdownMenuTrigger
+} from "@/components/ui/dropdown-menu"
 import {
     Table,
     TableBody,
@@ -105,8 +106,8 @@ const WORKFLOW_BADGE: Record<
     rejected: { label: "Rejected", variant: "outline" }
 }
 
-import { limitCompareSelection } from "@/utils/compare"
 import { getStatusBadgeVariant } from "@/lib/status-utils"
+import { limitCompareSelection } from "@/utils/compare"
 
 function SortHeader({
     column,
@@ -153,8 +154,8 @@ export function ApartmentDataTable({
     compareSelectedIds,
     onCompareSelectedIdsChange,
     onSelect,
-    onCompare,
-    canCompare,
+    onCompare: _onCompare,
+    canCompare: _canCompare,
     onAddApartment,
     onEditApartment,
     canEditApartment,
@@ -184,6 +185,9 @@ export function ApartmentDataTable({
     onPaginationChange?: OnChangeFn<PaginationState>
 }) {
     const [sorting, setSorting] = useState<SortingState>([])
+    const [columnVisibility, setColumnVisibility] = useState<
+        Record<string, boolean>
+    >({})
     const [refreshingIds, setRefreshingIds] = useState<Set<number>>(new Set())
 
     const columns = useMemo<ColumnDef<Apartment>[]>(
@@ -436,10 +440,12 @@ export function ApartmentDataTable({
         columns,
         state: {
             sorting,
+            columnVisibility,
             ...(pagination != null && { pagination })
         },
         getRowId: row => String(row.id),
         onSortingChange: setSorting,
+        onColumnVisibilityChange: setColumnVisibility,
         onPaginationChange: pagination != null ? onPaginationChange : undefined,
         getCoreRowModel: getCoreRowModel(),
         getPaginationRowModel: getPaginationRowModel(),
@@ -470,66 +476,14 @@ export function ApartmentDataTable({
                     )}
                 >
                     {dockOpen ? (
-                        <>
-                            <div className="space-y-1">
-                                <CardTitle className="text-base">
-                                    Datatable
-                                </CardTitle>
-                            </div>
-                            <CardAction className="flex items-center gap-2">
-                                <Badge variant="secondary">
-                                    {data.length} listings
-                                </Badge>
-                                <Tooltip>
-                                    <TooltipTrigger asChild>
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            disabled={!canCompare}
-                                            onClick={() => {
-                                                if (canCompare) {
-                                                    onCompare()
-                                                }
-                                            }}
-                                        >
-                                            Compare checked
-                                        </Button>
-                                    </TooltipTrigger>
-                                    <TooltipContent side="top">
-                                        {canCompare
-                                            ? "Compare selected apartments"
-                                            : "Select at least 2 apartments to compare"}
-                                    </TooltipContent>
-                                </Tooltip>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    onClick={event =>
-                                        onAddApartment(event.currentTarget)
-                                    }
-                                >
-                                    <PlusIcon data-icon="inline-start" />
-                                    Add
-                                </Button>
-                                <Button
-                                    variant="outline"
-                                    size="sm"
-                                    disabled={!canEditApartment}
-                                    onClick={event =>
-                                        onEditApartment(event.currentTarget)
-                                    }
-                                >
-                                    <PencilSimpleIcon data-icon="inline-start" />
-                                    Edit
-                                </Button>
-                                <CollapsibleTrigger asChild>
-                                    <Button variant="outline" size="sm">
-                                        <ArrowsInSimpleIcon data-icon="inline-start" />
-                                        Collapse
-                                    </Button>
-                                </CollapsibleTrigger>
-                            </CardAction>
-                        </>
+                        <div className="flex items-center gap-2">
+                            <CardTitle className="text-base">
+                                Datatable
+                            </CardTitle>
+                            <Badge variant="secondary">
+                                {data.length} listings
+                            </Badge>
+                        </div>
                     ) : (
                         <CollapsibleTrigger asChild>
                             <div
@@ -563,6 +517,89 @@ export function ApartmentDataTable({
                         </CollapsibleTrigger>
                     )}
                 </CardHeader>
+
+                {dockOpen && (
+                    <div className="flex items-center justify-between gap-3 border-b px-4 py-2">
+                        <Badge variant="outline">
+                            {compareSelectedIds.length}/3 compared
+                        </Badge>
+                        <div className="flex items-center gap-2">
+                            <DropdownMenu>
+                                <DropdownMenuTrigger asChild>
+                                    <Button variant="outline" size="sm">
+                                        <Columns className="size-4" />
+                                        Columns
+                                    </Button>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent
+                                    align="end"
+                                    className="w-48"
+                                >
+                                    {table
+                                        .getAllColumns()
+                                        .filter(
+                                            column =>
+                                                typeof column.accessorFn !==
+                                                    "undefined" ||
+                                                column.id === "select" ||
+                                                column.id === "actions" ||
+                                                column.id === "transit"
+                                        )
+                                        .map(column => (
+                                            <DropdownMenuCheckboxItem
+                                                key={column.id}
+                                                checked={column.getIsVisible()}
+                                                onCheckedChange={value =>
+                                                    column.toggleVisibility(
+                                                        !!value
+                                                    )
+                                                }
+                                            >
+                                                {typeof column.columnDef
+                                                    .header === "string"
+                                                    ? column.columnDef.header
+                                                    : column.id === "select"
+                                                      ? "Compare"
+                                                      : column.id === "actions"
+                                                        ? "Actions"
+                                                        : column.id ===
+                                                            "transit"
+                                                          ? "Transit"
+                                                          : column.id}
+                                            </DropdownMenuCheckboxItem>
+                                        ))}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                            <Button
+                                variant="default"
+                                size="sm"
+                                onClick={event =>
+                                    onAddApartment(event.currentTarget)
+                                }
+                            >
+                                <PlusIcon data-icon="inline-start" />
+                                Add
+                            </Button>
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                disabled={!canEditApartment}
+                                onClick={event =>
+                                    onEditApartment(event.currentTarget)
+                                }
+                            >
+                                <PencilSimpleIcon data-icon="inline-start" />
+                                Edit
+                            </Button>
+                            <CollapsibleTrigger asChild>
+                                <Button variant="ghost" size="sm">
+                                    <ArrowsInSimpleIcon data-icon="inline-start" />
+                                    Collapse
+                                </Button>
+                            </CollapsibleTrigger>
+                        </div>
+                    </div>
+                )}
 
                 <CollapsibleContent>
                     <CardContent className="min-h-0 flex-1 overflow-auto p-0">
@@ -667,12 +704,7 @@ export function ApartmentDataTable({
                     </CardContent>
 
                     <CardFooter className="border-t px-4 py-3">
-                        <div className="flex w-full items-center justify-between gap-3 text-muted-foreground text-sm">
-                            <div className="flex items-center gap-2">
-                                <Badge variant="outline">
-                                    {compareSelectedIds.length}/3 compared
-                                </Badge>
-                            </div>
+                        <div className="flex w-full items-center justify-end gap-3 text-muted-foreground text-sm">
                             <div className="flex items-center gap-2">
                                 <div className="flex items-center gap-1 text-xs">
                                     <Button

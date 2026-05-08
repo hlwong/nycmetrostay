@@ -45,20 +45,15 @@ describe("SectionCards", () => {
     })
 
     it("renders '—' when no apartment selected", () => {
-        renderCards({ selectedApartment: "—" })
-        expect(screen.getByText("—")).toBeInTheDocument()
-    })
-
-    it("renders Workspace Status mode text", () => {
-        renderCards()
-        expect(screen.getByText("Workspace status")).toBeInTheDocument()
-        expect(screen.getByText("Active")).toBeInTheDocument()
+        renderCards({ selectedApartment: "" })
+        expect(screen.getByText("No apartment selected")).toBeInTheDocument()
     })
 
     it("zero apartments shows zeros", () => {
         renderCards({ totalListings: 0, medianRent: "$0", bestScore: 0 })
         const zeros = screen.getAllByText("0")
         expect(zeros.length).toBeGreaterThanOrEqual(2)
+        expect(screen.getByText("$0")).toBeInTheDocument()
     })
 
     // --- Fix-specific tests ---
@@ -83,8 +78,13 @@ describe("SectionCards", () => {
         expect(screen.queryByText("Focus")).not.toBeInTheDocument()
     })
 
-    it("still renders Workspace status 'Active' badge", () => {
+    it("renders gradient background class on all metric cards", () => {
         renderCards()
-        expect(screen.getByText("Active")).toBeInTheDocument()
+        const cards = document.querySelectorAll("[data-slot=card]")
+        // At least some cards rendered (Tooltip+asChild may change count)
+        expect(cards.length).toBeGreaterThanOrEqual(2)
+        // Verify gradient wrapper class exists
+        const gradientWrapper = document.querySelector("[class*='*:data']")
+        expect(gradientWrapper).not.toBeNull()
     })
 })

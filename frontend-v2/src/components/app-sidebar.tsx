@@ -1,6 +1,8 @@
+import { Building2, Filter, SlidersHorizontal } from "lucide-react"
 import type * as React from "react"
-import { ScoringConfigPanel } from "@/components/ScoringConfigPanel"
 import { FilterPopover } from "@/components/FilterPopover"
+import { ScoringConfigPanel } from "@/components/ScoringConfigPanel"
+import { Badge } from "@/components/ui/badge"
 import {
     Popover,
     PopoverContent,
@@ -9,14 +11,16 @@ import {
 import {
     Sidebar,
     SidebarContent,
+    SidebarFooter,
     SidebarGroup,
     SidebarGroupContent,
+    SidebarGroupLabel,
+    SidebarHeader,
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem
 } from "@/components/ui/sidebar"
 import type { BedroomFilter, SortFilter } from "@/types"
-import { Filter, SlidersHorizontal } from "lucide-react"
 
 export type { BedroomFilter, SortFilter }
 
@@ -37,6 +41,7 @@ type AppSidebarProps = React.ComponentProps<typeof Sidebar> & {
     selectedExclusionFilters: string[]
     onExclusionToggle: (value: string, checked: boolean) => void
     onSaveFilters: () => void
+    workspaceStatus: string
 }
 
 export function AppSidebar({
@@ -56,12 +61,22 @@ export function AppSidebar({
     selectedExclusionFilters,
     onExclusionToggle,
     onSaveFilters,
+    workspaceStatus,
     ...props
 }: AppSidebarProps) {
     return (
         <Sidebar collapsible="icon" variant="floating" {...props}>
+            <SidebarHeader>
+                <div className="flex items-center gap-2 px-2 py-3">
+                    <Building2 className="size-5 shrink-0" />
+                    <span className="truncate font-semibold text-sm group-data-[collapsible=icon]:hidden">
+                        NYCMetroStay
+                    </span>
+                </div>
+            </SidebarHeader>
             <SidebarContent>
                 <SidebarGroup>
+                    <SidebarGroupLabel>Navigation</SidebarGroupLabel>
                     <SidebarGroupContent>
                         <SidebarMenu>
                             <SidebarMenuItem>
@@ -76,7 +91,7 @@ export function AppSidebar({
                                         side="right"
                                         align="start"
                                         sideOffset={8}
-                                        className="w-[360px] max-h-[80vh] overflow-y-auto"
+                                        className="max-h-[80vh] w-[360px] overflow-y-auto"
                                     >
                                         <FilterPopover
                                             searchQuery={searchQuery}
@@ -123,7 +138,7 @@ export function AppSidebar({
                                         side="right"
                                         align="start"
                                         sideOffset={8}
-                                        className="w-[360px] max-h-[80vh] overflow-y-auto"
+                                        className="max-h-[80vh] w-[360px] overflow-y-auto"
                                     >
                                         <ScoringConfigPanel />
                                     </PopoverContent>
@@ -133,6 +148,21 @@ export function AppSidebar({
                     </SidebarGroupContent>
                 </SidebarGroup>
             </SidebarContent>
+            <SidebarFooter>
+                <div className="flex items-center gap-2 px-2 py-2">
+                    <div className="flex flex-1 items-center gap-2">
+                        <span className="truncate text-muted-foreground text-xs group-data-[collapsible=icon]:hidden">
+                            {workspaceStatus}
+                        </span>
+                        <Badge
+                            variant="secondary"
+                            className="shrink-0 text-[10px]"
+                        >
+                            Active
+                        </Badge>
+                    </div>
+                </div>
+            </SidebarFooter>
         </Sidebar>
     )
 }

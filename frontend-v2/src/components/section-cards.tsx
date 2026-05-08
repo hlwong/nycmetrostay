@@ -1,6 +1,4 @@
-import { Badge } from "@/components/ui/badge"
-import { Card, CardContent } from "@/components/ui/card"
-import { Separator } from "@/components/ui/separator"
+import { Card, CardFooter, CardHeader, CardTitle } from "@/components/ui/card"
 import {
     Tooltip,
     TooltipContent,
@@ -21,113 +19,94 @@ export function SectionCards({
     selectedApartment
 }: SectionCardsProps) {
     return (
-        <div className="grid grid-cols-1 gap-4 xl:grid-cols-[1.05fr_0.95fr]">
-            <Card
-                className="border-border/70 bg-card/70 shadow-sm xl:col-span-2"
-                size="sm"
-            >
-                <CardContent className="flex flex-wrap items-center gap-x-6 gap-y-3 px-4 py-3">
-                    <div className="flex items-center gap-3">
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <div className="grid gap-0.5">
-                                    <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
-                                        Listings
-                                    </span>
-                                    <span className="font-semibold text-sm tabular-nums">
-                                        {totalListings}
-                                    </span>
-                                </div>
-                            </TooltipTrigger>
-                            <TooltipContent side="bottom">
-                                Number of apartments in the current workspace
-                            </TooltipContent>
-                        </Tooltip>
-                    </div>
-
-                    <Separator
-                        orientation="vertical"
-                        className="hidden h-8 sm:block"
-                    />
-
-                    <div className="flex items-center gap-3">
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <div className="grid gap-0.5">
-                                    <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
-                                        Median rent
-                                    </span>
-                                    <span className="font-semibold text-sm tabular-nums">
-                                        {medianRent}
-                                    </span>
-                                </div>
-                            </TooltipTrigger>
-                            <TooltipContent side="bottom">
-                                Midpoint rent across all listings
-                            </TooltipContent>
-                        </Tooltip>
-                    </div>
-
-                    <Separator
-                        orientation="vertical"
-                        className="hidden h-8 sm:block"
-                    />
-
-                    <div className="flex items-center gap-3">
-                        <div className="grid gap-0.5">
-                            <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
-                                Best score
-                            </span>
-                            <span className="font-semibold text-sm tabular-nums">
-                                {bestScore}
-                            </span>
+        <div className="flex-1 min-w-0 *:data-[slot=card]:bg-gradient-to-t *:data-[slot=card]:from-primary/5 *:data-[slot=card]:to-card">
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                {/* Listings card */}
+                <Card className="@container/card">
+                    <CardHeader>
+                        <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
+                            Listings
+                        </span>
+                        <CardTitle className="font-semibold @[250px]/card:text-3xl text-2xl tabular-nums">
+                            {totalListings}
+                        </CardTitle>
+                    </CardHeader>
+                    <CardFooter className="flex-col items-start gap-1 text-sm">
+                        <div className="text-muted-foreground">
+                            Apartments in the current workspace
                         </div>
-                    </div>
+                    </CardFooter>
+                </Card>
 
-                    <Separator
-                        orientation="vertical"
-                        className="hidden h-8 sm:block"
-                    />
-
-                    <div className="flex min-w-0 items-center gap-3">
-                        <Tooltip>
-                            <TooltipTrigger asChild>
-                                <div className="grid gap-0.5">
-                                    <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
-                                        Selected
-                                    </span>
-                                    <span className="truncate font-semibold text-sm">
-                                        {selectedApartment}
-                                    </span>
+                {/* Median Rent card */}
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Card className="@container/card cursor-default">
+                            <CardHeader>
+                                <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
+                                    Median rent
+                                </span>
+                                <CardTitle className="font-semibold @[250px]/card:text-3xl text-2xl tabular-nums">
+                                    {medianRent}
+                                </CardTitle>
+                            </CardHeader>
+                            <CardFooter className="flex-col items-start gap-1 text-sm">
+                                <div className="text-muted-foreground">
+                                    Midpoint rent across all listings
                                 </div>
-                            </TooltipTrigger>
-                            <TooltipContent side="bottom">
-                                Currently selected apartment (click a pin or
-                                table row to change)
-                            </TooltipContent>
-                        </Tooltip>
-                    </div>
+                            </CardFooter>
+                        </Card>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom">
+                        Midpoint rent across all listings
+                    </TooltipContent>
+                </Tooltip>
 
-                    <Separator
-                        orientation="vertical"
-                        className="hidden h-8 sm:block"
-                    />
-
-                    <div className="flex items-center gap-3">
-                        <div className="grid gap-0.5">
-                            <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
-                                Workspace status
-                            </span>
-                            <span className="font-semibold text-sm">
-                                Cache-first
-                            </span>
+                {/* Best Score card */}
+                <Card className="@container/card">
+                    <CardHeader>
+                        <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
+                            Best score
+                        </span>
+                        <CardTitle className="font-semibold @[250px]/card:text-3xl text-2xl tabular-nums">
+                            {bestScore}
+                        </CardTitle>
+                    </CardHeader>
+                    <CardFooter className="flex-col items-start gap-1 text-sm">
+                        <div className="text-muted-foreground">
+                            Highest search fit score in results
                         </div>
-                        <Badge variant="secondary" className="shrink-0">
-                            Active
-                        </Badge>
-                    </div>
-                </CardContent>
-            </Card>
+                    </CardFooter>
+                </Card>
+
+                {/* Selected apartment card */}
+                <Tooltip>
+                    <TooltipTrigger asChild>
+                        <Card className="@container/card cursor-default">
+                            <CardHeader>
+                                <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
+                                    Selected
+                                </span>
+                                <CardTitle className="truncate font-semibold @[250px]/card:text-3xl text-2xl">
+                                    {selectedApartment || (
+                                        <span className="text-muted-foreground">
+                                            No apartment selected
+                                        </span>
+                                    )}
+                                </CardTitle>
+                            </CardHeader>
+                            <CardFooter className="flex-col items-start gap-1 text-sm">
+                                <div className="text-muted-foreground">
+                                    Currently selected apartment
+                                </div>
+                            </CardFooter>
+                        </Card>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom">
+                        Click a pin or table row to select an apartment
+                    </TooltipContent>
+                </Tooltip>
+            </div>
         </div>
     )
 }
