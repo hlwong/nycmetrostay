@@ -145,19 +145,13 @@
         @apply !animate-none;
     }
     .leaflet-popup-tip-container {
-        overflow: visible !important;
-        width: 20px;
-        height: 10px;
-        position: absolute;
-        bottom: -10px;
-        left: 50%;
-        margin-left: -10px;
+        overflow: visible;
     }
     .leaflet-popup-tip {
-        width: 0 !important;
-        height: 0 !important;
-        border: 10px solid transparent !important;
-        border-top-color: #fff !important;
+        width: 0;
+        height: 0;
+        border: 10px solid transparent;
+        border-top-color: #fff;
     }
     .leaflet-popup-close-button {
         @apply ring-offset-background focus:ring-ring bg-secondary rounded-xs opacity-70 transition-opacity hover:opacity-100 focus:ring-2 focus:outline-hidden;

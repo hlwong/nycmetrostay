@@ -259,7 +259,10 @@ function MapSelectionSync({
                 a.latitude !== 0 &&
                 a.longitude !== 0
             ) {
-                map.set(`${a.latitude},${a.longitude}`, a.id)
+                map.set(
+                    `${a.latitude.toFixed(6)},${a.longitude.toFixed(6)}`,
+                    a.id
+                )
             }
         }
         lookupRef.current = map
@@ -271,7 +274,9 @@ function MapSelectionSync({
             const marker = e.popup?._source
             if (!marker) return
             const ll = marker.getLatLng()
-            const id = lookupRef.current.get(`${ll.lat},${ll.lng}`)
+            if (!ll) return
+            const key = `${ll.lat.toFixed(6)},${ll.lng.toFixed(6)}`
+            const id = lookupRef.current.get(key)
             if (id != null) onSelect(id)
         }
         // popupclose intentionally does NOT deselect — selection persists
