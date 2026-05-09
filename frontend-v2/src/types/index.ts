@@ -234,6 +234,7 @@ export interface POIPoint {
     longitude: number
     distanceM: number
     osmID: number
+    osmType: string
 }
 
 export interface RoutePolyline {

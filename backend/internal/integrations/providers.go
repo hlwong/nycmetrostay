@@ -616,6 +616,7 @@ type osmElement struct {
 	ID   int64
 	Lat  float64
 	Lon  float64
+	Type string
 	Tags map[string]string
 }
 
@@ -637,6 +638,7 @@ func collectPOIPoints(apartmentID int64, lat, lon float64, elements []osmElement
 			Longitude:   element.Lon,
 			DistanceM:   distanceMeters(lat, lon, element.Lat, element.Lon),
 			OSMID:       element.ID,
+			OSMType:     element.Type,
 		}
 		grouped[category] = append(grouped[category], point)
 	}
@@ -745,6 +747,7 @@ func (c *Clients) overpass(ctx context.Context, query string, ttl time.Duration)
 			ID:   int64(n.ID),
 			Lat:  n.Lat,
 			Lon:  n.Lon,
+			Type: "node",
 			Tags: n.Tags.Map(),
 		})
 	}
@@ -770,6 +773,7 @@ func (c *Clients) overpass(ctx context.Context, query string, ttl time.Duration)
 					ID:   e.ID,
 					Lat:  e.Center.Lat,
 					Lon:  e.Center.Lon,
+					Type: e.Type,
 					Tags: e.Tags,
 				})
 			}

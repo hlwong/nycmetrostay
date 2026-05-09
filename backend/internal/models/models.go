@@ -248,6 +248,7 @@ type POIPoint struct {
 	Longitude   float64 `json:"longitude"`
 	DistanceM   float64 `json:"distanceM"`
 	OSMID       int64   `json:"osmID"`
+	OSMType     string  `json:"osmType"`
 }
 
 type RoutePolyline struct {

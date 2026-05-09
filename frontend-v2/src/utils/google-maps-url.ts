@@ -36,9 +36,12 @@ export function buildPOIMapsUrl(poi: POIPoint): string {
 
 /**
  * Build an OpenStreetMap URL for a POI point.
- * Opens OSM centered on the POI coordinates with a marker.
+ * Uses direct element URL if osmType is available; falls back to coordinate marker.
  */
 export function buildOSMPOIMapsUrl(poi: POIPoint): string {
+    if (poi.osmType && poi.osmID) {
+        return `https://www.openstreetmap.org/${poi.osmType}/${poi.osmID}`
+    }
     return `https://www.openstreetmap.org/?mlat=${poi.latitude}&mlon=${poi.longitude}`
 }
 
