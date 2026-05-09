@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState } from "react"
 import { useMap, useMapEvents } from "react-leaflet"
 import { toast } from "sonner"
 import { fetchMapData } from "@/api/client"
-import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
     Map as MapContainer,
@@ -495,7 +494,7 @@ export function MapViewport({
     return (
         <div className="flex h-full flex-col overflow-hidden rounded-4xl bg-card shadow-md">
             <div className="relative flex-1">
-                <div className="absolute inset-0 z-10">
+                <div className="absolute inset-0 z-0">
                     <MapContainer center={center} zoom={zoom}>
                         <MapTileLayer name="OSM" />
                         <MapFullscreenControl />
@@ -592,12 +591,6 @@ export function MapViewport({
                                         </div>
                                         <div className="flex items-center justify-between">
                                             <div className="flex items-center gap-2">
-                                                <Badge
-                                                    variant="secondary"
-                                                    className="px-2 py-0.5 text-[11px]"
-                                                >
-                                                    {apartment.searchFitScore}
-                                                </Badge>
                                                 <span className="text-muted-foreground text-xs">
                                                     {(() => {
                                                         const s =
