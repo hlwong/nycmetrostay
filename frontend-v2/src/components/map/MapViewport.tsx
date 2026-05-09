@@ -277,6 +277,11 @@ function MapSelectionSync({
             if (!ll) return
             const key = `${ll.lat.toFixed(6)},${ll.lng.toFixed(6)}`
             const id = lookupRef.current.get(key)
+            console.log("MapSelectionSync", {
+                key,
+                id,
+                mapSize: lookupRef.current.size
+            })
             if (id != null) onSelect(id)
         }
         // popupclose intentionally does NOT deselect — selection persists
