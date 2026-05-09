@@ -392,7 +392,7 @@ export function MapViewport({
         }
     }, [apartment, mapDataByApartment])
 
-    const hasEnteredZone = currentZoom >= 13
+    const hasEnteredZone = currentZoom >= 14
     const [showPOIZone, setShowPOIZone] = useState(hasEnteredZone)
 
     useEffect(() => {
