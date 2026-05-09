@@ -18,7 +18,7 @@ export default defineConfig({
   webServer: [
     {
       command: 'cd ../backend && DATABASE_PATH=data/nycmetrostay-mock-backup.db ./nycmetrostay-backend',
-      url: 'http://localhost:8000/api/health',
+      url: 'http://localhost:8000/api/healthz',
       timeout: 15000,
       reuseExistingServer: !process.env.CI,
     },
