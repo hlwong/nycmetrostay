@@ -39,12 +39,13 @@ import {
 import { cn } from "@/lib/utils"
 import type { Apartment, WorkflowStatus } from "@/types"
 
+const rentFormatter = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0
+})
 function formatRent(value: number) {
-    return new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD",
-        maximumFractionDigits: 0
-    }).format(value)
+    return rentFormatter.format(value)
 }
 
 function formatBedrooms(bedrooms: number): string {
@@ -380,31 +381,34 @@ export function ApartmentDataTable({
                         <DropdownMenuContent align="end" className="w-48">
                             {table
                                 .getAllColumns()
-                                .filter(
-                                    column =>
-                                        typeof column.accessorFn !==
-                                            "undefined" ||
-                                        column.id === "select" ||
-                                        column.id === "transit"
-                                )
-                                .map(column => (
-                                    <DropdownMenuCheckboxItem
-                                        key={column.id}
-                                        checked={column.getIsVisible()}
-                                        onCheckedChange={value =>
-                                            column.toggleVisibility(!!value)
-                                        }
-                                    >
-                                        {typeof column.columnDef.header ===
-                                        "string"
-                                            ? column.columnDef.header
-                                            : column.id === "select"
-                                              ? "Compare"
-                                              : column.id === "transit"
-                                                ? "Transit"
-                                                : column.id}
-                                    </DropdownMenuCheckboxItem>
-                                ))}
+                                .reduce<React.ReactNode[]>((acc, column) => {
+                                    if (
+                                        typeof column.accessorFn ===
+                                            "undefined" &&
+                                        column.id !== "select" &&
+                                        column.id !== "transit"
+                                    )
+                                        return acc
+                                    acc.push(
+                                        <DropdownMenuCheckboxItem
+                                            key={column.id}
+                                            checked={column.getIsVisible()}
+                                            onCheckedChange={value =>
+                                                column.toggleVisibility(!!value)
+                                            }
+                                        >
+                                            {typeof column.columnDef.header ===
+                                            "string"
+                                                ? column.columnDef.header
+                                                : column.id === "select"
+                                                  ? "Compare"
+                                                  : column.id === "transit"
+                                                    ? "Transit"
+                                                    : column.id}
+                                        </DropdownMenuCheckboxItem>
+                                    )
+                                    return acc
+                                }, [])}
                         </DropdownMenuContent>
                     </DropdownMenu>
                     <div className="flex items-center gap-0">

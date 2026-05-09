@@ -35,12 +35,13 @@ function uniqueApartments(apartments: Apartment[]) {
 
 // --- Loading state UI ---
 
+const rentFormatter = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0
+})
 function formatRent(value: number) {
-    return new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD",
-        maximumFractionDigits: 0
-    }).format(value)
+    return rentFormatter.format(value)
 }
 
 function LoadingBanner() {

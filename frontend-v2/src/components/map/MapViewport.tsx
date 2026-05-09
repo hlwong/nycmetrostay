@@ -99,12 +99,13 @@ function getPOIColor(type: string): string {
     return POI_COLORS[type] ?? "#6b7280"
 }
 
+const rentFormatter = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0
+})
 function formatRent(value: number) {
-    return new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD",
-        maximumFractionDigits: 0
-    }).format(value)
+    return rentFormatter.format(value)
 }
 
 function formatBedrooms(bedrooms: number): string {
@@ -436,18 +437,22 @@ export function MapViewport({
 
     const activeLayerGroupNames = useMemo(
         () =>
-            Object.entries(categoryGroups)
-                .filter(([, group]) => group.pois.length > 0)
-                .map(([, group]) => group.label),
+            Object.entries(categoryGroups).reduce<string[]>(
+                (acc, [, group]) => {
+                    if (group.pois.length > 0) acc.push(group.label)
+                    return acc
+                },
+                []
+            ),
         [categoryGroups]
     )
 
     const poiLayerGroups = useMemo(() => {
         if (!poizone) return null
 
-        return Object.entries(categoryGroups)
-            .filter(([, group]) => group.pois.length > 0)
-            .map(([key, group]) => {
+        return Object.entries(categoryGroups).reduce<React.ReactNode[]>(
+            (acc, [key, group]) => {
+                if (group.pois.length === 0) return acc
                 const isTransit = key === "transit"
                 const markers = group.pois.map(poi => (
                     <POICircleMarker
@@ -458,7 +463,7 @@ export function MapViewport({
                     />
                 ))
 
-                return (
+                acc.push(
                     <MapLayerGroup key={key} name={group.label}>
                         {isTransit ? (
                             <MapMarkerClusterGroup
@@ -482,7 +487,10 @@ export function MapViewport({
                         )}
                     </MapLayerGroup>
                 )
-            })
+                return acc
+            },
+            []
+        )
     }, [categoryGroups, poizone, poiShowLabels])
 
     function handleRecenter() {
@@ -491,6 +499,7 @@ export function MapViewport({
         toast.success(`Centered on ${apartment.addressInput}`)
     }
 
+    const compareSet = new Set(compareIds)
     return (
         <div className="flex h-full flex-col overflow-hidden rounded-4xl bg-card shadow-md">
             <div className="relative flex-1">
@@ -507,18 +516,18 @@ export function MapViewport({
                         <MapCenterController apartment={apartment} />
 
                         {pinsVisible &&
-                            apartments
-                                .filter(
-                                    item =>
-                                        item.latitude != null &&
-                                        item.latitude !== 0 &&
-                                        Number.isFinite(item.latitude) &&
-                                        item.longitude != null &&
-                                        item.longitude !== 0 &&
-                                        Number.isFinite(item.longitude)
-                                )
-                                .map(item => {
-                                    return (
+                            apartments.reduce<React.ReactNode[]>(
+                                (acc, item) => {
+                                    if (
+                                        item.latitude == null ||
+                                        item.latitude === 0 ||
+                                        !Number.isFinite(item.latitude) ||
+                                        item.longitude == null ||
+                                        item.longitude === 0 ||
+                                        !Number.isFinite(item.longitude)
+                                    )
+                                        return acc
+                                    acc.push(
                                         <MapMarker
                                             key={item.id}
                                             position={[
@@ -553,7 +562,10 @@ export function MapViewport({
                                             }}
                                         />
                                     )
-                                })}
+                                    return acc
+                                },
+                                []
+                            )}
 
                         {apartment &&
                             selectedApartmentId &&
@@ -651,9 +663,7 @@ export function MapViewport({
                                                     }
                                                 }}
                                             >
-                                                {compareIds.includes(
-                                                    apartment.id
-                                                )
+                                                {compareSet.has(apartment.id)
                                                     ? "− Remove"
                                                     : "+ Compare"}
                                             </Button>

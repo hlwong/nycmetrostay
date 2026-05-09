@@ -45,12 +45,13 @@ type FilterPopoverProps = {
     onSaveFilters: () => void
 }
 
+const rentFormatter = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0
+})
 function formatCurrency(value: number) {
-    return new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD",
-        maximumFractionDigits: 0
-    }).format(value)
+    return rentFormatter.format(value)
 }
 
 export function FilterPopover({

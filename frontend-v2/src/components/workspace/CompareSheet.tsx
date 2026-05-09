@@ -49,12 +49,13 @@ function extractBorough(addressNormalized: string): string {
     return ""
 }
 
+const rentFormatter = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0
+})
 function formatRent(value: number) {
-    return new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD",
-        maximumFractionDigits: 0
-    }).format(value)
+    return rentFormatter.format(value)
 }
 
 function ApartmentPanel({
@@ -256,27 +257,35 @@ export function CompareSheet({
 
     // Determine which amenities are unique to each apartment
     const allAmenities: Record<string, string[]> = {
-        elevator: compareSet
-            .filter(a => a.elevator === "yes")
-            .map(a => String(a.id)),
-        laundry: compareSet
-            .filter(a => a.laundry !== "none")
-            .map(a => String(a.id)),
-        doorman: compareSet
-            .filter(a => a.doorman === "yes")
-            .map(a => String(a.id)),
-        dishwasher: compareSet
-            .filter(a => a.dishwasher === "yes")
-            .map(a => String(a.id))
+        elevator: compareSet.reduce<string[]>((acc, a) => {
+            if (a.elevator === "yes") acc.push(String(a.id))
+            return acc
+        }, []),
+        laundry: compareSet.reduce<string[]>((acc, a) => {
+            if (a.laundry !== "none") acc.push(String(a.id))
+            return acc
+        }, []),
+        doorman: compareSet.reduce<string[]>((acc, a) => {
+            if (a.doorman === "yes") acc.push(String(a.id))
+            return acc
+        }, []),
+        dishwasher: compareSet.reduce<string[]>((acc, a) => {
+            if (a.dishwasher === "yes") acc.push(String(a.id))
+            return acc
+        }, [])
     }
 
     function getUniqueAmenities(apartmentId: number): string[] {
         const id = String(apartmentId)
-        return Object.entries(allAmenities)
-            .filter(
-                ([, ids]) => ids.includes(id) && ids.length < compareSet.length
-            )
-            .map(([key]) => key)
+        return Object.entries(allAmenities).reduce<string[]>(
+            (acc, [key, ids]) => {
+                if (ids.includes(id) && ids.length < compareSet.length) {
+                    acc.push(key)
+                }
+                return acc
+            },
+            []
+        )
     }
 
     return (
