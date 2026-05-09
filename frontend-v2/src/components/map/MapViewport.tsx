@@ -216,24 +216,18 @@ function POICircleMarker({
 }
 
 function MapCenterController({
-    apartment,
-    onFlyStart,
-    onFlyEnd
+    apartment
 }: {
     apartment: MapViewportProps["apartment"]
-    onFlyStart: () => void
-    onFlyEnd: () => void
 }) {
     const map = useMap()
 
     // biome-ignore lint/correctness/useExhaustiveDependencies: fly only on apt change
     useEffect(() => {
         if (!apartment) return
-        onFlyStart()
         map.flyTo([apartment.latitude, apartment.longitude], map.getZoom(), {
             duration: 0.8
         })
-        map.once("moveend", onFlyEnd)
     }, [apartment?.id, map])
 
     return null
@@ -272,7 +266,6 @@ export function MapViewport({
     const [mapDataByApartment, setMapDataByApartment] = useState<
         Map<number, MapDataApartment>
     >(new Map())
-    const [isFlying, setIsFlying] = useState(false)
 
     useEffect(() => {
         let cancelled = false
@@ -542,11 +535,7 @@ export function MapViewport({
                                 onZoomChange?.(z)
                             }}
                         />
-                        <MapCenterController
-                            apartment={apartment}
-                            onFlyStart={() => setIsFlying(true)}
-                            onFlyEnd={() => setIsFlying(false)}
-                        />
+                        <MapCenterController apartment={apartment} />
 
                         {pinsVisible &&
                             apartments.reduce<React.ReactNode[]>(
@@ -589,193 +578,181 @@ export function MapViewport({
                                                 />
                                             }
                                             eventHandlers={{
-                                                click: () =>
-                                                    onSelectApartment(item.id),
                                                 dblclick: () =>
                                                     onOpenViewMode?.(item.id)
                                             }}
-                                        />
+                                        >
+                                            <MapPopup autoPan={false}>
+                                                <div className="space-y-3">
+                                                    <div>
+                                                        <div className="font-semibold text-sm">
+                                                            {item.addressInput}
+                                                        </div>
+                                                        <div className="text-muted-foreground text-xs">
+                                                            {extractBorough(
+                                                                item.addressNormalized
+                                                            )}
+                                                        </div>
+                                                    </div>
+                                                    <div className="flex items-center gap-3 text-sm">
+                                                        <span className="font-medium">
+                                                            {formatRent(
+                                                                item.rent
+                                                            )}
+                                                        </span>
+                                                        <span className="text-muted-foreground">
+                                                            {formatBedrooms(
+                                                                item.bedrooms
+                                                            )}
+                                                        </span>
+                                                        <span className="text-muted-foreground">
+                                                            {item.bathrooms}
+                                                        </span>
+                                                    </div>
+                                                    <div className="flex items-center justify-between">
+                                                        <span className="text-muted-foreground text-xs">
+                                                            {(() => {
+                                                                const s =
+                                                                    item
+                                                                        .computed
+                                                                        ?.nearestSubwayMinutes
+                                                                const c =
+                                                                    item
+                                                                        .computed
+                                                                        ?.commuteMinutes
+                                                                if (
+                                                                    s != null &&
+                                                                    c != null
+                                                                )
+                                                                    return `${s}m subway / ${c}m commute`
+                                                                if (s != null)
+                                                                    return `${s}m subway`
+                                                                if (c != null)
+                                                                    return `${c}m commute`
+                                                                return "—"
+                                                            })()}
+                                                        </span>
+                                                        <Button
+                                                            variant={
+                                                                compareIds.includes(
+                                                                    item.id
+                                                                )
+                                                                    ? "destructive"
+                                                                    : "outline"
+                                                            }
+                                                            size="xs"
+                                                            className="h-6 px-2 text-[11px]"
+                                                            onClick={() => {
+                                                                const isInSet =
+                                                                    compareIds.includes(
+                                                                        item.id
+                                                                    )
+                                                                if (isInSet) {
+                                                                    onCompareRemove?.(
+                                                                        item.id
+                                                                    )
+                                                                    toast.success(
+                                                                        "Removed from comparison."
+                                                                    )
+                                                                } else if (
+                                                                    compareIds.length <
+                                                                    3
+                                                                ) {
+                                                                    onCompareAdd?.(
+                                                                        item.id
+                                                                    )
+                                                                    toast.success(
+                                                                        "Added to comparison."
+                                                                    )
+                                                                } else {
+                                                                    toast.error(
+                                                                        "Comparison set is full (max 3)."
+                                                                    )
+                                                                }
+                                                            }}
+                                                        >
+                                                            {compareSet.has(
+                                                                item.id
+                                                            )
+                                                                ? "− Remove"
+                                                                : "+ Compare"}
+                                                        </Button>
+                                                    </div>
+                                                    <div className="flex items-center gap-1.5 pt-1">
+                                                        <Tooltip>
+                                                            <TooltipTrigger
+                                                                asChild
+                                                            >
+                                                                <Button
+                                                                    variant="outline"
+                                                                    size="xs"
+                                                                    className="h-6 px-2 text-[11px]"
+                                                                    onClick={() => {
+                                                                        const url =
+                                                                            buildApartmentMapsUrl(
+                                                                                item
+                                                                            )
+                                                                        if (url)
+                                                                            window.open(
+                                                                                url,
+                                                                                "_blank",
+                                                                                "noopener,noreferrer"
+                                                                            )
+                                                                    }}
+                                                                >
+                                                                    <MapPin className="mr-1 size-2.5" />
+                                                                    Maps
+                                                                </Button>
+                                                            </TooltipTrigger>
+                                                            <TooltipContent side="top">
+                                                                Open location in
+                                                                Google Maps
+                                                            </TooltipContent>
+                                                        </Tooltip>
+                                                        <Tooltip>
+                                                            <TooltipTrigger
+                                                                asChild
+                                                            >
+                                                                <Button
+                                                                    variant="outline"
+                                                                    size="xs"
+                                                                    className="h-6 px-2 text-[11px]"
+                                                                    onClick={() => {
+                                                                        const url =
+                                                                            buildCommuteMapsUrl(
+                                                                                item
+                                                                            )
+                                                                        if (url)
+                                                                            window.open(
+                                                                                url,
+                                                                                "_blank",
+                                                                                "noopener,noreferrer"
+                                                                            )
+                                                                        else
+                                                                            toast.error(
+                                                                                "No commute destination configured."
+                                                                            )
+                                                                    }}
+                                                                >
+                                                                    <Compass className="mr-1 size-2.5" />
+                                                                    Commute
+                                                                </Button>
+                                                            </TooltipTrigger>
+                                                            <TooltipContent side="top">
+                                                                Get commute
+                                                                directions to
+                                                                configured
+                                                                destination
+                                                            </TooltipContent>
+                                                        </Tooltip>
+                                                    </div>
+                                                </div>
+                                            </MapPopup>
+                                        </MapMarker>
                                     )
                                     return acc
                                 },
                                 []
-                            )}
-
-                        {!isFlying &&
-                            apartment &&
-                            selectedApartmentId &&
-                            apartment.id === selectedApartmentId && (
-                                <MapPopup
-                                    autoPan={false}
-                                    position={[
-                                        apartment.latitude,
-                                        apartment.longitude
-                                    ]}
-                                >
-                                    <div className="space-y-3">
-                                        <div>
-                                            <div className="font-semibold text-sm">
-                                                {apartment.addressInput}
-                                            </div>
-                                            <div className="text-muted-foreground text-xs">
-                                                {extractBorough(
-                                                    apartment.addressNormalized
-                                                )}
-                                            </div>
-                                        </div>
-                                        <div className="flex items-center gap-3 text-sm">
-                                            <span className="font-medium">
-                                                {formatRent(apartment.rent)}
-                                            </span>
-                                            <span className="text-muted-foreground">
-                                                {formatBedrooms(
-                                                    apartment.bedrooms
-                                                )}
-                                            </span>
-                                            <span className="text-muted-foreground">
-                                                {apartment.bathrooms}
-                                            </span>
-                                        </div>
-                                        <div className="flex items-center justify-between">
-                                            <div className="flex items-center gap-2">
-                                                <span className="text-muted-foreground text-xs">
-                                                    {(() => {
-                                                        const s =
-                                                            apartment.computed
-                                                                ?.nearestSubwayMinutes
-                                                        const c =
-                                                            apartment.computed
-                                                                ?.commuteMinutes
-                                                        if (
-                                                            s != null &&
-                                                            c != null
-                                                        )
-                                                            return `${s}m subway / ${c}m commute`
-                                                        if (s != null)
-                                                            return `${s}m subway`
-                                                        if (c != null)
-                                                            return `${c}m commute`
-                                                        return "—"
-                                                    })()}
-                                                </span>
-                                            </div>
-                                            <Button
-                                                variant={
-                                                    compareIds.includes(
-                                                        apartment.id
-                                                    )
-                                                        ? "destructive"
-                                                        : "outline"
-                                                }
-                                                size="xs"
-                                                className="h-6 px-2 text-[11px]"
-                                                disabled={false}
-                                                onClick={() => {
-                                                    const isInSet =
-                                                        compareIds.includes(
-                                                            apartment.id
-                                                        )
-                                                    if (isInSet) {
-                                                        onCompareRemove?.(
-                                                            apartment.id
-                                                        )
-                                                        toast.success(
-                                                            "Removed from comparison."
-                                                        )
-                                                    } else if (
-                                                        compareIds.length < 3
-                                                    ) {
-                                                        onCompareAdd?.(
-                                                            apartment.id
-                                                        )
-                                                        toast.success(
-                                                            "Added to comparison."
-                                                        )
-                                                    } else {
-                                                        toast.error(
-                                                            "Comparison set is full (max 3)."
-                                                        )
-                                                    }
-                                                }}
-                                            >
-                                                {compareSet.has(apartment.id)
-                                                    ? "− Remove"
-                                                    : "+ Compare"}
-                                            </Button>
-                                        </div>
-                                        <div className="flex items-center gap-1.5 pt-1">
-                                            <Tooltip>
-                                                <TooltipTrigger asChild>
-                                                    <Tooltip>
-                                                        <TooltipTrigger asChild>
-                                                            <Button
-                                                                variant="outline"
-                                                                size="xs"
-                                                                className="h-6 px-2 text-[11px]"
-                                                                onClick={() => {
-                                                                    const url =
-                                                                        buildApartmentMapsUrl(
-                                                                            apartment
-                                                                        )
-                                                                    if (url)
-                                                                        window.open(
-                                                                            url,
-                                                                            "_blank",
-                                                                            "noopener,noreferrer"
-                                                                        )
-                                                                }}
-                                                            >
-                                                                <MapPin className="mr-1 size-2.5" />
-                                                                Maps
-                                                            </Button>
-                                                        </TooltipTrigger>
-                                                        <TooltipContent side="top">
-                                                            Get commute
-                                                            directions to
-                                                            configured
-                                                            destination
-                                                        </TooltipContent>
-                                                    </Tooltip>
-                                                </TooltipTrigger>
-                                                <TooltipContent side="top">
-                                                    Open location in Google Maps
-                                                </TooltipContent>
-                                            </Tooltip>
-                                            <Tooltip>
-                                                <TooltipTrigger asChild>
-                                                    <Button
-                                                        variant="outline"
-                                                        size="xs"
-                                                        className="h-6 px-2 text-[11px]"
-                                                        onClick={() => {
-                                                            const url =
-                                                                buildCommuteMapsUrl(
-                                                                    apartment
-                                                                )
-                                                            if (url)
-                                                                window.open(
-                                                                    url,
-                                                                    "_blank",
-                                                                    "noopener,noreferrer"
-                                                                )
-                                                            else
-                                                                toast.error(
-                                                                    "No commute destination configured."
-                                                                )
-                                                        }}
-                                                    >
-                                                        <Compass className="mr-1 size-2.5" />
-                                                        Commute
-                                                    </Button>
-                                                </TooltipTrigger>
-                                                <TooltipContent side="top">
-                                                    Get commute directions to
-                                                    configured destination
-                                                </TooltipContent>
-                                            </Tooltip>
-                                        </div>
-                                    </div>
-                                </MapPopup>
                             )}
 
                         {poiLayerGroups && (
