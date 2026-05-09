@@ -76,7 +76,7 @@ export function PinScoreDial({
     const bgColor = `hsl(${h}, ${s}%, ${l}%)`
 
     const showAddress = zoom > 14
-    const isHighZoom = zoom >= 13
+    const isHighZoom = zoom >= 14
 
     // POI density ring — colored dots around the pin for categories with data
     const activeRingCategories = useMemo(() => {
