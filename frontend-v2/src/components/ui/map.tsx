@@ -346,7 +346,7 @@ function MapFeatureGroup({
 
 function MapLayers({
     defaultTileLayer,
-    defaultLayerGroups = [],
+    defaultLayerGroups = EMPTY_ARRAY,
     ...props
 }: Omit<React.ComponentProps<typeof MapLayersContext.Provider>, "value"> & {
     defaultTileLayer?: string
@@ -357,8 +357,9 @@ function MapLayers({
         defaultTileLayer || ""
     )
     const [layerGroups, setLayerGroups] = useState<MapLayerGroupOption[]>([])
-    const [activeLayerGroups, setActiveLayerGroups] =
-        useState<string[]>(defaultLayerGroups)
+    const [activeLayerGroups, setActiveLayerGroups] = useState<string[]>(
+        () => defaultLayerGroups
+    )
 
     function registerTileLayer(tileLayer: MapTileLayerOption) {
         setTileLayers(prevTileLayers => {
@@ -1536,6 +1537,8 @@ function useDebounceLoadingState(delay = 200) {
 
     return [showLoading, setIsLoading] as const
 }
+
+const EMPTY_ARRAY: string[] = []
 
 export {
     Map,

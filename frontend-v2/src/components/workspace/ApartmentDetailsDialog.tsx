@@ -327,16 +327,21 @@ export function ApartmentDetailsDialog({
                                                     "yes"
                                                         ? "Dishwasher"
                                                         : null
-                                                ]
-                                                    .filter(Boolean)
-                                                    .map(amenity => (
-                                                        <Badge
-                                                            key={amenity}
-                                                            variant="outline"
-                                                        >
-                                                            {amenity}
-                                                        </Badge>
-                                                    ))}
+                                                ].reduce<React.ReactNode[]>(
+                                                    (acc, amenity) => {
+                                                        if (!amenity) return acc
+                                                        acc.push(
+                                                            <Badge
+                                                                key={amenity}
+                                                                variant="outline"
+                                                            >
+                                                                {amenity}
+                                                            </Badge>
+                                                        )
+                                                        return acc
+                                                    },
+                                                    []
+                                                )}
                                             </div>
                                         </div>
                                     </CardContent>

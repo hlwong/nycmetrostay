@@ -33,6 +33,8 @@ import {
 import { PinScoreDial } from "./PinScoreDial"
 import { POILegend } from "./POILegend"
 
+const EMPTY_ARRAY: number[] = []
+
 function MapEmptySpaceHandler({
     onEmptySpaceClick
 }: {
@@ -235,7 +237,7 @@ export function MapViewport({
     pinsVisible,
     onRecenter,
     zoom = 15,
-    compareSelectedIds: compareIds = [],
+    compareSelectedIds: compareIds = EMPTY_ARRAY,
     onCompareAdd,
     onCompareRemove,
     onOpenViewMode,
@@ -252,7 +254,7 @@ export function MapViewport({
     }, [])
 
     const [currentZoom, setCurrentZoom] = useState<number>(zoom)
-    const [poiRadiusTier, setPoiRadiusTier] = useState<number>(
+    const [poiRadiusTier, setPoiRadiusTier] = useState<number>(() =>
         getZoomDefaultRadius(currentZoom)
     )
 

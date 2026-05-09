@@ -119,9 +119,7 @@ describe("ScoringConfigPanel", () => {
                 <ScoringConfigPanel />
             </TooltipProvider>
         )
-        expect(
-            screen.getByText("Loading scoring config...")
-        ).toBeInTheDocument()
+        expect(screen.getByText("Loading scoring config…")).toBeInTheDocument()
     })
 
     // --- Fix-specific tests ---

@@ -74,7 +74,7 @@ export function ScoringConfigPanel() {
     if (loading) {
         return (
             <div className="p-4 text-muted-foreground text-sm">
-                Loading scoring config...
+                Loading scoring config…
             </div>
         )
     }
