@@ -594,7 +594,7 @@ export function MapViewport({
                             selectedApartmentId &&
                             apartment.id === selectedApartmentId && (
                                 <MapPopup
-                                    key={apartment.id}
+                                    autoPan={false}
                                     position={[
                                         apartment.latitude,
                                         apartment.longitude
