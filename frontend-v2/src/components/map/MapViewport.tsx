@@ -1,6 +1,6 @@
 import polylineDecoder from "@mapbox/polyline"
 import { Compass, MapPin } from "@phosphor-icons/react"
-import { useCallback, useEffect, useMemo, useState } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useMap, useMapEvents } from "react-leaflet"
 import { toast } from "sonner"
 import { fetchMapData } from "@/api/client"
@@ -230,6 +230,47 @@ function MapCenterController({
         })
     }, [apartment?.id, map])
 
+    return null
+}
+
+function MapSelectionSync({
+    apartments,
+    onSelect
+}: {
+    apartments: Apartment[]
+    onSelect: (id: number | null) => void
+}) {
+    const lookupRef = useRef<Map<string, number>>(new Map())
+
+    useEffect(() => {
+        const map = new Map<string, number>()
+        for (const a of apartments) {
+            if (
+                a.latitude != null &&
+                a.longitude != null &&
+                a.latitude !== 0 &&
+                a.longitude !== 0
+            ) {
+                map.set(`${a.latitude},${a.longitude}`, a.id)
+            }
+        }
+        lookupRef.current = map
+    }, [apartments])
+
+    useMapEvents({
+        // biome-ignore lint/suspicious/noExplicitAny: Leaflet popup _source is internal
+        popupopen: (e: any) => {
+            const marker = e.popup?._source
+            if (!marker) return
+            const ll = marker.getLatLng()
+            if (!ll) return
+            const id = lookupRef.current.get(`${ll.lat},${ll.lng}`)
+            if (id != null) onSelect(id)
+        },
+        popupclose: () => {
+            onSelect(null)
+        }
+    })
     return null
 }
 
@@ -536,6 +577,10 @@ export function MapViewport({
                             }}
                         />
                         <MapCenterController apartment={apartment} />
+                        <MapSelectionSync
+                            apartments={apartments}
+                            onSelect={onSelectApartment}
+                        />
 
                         {pinsVisible &&
                             apartments.reduce<React.ReactNode[]>(
