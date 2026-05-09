@@ -398,7 +398,7 @@ export function MapViewport({
     useEffect(() => {
         const pane = document.querySelector(".leaflet-overlay-pane")
         if (hasEnteredZone) {
-            setShowPOIZone(true)
+            queueMicrotask(() => setShowPOIZone(true))
             pane?.classList.remove("poi-zone-exit")
         } else {
             pane?.classList.add("poi-zone-exit")
@@ -408,8 +408,10 @@ export function MapViewport({
     }, [hasEnteredZone])
 
     useEffect(() => {
-        setPoiRadiusTier(getZoomDefaultRadius(currentZoom))
-    }, [currentZoom, getZoomDefaultRadius]) // eslint-disable-line react-hooks/exhaustive-deps
+        queueMicrotask(() =>
+            setPoiRadiusTier(getZoomDefaultRadius(currentZoom))
+        )
+    }, [currentZoom, getZoomDefaultRadius])
 
     const canExpandRadius = currentZoom >= 13 && poiRadiusTier < 1600
 
