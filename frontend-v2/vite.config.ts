@@ -14,6 +14,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: "./src/setupTests.ts",
+    exclude: ["e2e/**"],
     coverage: {
       provider: "v8",
       reporter: ["text", "text-summary"],
