@@ -1,11 +1,19 @@
 {
     "ignore": {
-        "rules": ["react/no-danger", "jsx-a11y/no-autofocus"],
+        "rules": [
+            "react/no-danger",
+            "jsx-a11y/no-autofocus",
+            "js-set-map-lookups"
+        ],
         "files": ["src/generated/**"],
         "overrides": [
             {
                 "files": ["components/diff/**"],
                 "rules": ["react-doctor/no-array-index-as-key"]
+            },
+            {
+                "files": ["src/components/ui/chart.tsx"],
+                "rules": ["no-combine-iterations"]
             }
         ]
     }
