@@ -36,15 +36,23 @@ import { POILegend } from "./POILegend"
 /** Map raw Overpass POI types to the pin ring categories. */
 const EMPTY_ARRAY: number[] = []
 
-function MapEmptySpaceHandler({
-    onEmptySpaceClick
-}: {
-    onEmptySpaceClick: () => void
-}) {
+function MapEmptySpaceHandler({ onDeselect }: { onDeselect: () => void }) {
+    const hadPopupRef = useRef(false)
+
     useMapEvents({
+        popupopen: () => {
+            hadPopupRef.current = true
+        },
         click: e => {
             if (e.propagatedFrom) return
-            onEmptySpaceClick()
+            if (hadPopupRef.current) {
+                // First click: popup was open — Leaflet closes it natively.
+                // Don't deselect yet.
+                hadPopupRef.current = false
+            } else {
+                // Second click: no popup open — deselect.
+                onDeselect()
+            }
         }
     })
     return null
@@ -263,13 +271,11 @@ function MapSelectionSync({
             const marker = e.popup?._source
             if (!marker) return
             const ll = marker.getLatLng()
-            console.log("popupopen", { lat: ll.lat, lng: ll.lng })
             const id = lookupRef.current.get(`${ll.lat},${ll.lng}`)
             if (id != null) onSelect(id)
-        },
-        popupclose: () => {
-            onSelect(null)
         }
+        // popupclose intentionally does NOT deselect — selection persists
+        // until user clicks empty map space (handled by MapEmptySpaceHandler)
     })
     return null
 }
@@ -568,7 +574,7 @@ export function MapViewport({
                         <MapZoomControl position="top-1 left-1" />
 
                         <MapEmptySpaceHandler
-                            onEmptySpaceClick={() => onSelectApartment(null)}
+                            onDeselect={() => onSelectApartment(null)}
                         />
                         <MapZoomTracker
                             onZoomChange={z => {
