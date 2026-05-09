@@ -73,7 +73,7 @@ import React, {
     type ReactNode,
     type Ref,
     Suspense,
-    useContext,
+    use,
     useEffect,
     useRef,
     useState
@@ -237,7 +237,7 @@ interface MapLayersContextType {
 const MapLayersContext = createContext<MapLayersContextType | null>(null)
 
 function useMapLayersContext() {
-    return useContext(MapLayersContext)
+    return use(MapLayersContext)
 }
 
 function MapTileLayer({
@@ -258,7 +258,7 @@ function MapTileLayer({
         map.attributionControl.setPrefix("")
     }
 
-    const context = useContext(MapLayersContext)
+    const context = use(MapLayersContext)
     const DEFAULT_URL =
         "https://{s}.basemaps.cartocdn.com/light_all/{z}/{x}/{y}.png"
     const DEFAULT_DARK_URL =
@@ -970,7 +970,7 @@ interface MapDrawContextType {
 const MapDrawContext = createContext<MapDrawContextType | null>(null)
 
 function useMapDrawContext() {
-    return useContext(MapDrawContext)
+    return use(MapDrawContext)
 }
 
 function MapDrawControl({
