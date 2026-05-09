@@ -23,7 +23,7 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { AddApartmentSheet } from "@/components/workspace/AddApartmentSheet"
 import { ApartmentDetailsDialog } from "@/components/workspace/ApartmentDetailsDialog"
 import { CompareSheet } from "@/components/workspace/CompareSheet"
-import { initialApartments } from "@/data/mock-apartments"
+
 import { useWorkspaceFilters } from "@/hooks/useWorkspaceFilters"
 import type { Apartment, ApartmentInput, SortFilter } from "@/types"
 
@@ -78,7 +78,7 @@ function ErrorBanner({ message, onDismiss }: ErrorBannerProps) {
 
 function App() {
     // T5.1: Direct hook invocation — no pre-loaded argument (hook fetches itself)
-    const workspace = useWorkspaceFilters(initialApartments)
+    const workspace = useWorkspaceFilters([])
 
     const [selectedId, setSelectedId] = useState<number | null>(null)
     const [compareOpen, setCompareOpen] = useState(false)

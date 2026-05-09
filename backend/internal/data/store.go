@@ -415,7 +415,7 @@ func (s *Store) ListApartments(ctx context.Context) ([]models.Apartment, error) 
 		return nil, err
 	}
 	defer rows.Close()
-	var apartments []models.Apartment
+	apartments := make([]models.Apartment, 0)
 	for rows.Next() {
 		apartment, err := scanApartment(rows)
 		if err != nil {

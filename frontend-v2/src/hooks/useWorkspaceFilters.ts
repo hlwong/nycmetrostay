@@ -67,11 +67,11 @@ function getMedianRent(data: Apartment[]): number {
 }
 
 function getPriceBounds(apartments: Apartment[]): [number, number] {
-    if (apartments.length === 0) return [2500, 4000] // default from Go backend
+    if (apartments.length === 0) return [0, 10000] // wide catch-all default
     const rents = apartments
         .map(a => a.rent)
         .filter((r): r is number => r != null && Number.isFinite(r))
-    if (rents.length === 0) return [2500, 4000]
+    if (rents.length === 0) return [0, 10000]
     const min = Math.floor(Math.min(...rents) / 100) * 100
     const max = Math.ceil(Math.max(...rents) / 100) * 100
     return [min, max] as [number, number]

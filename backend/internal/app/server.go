@@ -259,6 +259,15 @@ func (s *Server) handleCreateApartment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	apartment.ID = id
+
+	// Auto-refresh geo data on create — pull real geocode, transit, subway, and POI data
+	s.refreshApartment(r.Context(), &apartment, []models.RefreshDomain{
+		models.RefreshGeocode,
+		models.RefreshCommute,
+		models.RefreshSubway,
+		models.RefreshPOI,
+	})
+
 	jsonResponse(w, http.StatusCreated, apartment)
 }
 
