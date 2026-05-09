@@ -2,32 +2,30 @@ import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: './e2e',
-  fullyParallel: true,
+  fullyParallel: false,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  workers: 1,
   reporter: 'html',
+  timeout: 30000,
   use: {
     baseURL: 'http://localhost:5173',
     trace: 'on-first-retry',
   },
   projects: [
-    {
-      name: 'chromium',
-      use: { ...devices['Desktop Chrome'] },
-    },
+    { name: 'chromium', use: { ...devices['Desktop Chrome'] } },
   ],
   webServer: [
     {
-      command: 'bash scripts/start-stack.sh',
-      url: 'http://localhost:5173',
-      timeout: 60000,
+      command: 'cd ../backend && DATABASE_PATH=data/nycmetrostay-mock-backup.db ./nycmetrostay-backend',
+      url: 'http://localhost:8000/api/health',
+      timeout: 15000,
       reuseExistingServer: !process.env.CI,
     },
     {
-      command: 'docker compose -f ../../docker-compose.yml up -d backend',
-      port: 8000,
-      timeout: 30000,
+      command: 'npm run dev',
+      url: 'http://localhost:5173',
+      timeout: 15000,
       reuseExistingServer: !process.env.CI,
     },
   ],
