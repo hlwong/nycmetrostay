@@ -145,6 +145,7 @@
         @apply !animate-none;
     }
     .leaflet-popup-tip-container {
+        display: block !important;
         overflow: visible !important;
     }
     .leaflet-popup-tip {
