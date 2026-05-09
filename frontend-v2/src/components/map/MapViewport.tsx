@@ -1,5 +1,5 @@
 import polylineDecoder from "@mapbox/polyline"
-import { Compass, MapPin } from "@phosphor-icons/react"
+import { CompassIcon, MapPinIcon } from "@phosphor-icons/react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useMap, useMapEvents } from "react-leaflet"
 import { toast } from "sonner"
@@ -745,7 +745,7 @@ export function MapViewport({
                                                                             )
                                                                     }}
                                                                 >
-                                                                    <MapPin className="mr-1 size-2.5" />
+                                                                    <MapPinIcon className="mr-1 size-2.5" />
                                                                     Maps
                                                                 </Button>
                                                             </TooltipTrigger>
@@ -779,7 +779,7 @@ export function MapViewport({
                                                                             )
                                                                     }}
                                                                 >
-                                                                    <Compass className="mr-1 size-2.5" />
+                                                                    <CompassIcon className="mr-1 size-2.5" />
                                                                     Commute
                                                                 </Button>
                                                             </TooltipTrigger>
