@@ -11,6 +11,9 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
+    "test:e2e:ui": "playwright test --ui",
+    "stack:up": "docker compose -f ../../docker-compose.yml up -d backend",
+    "stack:down": "docker compose -f ../../docker-compose.yml down",
     "preview": "vite preview"
   },
   "dependencies": {

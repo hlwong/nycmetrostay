@@ -17,9 +17,18 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
   ],
-  webServer: {
-    command: 'npm run dev',
-    url: 'http://localhost:5173',
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: [
+    {
+      command: 'bash scripts/start-stack.sh',
+      url: 'http://localhost:5173',
+      timeout: 60000,
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: 'docker compose -f ../../docker-compose.yml up -d backend',
+      port: 8000,
+      timeout: 30000,
+      reuseExistingServer: !process.env.CI,
+    },
+  ],
 });
