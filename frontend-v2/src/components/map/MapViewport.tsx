@@ -509,6 +509,7 @@ export function MapViewport({
             (acc, [key, group]) => {
                 if (group.pois.length === 0) return acc
                 const isTransit = key === "transit"
+                const clusterRadius = isTransit ? 60 : 30
                 const markers = group.pois.map(poi => (
                     <POICircleMarker
                         key={`${key}-${poi.osmID}`}
@@ -520,26 +521,35 @@ export function MapViewport({
 
                 acc.push(
                     <MapLayerGroup key={key} name={group.label}>
-                        {isTransit ? (
-                            <MapMarkerClusterGroup
-                                animateAddingMarkers={true}
-                                spiderfyDistanceMultiplier={1.5}
-                                maxClusterRadius={60}
-                                polygonOptions={{
-                                    className:
-                                        "fill-foreground/20 stroke-foreground/40 stroke-1"
-                                }}
-                                icon={count => (
-                                    <div className="flex size-5 items-center justify-center rounded-full bg-muted-foreground/40 font-semibold text-[10px] text-white shadow-sm ring-1 ring-white/20">
-                                        {count}
-                                    </div>
-                                )}
-                            >
-                                {markers}
-                            </MapMarkerClusterGroup>
-                        ) : (
-                            markers
-                        )}
+                        <MapMarkerClusterGroup
+                            animateAddingMarkers={true}
+                            spiderfyDistanceMultiplier={1.5}
+                            maxClusterRadius={clusterRadius}
+                            polygonOptions={{
+                                className:
+                                    "fill-foreground/20 stroke-foreground/40 stroke-1"
+                            }}
+                            icon={count => (
+                                <div
+                                    className={
+                                        isTransit
+                                            ? "flex size-5 items-center justify-center rounded-full bg-muted-foreground/40 font-semibold text-[10px] text-white shadow-sm ring-1 ring-white/20"
+                                            : "flex size-5 items-center justify-center rounded-full font-semibold text-[10px] text-white shadow-sm ring-1 ring-white/20"
+                                    }
+                                    style={
+                                        isTransit
+                                            ? undefined
+                                            : {
+                                                  backgroundColor: group.color
+                                              }
+                                    }
+                                >
+                                    {count}
+                                </div>
+                            )}
+                        >
+                            {markers}
+                        </MapMarkerClusterGroup>
                     </MapLayerGroup>
                 )
                 return acc
