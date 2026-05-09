@@ -216,18 +216,24 @@ function POICircleMarker({
 }
 
 function MapCenterController({
-    apartment
+    apartment,
+    onFlyStart,
+    onFlyEnd
 }: {
     apartment: MapViewportProps["apartment"]
+    onFlyStart: () => void
+    onFlyEnd: () => void
 }) {
     const map = useMap()
 
     // biome-ignore lint/correctness/useExhaustiveDependencies: fly only on apt change
     useEffect(() => {
         if (!apartment) return
+        onFlyStart()
         map.flyTo([apartment.latitude, apartment.longitude], map.getZoom(), {
             duration: 0.8
         })
+        map.once("moveend", onFlyEnd)
     }, [apartment?.id, map])
 
     return null
@@ -266,6 +272,7 @@ export function MapViewport({
     const [mapDataByApartment, setMapDataByApartment] = useState<
         Map<number, MapDataApartment>
     >(new Map())
+    const [isFlying, setIsFlying] = useState(false)
 
     useEffect(() => {
         let cancelled = false
@@ -535,7 +542,11 @@ export function MapViewport({
                                 onZoomChange?.(z)
                             }}
                         />
-                        <MapCenterController apartment={apartment} />
+                        <MapCenterController
+                            apartment={apartment}
+                            onFlyStart={() => setIsFlying(true)}
+                            onFlyEnd={() => setIsFlying(false)}
+                        />
 
                         {pinsVisible &&
                             apartments.reduce<React.ReactNode[]>(
@@ -590,7 +601,8 @@ export function MapViewport({
                                 []
                             )}
 
-                        {apartment &&
+                        {!isFlying &&
+                            apartment &&
                             selectedApartmentId &&
                             apartment.id === selectedApartmentId && (
                                 <MapPopup
