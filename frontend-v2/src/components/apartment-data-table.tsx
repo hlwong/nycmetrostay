@@ -215,7 +215,9 @@ export function ApartmentDataTable({
                     )
                 },
                 cell: ({ row }) => {
-                    const checked = compareSelectedIds.includes(row.original.id)
+                    const checked = new Set(compareSelectedIds).has(
+                        row.original.id
+                    )
                     return (
                         <Checkbox
                             aria-label={`Select ${row.original.addressInput} for compare`}

@@ -279,7 +279,7 @@ export function CompareSheet({
         const id = String(apartmentId)
         return Object.entries(allAmenities).reduce<string[]>(
             (acc, [key, ids]) => {
-                if (ids.includes(id) && ids.length < compareSet.length) {
+                if (new Set(ids).has(id) && ids.length < compareSet.length) {
                     acc.push(key)
                 }
                 return acc
