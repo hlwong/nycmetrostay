@@ -35,6 +35,14 @@ export function buildPOIMapsUrl(poi: POIPoint): string {
 }
 
 /**
+ * Build an OpenStreetMap URL for a POI point.
+ * Opens OSM centered on the POI coordinates with a marker.
+ */
+export function buildOSMPOIMapsUrl(poi: POIPoint): string {
+    return `https://www.openstreetmap.org/?mlat=${poi.latitude}&mlon=${poi.longitude}`
+}
+
+/**
  * Build a Google Maps directions URL for commute from an apartment
  * to a configured destination. Returns empty string if destination is missing.
  */

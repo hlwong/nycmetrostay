@@ -1,5 +1,5 @@
 import polylineDecoder from "@mapbox/polyline"
-import { CompassIcon, MapPinIcon } from "@phosphor-icons/react"
+import { CompassIcon, GlobeIcon, MapPinIcon } from "@phosphor-icons/react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useMap, useMapEvents } from "react-leaflet"
 import { toast } from "sonner"
@@ -28,6 +28,7 @@ import type { Apartment, MapDataApartment, POIPoint } from "@/types"
 import {
     buildApartmentMapsUrl,
     buildCommuteMapsUrl,
+    buildOSMPOIMapsUrl,
     buildPOIMapsUrl
 } from "@/utils/google-maps-url"
 import { PinScoreDial } from "./PinScoreDial"
@@ -207,15 +208,28 @@ function POICircleMarker({
                         {distance} · {label}
                     </div>
                     {mapsUrl && (
-                        <a
-                            href={mapsUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 text-blue-600 text-xs hover:text-blue-700 hover:underline"
-                            onClick={e => e.stopPropagation()}
-                        >
-                            View on Google Maps
-                        </a>
+                        <div className="flex items-center gap-2 pt-0.5">
+                            <a
+                                href={mapsUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-blue-600 text-xs hover:text-blue-700 hover:underline"
+                                onClick={e => e.stopPropagation()}
+                            >
+                                <MapPinIcon className="size-3" />
+                                Maps
+                            </a>
+                            <a
+                                href={buildOSMPOIMapsUrl(poi)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 text-green-600 text-xs hover:text-green-700 hover:underline"
+                                onClick={e => e.stopPropagation()}
+                            >
+                                <GlobeIcon className="size-3" />
+                                OSM
+                            </a>
+                        </div>
                     )}
                 </div>
             </MapPopup>
