@@ -260,11 +260,10 @@ function MapSelectionSync({
     useMapEvents({
         // biome-ignore lint/suspicious/noExplicitAny: Leaflet popup _source is internal
         popupopen: (e: any) => {
-            console.log("popupopen", e.popup?._source?.getLatLng?.())
             const marker = e.popup?._source
             if (!marker) return
             const ll = marker.getLatLng()
-            if (!ll) return
+            console.log("popupopen", { lat: ll.lat, lng: ll.lng })
             const id = lookupRef.current.get(`${ll.lat},${ll.lng}`)
             if (id != null) onSelect(id)
         },
