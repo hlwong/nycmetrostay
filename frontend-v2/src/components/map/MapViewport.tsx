@@ -509,7 +509,6 @@ export function MapViewport({
             (acc, [key, group]) => {
                 if (group.pois.length === 0) return acc
                 const isTransit = key === "transit"
-                const clusterRadius = isTransit ? 60 : 30
                 const markers = group.pois.map(poi => (
                     <POICircleMarker
                         key={`${key}-${poi.osmID}`}
@@ -524,7 +523,7 @@ export function MapViewport({
                         <MapMarkerClusterGroup
                             animateAddingMarkers={true}
                             spiderfyDistanceMultiplier={1.5}
-                            maxClusterRadius={clusterRadius}
+                            maxClusterRadius={60}
                             polygonOptions={{
                                 className:
                                     "fill-foreground/20 stroke-foreground/40 stroke-1"
