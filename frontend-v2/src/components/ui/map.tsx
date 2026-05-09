@@ -594,10 +594,10 @@ function MapMarker({
 
 function MapMarkerClusterGroup({
     polygonOptions = {
-        className: "fill-foreground stroke-foreground stroke-2"
+        className: "fill-none stroke-foreground stroke-2"
     },
     spiderLegPolylineOptions = {
-        className: "fill-foreground stroke-foreground stroke-2"
+        className: "fill-none stroke-foreground stroke-2"
     },
     icon,
     ...props
@@ -634,10 +634,7 @@ function MapCircle({
 }: CircleProps & { ref?: Ref<Circle> }) {
     return (
         <LeafletCircle
-            className={cn(
-                "fill-foreground stroke-2 stroke-foreground",
-                className
-            )}
+            className={cn("fill-none stroke-2 stroke-foreground", className)}
             {...props}
         />
     )
@@ -649,10 +646,7 @@ function MapCircleMarker({
 }: CircleMarkerProps & { ref?: Ref<CircleMarker> }) {
     return (
         <LeafletCircleMarker
-            className={cn(
-                "fill-foreground stroke-2 stroke-foreground",
-                className
-            )}
+            className={cn("fill-none stroke-2 stroke-foreground", className)}
             {...props}
         />
     )
@@ -664,10 +658,7 @@ function MapPolyline({
 }: PolylineProps & { ref?: Ref<Polyline> }) {
     return (
         <LeafletPolyline
-            className={cn(
-                "fill-foreground stroke-2 stroke-foreground",
-                className
-            )}
+            className={cn("fill-none stroke-2 stroke-foreground", className)}
             {...props}
         />
     )
@@ -679,10 +670,7 @@ function MapPolygon({
 }: PolygonProps & { ref?: Ref<Polygon> }) {
     return (
         <LeafletPolygon
-            className={cn(
-                "fill-foreground stroke-2 stroke-foreground",
-                className
-            )}
+            className={cn("fill-none stroke-2 stroke-foreground", className)}
             {...props}
         />
     )
@@ -694,10 +682,7 @@ function MapRectangle({
 }: RectangleProps & { ref?: Ref<Rectangle> }) {
     return (
         <LeafletRectangle
-            className={cn(
-                "fill-foreground stroke-2 stroke-foreground",
-                className
-            )}
+            className={cn("fill-none stroke-2 stroke-foreground", className)}
             {...props}
         />
     )
