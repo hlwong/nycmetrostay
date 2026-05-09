@@ -190,6 +190,7 @@ type MapViewportProps = {
     onTogglePins?: () => void
     onRecenter: () => void
     zoom?: number
+    onZoomChange?: (z: number) => void
     compareSelectedIds?: number[]
     onCompareAdd?: (id: number) => void
     onCompareRemove?: (id: number) => void
@@ -290,6 +291,7 @@ export function MapViewport({
     pinsVisible,
     onRecenter,
     zoom = 15,
+    onZoomChange,
     compareSelectedIds: compareIds = EMPTY_ARRAY,
     onCompareAdd,
     onCompareRemove,
@@ -578,7 +580,12 @@ export function MapViewport({
                         <MapEmptySpaceHandler
                             onEmptySpaceClick={() => onSelectApartment(null)}
                         />
-                        <MapZoomTracker onZoomChange={setCurrentZoom} />
+                        <MapZoomTracker
+                            onZoomChange={z => {
+                                setCurrentZoom(z)
+                                onZoomChange?.(z)
+                            }}
+                        />
                         <MapCenterController apartment={apartment} />
 
                         {pinsVisible &&

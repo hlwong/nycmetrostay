@@ -107,6 +107,7 @@ function App() {
         () => typeof window !== "undefined" && window.innerWidth < 768
     )
     const [mapExpanded, setMapExpanded] = useState(false)
+    const [mapZoom, setMapZoom] = useState(15)
 
     const checkLayoutWidth = useCallback(() => {
         const el = panelContainerRef.current
@@ -425,6 +426,8 @@ function App() {
                                     {mapExpanded && (
                                         <div className="min-h-0 flex-1">
                                             <MapViewport
+                                                zoom={mapZoom}
+                                                onZoomChange={setMapZoom}
                                                 apartment={selectedApartment}
                                                 apartments={
                                                     workspace.derived
@@ -555,6 +558,8 @@ function App() {
                                                 minSize={20}
                                             >
                                                 <MapViewport
+                                                    zoom={mapZoom}
+                                                    onZoomChange={setMapZoom}
                                                     apartment={
                                                         selectedApartment
                                                     }
