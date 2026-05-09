@@ -30,61 +30,10 @@ import {
     buildCommuteMapsUrl,
     buildPOIMapsUrl
 } from "@/utils/google-maps-url"
-import type { POICategoryCounts } from "./PinScoreDial"
 import { PinScoreDial } from "./PinScoreDial"
 import { POILegend } from "./POILegend"
 
 /** Map raw Overpass POI types to the pin ring categories. */
-function poiToRingCategory(poiType: string): string | null {
-    switch (poiType) {
-        case "subway":
-        case "transit":
-            return "transit"
-        case "restaurant":
-        case "dining":
-        case "bar":
-        case "coffee":
-        case "bodega":
-            return "dining"
-        case "shopping":
-        case "supermarket":
-        case "grocery":
-            return "shopping"
-        case "park":
-        case "parks":
-        case "gym":
-        case "sport":
-        case "tennis":
-            return "parks"
-        case "hospital":
-        case "healthcare":
-        case "library":
-        case "museum":
-        case "bookstore":
-            return "health"
-        case "pharmacy":
-            return "pharmacy"
-        default:
-            return null
-    }
-}
-
-function computePinPOICategories(
-    poiPoints: POIPoint[] | undefined,
-    radiusMeters: number
-): POICategoryCounts | undefined {
-    if (!poiPoints || poiPoints.length === 0) return undefined
-    const counts: POICategoryCounts = {}
-    for (const poi of poiPoints) {
-        if (poi.distanceM > radiusMeters) continue
-        const cat = poiToRingCategory(poi.type)
-        if (!cat) continue
-        counts[cat] = (counts[cat] ?? 0) + 1
-    }
-    if (Object.keys(counts).length === 0) return undefined
-    return counts
-}
-
 const EMPTY_ARRAY: number[] = []
 
 function MapEmptySpaceHandler({
@@ -618,12 +567,6 @@ export function MapViewport({
                                                         selectedApartmentId
                                                     }
                                                     zoom={zoom}
-                                                    poiCategories={computePinPOICategories(
-                                                        mapDataByApartment.get(
-                                                            item.id
-                                                        )?.poiPoints,
-                                                        poiRadiusTier
-                                                    )}
                                                     plusIndicatorVisible={
                                                         item.id ===
                                                             selectedApartmentId &&
