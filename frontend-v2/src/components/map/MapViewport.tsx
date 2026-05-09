@@ -523,7 +523,7 @@ export function MapViewport({
                         <MapMarkerClusterGroup
                             animateAddingMarkers={true}
                             spiderfyDistanceMultiplier={1.5}
-                            maxClusterRadius={60}
+                            maxClusterRadius={150}
                             polygonOptions={{
                                 className:
                                     "fill-foreground/20 stroke-foreground/40 stroke-1"
