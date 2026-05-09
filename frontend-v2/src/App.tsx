@@ -102,7 +102,9 @@ function App() {
     // Responsive panel state
     const panelContainerRef = useRef<HTMLDivElement>(null)
     const [panelSizes, setPanelSizes] = useState<number[]>([60, 40])
-    const [isNarrowLayout, setIsNarrowLayout] = useState(false)
+    const [isNarrowLayout, setIsNarrowLayout] = useState(
+        () => typeof window !== "undefined" && window.innerWidth < 768
+    )
     const [mapExpanded, setMapExpanded] = useState(false)
 
     const checkLayoutWidth = useCallback(() => {
