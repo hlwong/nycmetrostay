@@ -87,7 +87,8 @@ const WORKFLOW_BADGE: Record<
     maybe: { label: "Maybe", variant: "secondary" },
     toured: { label: "Toured", variant: "secondary" },
     shortlist: { label: "Shortlist", variant: "default" },
-    rejected: { label: "Rejected", variant: "outline" }
+    rejected: { label: "Rejected", variant: "outline" },
+    deleted: { label: "Deleted", variant: "outline" }
 }
 
 import { getStatusBadgeVariant } from "@/lib/status-utils"

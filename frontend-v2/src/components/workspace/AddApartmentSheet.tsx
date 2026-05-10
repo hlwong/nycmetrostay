@@ -562,6 +562,7 @@ function ApartmentEditorForm(props: AddApartmentSheetProps) {
                                 <SelectItem value="rejected">
                                     Rejected
                                 </SelectItem>
+                                <SelectItem value="deleted">Deleted</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>

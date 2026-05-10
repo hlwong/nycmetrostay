@@ -26,6 +26,8 @@ export function getStatusBadgeVariant(
             return "default"
         case "rejected":
             return "destructive"
+        case "deleted":
+            return "destructive"
         default:
             return "secondary"
     }

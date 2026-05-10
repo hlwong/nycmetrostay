@@ -10,6 +10,7 @@ const (
 	WorkflowToured    WorkflowStatus = "toured"
 	WorkflowShortlist WorkflowStatus = "shortlist"
 	WorkflowRejected  WorkflowStatus = "rejected"
+	WorkflowDeleted   WorkflowStatus = "deleted"
 )
 
 type MustHaveState string

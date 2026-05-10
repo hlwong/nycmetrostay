@@ -10,6 +10,7 @@ export type WorkflowStatus =
     | "toured"
     | "shortlist"
     | "rejected"
+    | "deleted"
 
 export type MustHaveState = "matches" | "unresolved" | "fails"
 

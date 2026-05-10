@@ -420,7 +420,7 @@ func (s *Store) ListApartments(ctx context.Context) ([]models.Apartment, error) 
 		layout_space_rating, building_common_rating, street_noise_rating, value_after_seeing_rating,
 		must_have_state, confidence, search_fit_score, location_fit, apartment_spec_fit, review_adjustment, final_decision_score,
 		vendor_refreshed_at, geocoded_at, commute_refreshed_at, subway_refreshed_at, poi_scoring_refreshed_at, poi_display_refreshed_at, poi_refreshed_at, reviewed_at
-		from apartments order by id desc`)
+		from apartments where coalesce(workflow_status,'new') != 'deleted' order by id desc`)
 	if err != nil {
 		return nil, err
 	}
