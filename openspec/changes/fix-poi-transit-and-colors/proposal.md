@@ -19,6 +19,6 @@ Two gaps found during QA: (1) no transit POIs appear on the map despite the fron
 
 ## Impact
 
-- **Affected code**: `backend/internal/integrations/providers.go` (Overpass query + `classifyPOI()`), `frontend-v2/src/components/map/MapViewport.tsx` (POI_COLORS), `frontend-v2/src/components/map/POILegend.tsx` (POI_COLORS)
+- **Affected code**: `backend/internal/integrations/providers.go` (Overpass query additions + `classifyPOI()` transit cases + Place ID resolution type guard), `frontend-v2/src/components/map/MapViewport.tsx` (`POI_COLORS`, `CATEGORY_LABELS`, category grouping logic), `frontend-v2/src/components/map/POILegend.tsx` (`POI_COLORS`, `CATEGORY_LABELS`)
 - **No breaking changes** — adds new POI data, changes one color. Existing POIs unaffected.
 - **Cost**: Transit stations are fetched by the same Overpass query (free). No new API calls.

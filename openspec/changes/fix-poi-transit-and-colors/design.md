@@ -4,7 +4,7 @@ The POI display pipeline has two gaps:
 
 1. **Transit POIs not fetched**: The Overpass query in `poiDisplay()` queries `shop`, `amenity`, `tourism`, `leisure`, `sport`, `aeroway` but not `railway`, `public_transport`, or `highway`. The `classifyPOI()` function has no transit classification. Yet the frontend already has a Transit category group (`#3b82f6` blue) with legend entry and layer toggle.
 
-2. **Pharmacy-Parks color collision**: `POI_COLORS` in both `MapViewport.tsx` and `POILegend.tsx` assigns `#22c55e` (green) to both Pharmacy and Parks. The `poi-marker-clustering` spec explicitly defines both as green. Users can't tell them apart on the map.
+2. **Pharmacy-Parks color collision**: `POI_COLORS` in both `MapViewport.tsx` and `POILegend.tsx` assigns `#22c55e` (green) to both Pharmacy and Parks. The `poi-marker-clustering` spec explicitly defines both as green. Users can't tell them apart on the map. The frontend category grouping logic in `MapViewport.tsx` also only routes `"transit"` and `"subway"` to the Transit layer — new `"train"` and `"bus"` types need to be added.
 
 ## Goals / Non-Goals
 
@@ -44,7 +44,7 @@ The POI display pipeline has two gaps:
 - `public_transport=stop_position` or `highway=bus_stop` → `"bus"`
 All three route to the frontend's "transit" category group.
 
-**Rationale**: The frontend already maps `"transit"` and `"subway"` to the Transit layer. Adding `"train"` and `"bus"` as additional types that map-to the same category group keeps the frontend change minimal.
+**Rationale**: The frontend already maps `"transit"` and `"subway"` to the Transit layer. Adding `"train"` and `"bus"` requires: (a) extending the category grouping condition in `MapViewport.tsx` to include `|| poi.type === "train" || poi.type === "bus"` on the transit branch, and (b) adding `train: "#3b82f6"`, `bus: "#3b82f6"` entries to `POI_COLORS` and `"Transit"` entries to `CATEGORY_LABELS` in both frontend files.
 
 ### Decision 3: Pharmacy color — cyan (#06b6d4)
 
