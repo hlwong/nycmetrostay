@@ -1,11 +1,11 @@
 ## Why
 
-Three geocoding providers (Geoapify, Nominatim fallback, Google Directions) scattered across the backend. Geoapify costs money and returns no Place IDs. Google Geocoding costs the same ($5/1K) but returns Place IDs as a free bonus, enabling deep-linked Google Maps URLs for apartments. Consolidating to Google Maps eliminates a vendor, simplifies the stack, and lays the foundation for POI business resolution via Find Place API.
+Two geocoding providers (Geoapify primary, Nominatim fallback) plus Google Directions for routing. Geoapify costs money and returns no Place IDs. Google Geocoding costs the same ($5/1K) but returns Place IDs as a free bonus, enabling deep-linked Google Maps URLs for apartments. Consolidating to Google Maps eliminates a vendor, simplifies the stack, and lays the foundation for POI business resolution via Find Place API.
 
 ## What Changes
 
-- **Drop Geoapify geocoding** — remove Geoapify API key, provider code, and cache. Keep Nominatim as free fallback for geocoding resilience.
-- **Keep Nominatim fallback** — free, rate-unlimited, eliminates single point of failure if Google API is unreachable
+- **Drop Geoapify geocoding** — remove Geoapify API key, provider code, and cache
+- **Keep Nominatim as free geocoding fallback** — rate-unlimited, eliminates single point of failure
 - **Add Google Geocoding** — primary provider, returns `place_id`, `formatted_address`, `lat`, `lng`, `location_type`. Nominatim stays as free fallback.
 - **Store Place ID on apartments** — new `GooglePlaceID` column in SQLite, surfaced to frontend
 - **Add POI Place ID resolution** — call Find Place API during POI refresh, cache Place IDs permanently in POI table
