@@ -1,7 +1,7 @@
 import {
-    ArrowDown,
-    ArrowUp,
-    CaretUpDown,
+    ArrowDownIcon,
+    ArrowUpIcon,
+    CaretUpDownIcon,
     PencilSimpleIcon,
     PlusIcon
 } from "@phosphor-icons/react"
@@ -122,11 +122,11 @@ function SortHeader({
             <div className="flex items-center gap-1">
                 {children}
                 {sorted === "asc" ? (
-                    <ArrowUp className="size-3" weight="bold" />
+                    <ArrowUpIcon className="size-3" weight="bold" />
                 ) : sorted === "desc" ? (
-                    <ArrowDown className="size-3" weight="bold" />
+                    <ArrowDownIcon className="size-3" weight="bold" />
                 ) : (
-                    <CaretUpDown className="size-3 text-muted-foreground/60" />
+                    <CaretUpDownIcon className="size-3 text-muted-foreground/60" />
                 )}
             </div>
         </TableHead>
@@ -419,7 +419,7 @@ export function ApartmentDataTable({
                             variant="outline"
                             size="sm"
                             disabled={!_canCompare}
-                            onClick={_event => {
+                            onClick={() => {
                                 _onCompare()
                             }}
                         >
