@@ -1,30 +1,30 @@
 # API Keys & External Services Setup
 
-NYCMetroStay integrates four external APIs: RentCast (property data),
-Geoapify (geocoding), OpenRouteService (walking routes), and Google
-Maps Platform (Directions API). This document covers signup, pricing,
-and configuration for local development with Docker Compose.
+NYCMetroStay integrates three external APIs: Google Maps Platform (geocoding
+
+- Directions), OpenRouteService (walking routes), and RentCast (property data).
+  This document covers signup, pricing, and configuration for local development
+  with Docker Compose.
 
 ---
 
 ## Quick Decision Matrix
 
-| Service | Env Var | Required? | What Breaks Without It |
-|---------|---------|-----------|----------------------|
-| **Google Maps Platform** (Directions API) | `GOOGLE_MAPS_API_KEY` | Yes* | Commute tab: transit times unavailable. Falls back to error message only. |
-| **Geoapify** (Geocoding API) | `GEOAPIFY_API_KEY` | No | Geocoding falls back to OpenStreetMap Nominatim — works fine without it. Nice-to-have for faster/more accurate results. |
-| **OpenRouteService** (Walking Directions) | `OPENROUTESERVICE_API_KEY` | No | Subway scoring and POI walking times fall back to the free OSRM public router (`router.project-osrm.org`). Works fine without it. |
-| **RentCast** (Property Data API) | `RENTCAST_API_KEY` | No | Vendor/property data section is empty. UI renders gracefully with no errors. |
+| Service                                           | Env Var                    | Required? | What Breaks Without It                                                                                                                                                                            |
+| ------------------------------------------------- | -------------------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Google Maps Platform** (Geocoding + Directions) | `GOOGLE_MAPS_API_KEY`      | Yes\*     | Geocoding and commute routing are both unavailable. Geocoding falls back to OpenStreetMap Nominatim (free) — coordinates still resolve, but no Place IDs. Commute tab: transit times unavailable. |
+| **OpenRouteService** (Walking Directions)         | `OPENROUTESERVICE_API_KEY` | No        | Subway scoring and POI walking times fall back to the free OSRM public router (`router.project-osrm.org`). Works fine without it.                                                                 |
+| **RentCast** (Property Data API)                  | `RENTCAST_API_KEY`         | No        | Vendor/property data section is empty. UI renders gracefully with no errors.                                                                                                                      |
 
-\* Technically optional — backend starts either way, but the commute feature provides no value without Google Maps Directions API.
+\* Technically optional — backend starts either way, but geocoding and commute features provide limited value without Google Maps Platform.
 
 ---
 
-## 1. Google Maps Platform (Directions API)
+## 1. Google Maps Platform (Geocoding + Directions API)
 
-**Used by**: `commute()` in `backend/internal/integrations/providers.go`
-**Endpoints used**: Directions API (`mode=transit`) + Geocoding API (to resolve commute destination to lat/lng)
-**Purpose**: Calculate real-time public transit commute duration and summary between an apartment and a user-defined destination.
+**Used by**: `geocode()` and `commute()` in `backend/internal/integrations/providers.go`
+**Endpoints used**: Geocoding API (address → coordinates + Place ID), Directions API (`mode=transit`), Find Place API (POI name → Place ID)
+**Purpose**: Primary geocoding with Place ID returns, real-time public transit commute calculation, and POI Place ID resolution for deep-linked Google Maps URLs.
 
 ### Setup Walkthrough
 
@@ -43,7 +43,7 @@ and configuration for local development with Docker Compose.
 3. Choose Personal or Business, enter credit/debit card, accept terms
 
 > **Note**: A billing account is required even though you will not
-be charged while staying within the free tier.
+> be charged while staying within the free tier.
 >
 > To shut down the project and stop all billing at any time: go to the
 > [Projects page](https://console.cloud.google.com/iam-admin/projects),
@@ -60,14 +60,18 @@ Verify under [API Library](https://console.cloud.google.com/apis/library) that i
 1. Go to [Credentials page](https://console.cloud.google.com/project/_/google/maps-apis/credentials)
 2. Click **Create credentials → API key** — copy the generated key (`AIzaSy...`)
 3. Click on your new key, then under **Key restrictions**:
-   - Click **Restrict key**
-   - Select **Directions API (Legacy)** from the dropdown
-   - Application restrictions: leave open for local development
-   - Click **Save**
+    - Click **Restrict key**
+    - Select **Directions API (Legacy)**, **Geocoding API**, and **Places API** from the dropdown
+    - Application restrictions: leave open for local development
+    - Click **Save**
 
 #### Step 5: Test It
 
 ```bash
+# Test Geocoding API
+curl "https://maps.googleapis.com/maps/api/geocode/json?address=Grand+Central+Terminal,+NYC&key=YOUR_API_KEY" | python3 -m json.tool | head -20
+
+# Test Directions API
 curl "https://maps.googleapis.com/maps/api/directions/json?origin=Grand+Central+Terminal,+NYC&destination=Boston,+MA&mode=transit&key=YOUR_API_KEY" | python3 -m json.tool | head -40
 ```
 
@@ -75,11 +79,12 @@ Look for `"status": "OK"` in the response. If you see `REQUEST_DENIED`, re-check
 
 ### Pricing (as of April 2026)
 
-| Detail | Value |
-|--------|-------|
-| **Free tier** | $200 monthly credit shared across all Maps Platform SKUs |
-| Directions API cost | ~$5.00 / 1,000 requests (after free credit exhausted) |
-| Geocoding API cost | ~$5.00 / 1,000 requests |
+| Detail                   | Value                                                                  |
+| ------------------------ | ---------------------------------------------------------------------- |
+| **Free tier**            | $200 monthly credit shared across all Maps Platform SKUs               |
+| Directions API cost      | ~$5.00 / 1,000 requests (after free credit exhausted)                  |
+| Geocoding API cost       | ~$5.00 / 1,000 requests                                                |
+| Find Place API cost      | ~$2.83 / 1,000 requests                                                |
 | Budget for local testing | Effectively $0 — a few dozen apartment refreshes uses negligible calls |
 
 Recommendation: Set up a budget alert at $5/month ([Billing → Budgets & alerts](https://console.cloud.google.com/billing/budgets)) so Google emails you before your card is charged.
@@ -91,42 +96,7 @@ Recommendation: Set up a budget alert at $5/month ([Billing → Budgets & alerts
 
 ---
 
-## 2. Geoapify (Geocoding API)
-
-**Used by**: `geocode()` in `backend/internal/integrations/providers.go`
-**Purpose**: Convert apartment addresses into latitude/longitude coordinates and return formatted, normalized addresses.
-
-### Setup
-
-1. Sign up at [myprojects.geoapify.com](https://myprojects.geoapify.com/)
-2. No credit card required — create an API key from the dashboard immediately after signup
-
-### Pricing (as of April 2026)
-
-| Detail | Value |
-|--------|-------|
-| **Free tier** | Generous — ~500 requests/day on Starter plan ($59/mo, which is the cheapest paid tier) |
-| Credit model | 1 API request = 1 credit. Simple geocoding costs 1 credit. |
-
-### Fallback Behavior
-
-Geoapify is **not required**. If `GEOAPIFY_API_KEY` is empty or unset, the code falls back to OpenStreetMap Nominatim:
-
-```go
-// Falls through to OSM Nominatim if Geoapify key is not set
-req.Header.Set("User-Agent", "NYCMetroStay/0.1")
-```
-
-Nominatim has its own rate limits (~1 request/sec) but works reliably for local testing with a handful of apartments.
-
-### Sign-up Links
-
-- Signup: [myprojects.geoapify.com](https://myprojects.geoapify.com/)
-- Pricing details: [geoapify.com/pricing](https://www.geoapify.com/pricing/)
-
----
-
-## 3. OpenRouteService (Walking Directions API)
+## 2. OpenRouteService (Walking Directions API)
 
 **Used by**: `routeWalkingMinutes()` and `routeTopCandidates()` in `backend/internal/integrations/providers.go`
 **Purpose**: Calculate actual walking times to nearby subway stations and POIs (grocery stores, pharmacies), not just straight-line distance. Used for subway scoring and convenience scoring.
@@ -138,10 +108,10 @@ Nominatim has its own rate limits (~1 request/sec) but works reliably for local 
 
 ### Pricing (as of April 2026)
 
-| Detail | Value |
-|--------|-------|
-| **Free tier** | ~2,000 requests/day for Directions API |
-| Paid plans | Scale up from free tier with higher rate limits and request volumes |
+| Detail        | Value                                                               |
+| ------------- | ------------------------------------------------------------------- |
+| **Free tier** | ~2,000 requests/day for Directions API                              |
+| Paid plans    | Scale up from free tier with higher rate limits and request volumes |
 
 ### Fallback Behavior
 
@@ -161,7 +131,7 @@ OSRM's public endpoint has no authentication requirement and works for local dev
 
 ---
 
-## 4. RentCast API (Property Data API)
+## 3. RentCast API (Property Data API)
 
 **Used by**: `fetchRentCast()` in `backend/internal/integrations/providers.go`
 **Purpose**: Fetch rental property data including rent estimates, bedroom/bathroom counts, square footage, and source confidence for a given address.
@@ -173,12 +143,12 @@ OSRM's public endpoint has no authentication requirement and works for local dev
 
 ### Pricing (as of April 2026)
 
-| Plan | Monthly Cost | Requests/mo | Additional Requests |
-|------|-------------|-------------|-------------------|
-| Developer | **$0** | **50** | $0.20 each |
-| Foundation | $74 | 1,000 | $0.06 each |
-| Growth | $199 | 5,000 | $0.03 each |
-| Scale | $449 | 25,000 | $0.015 each |
+| Plan       | Monthly Cost | Requests/mo | Additional Requests |
+| ---------- | ------------ | ----------- | ------------------- |
+| Developer  | **$0**       | **50**      | $0.20 each          |
+| Foundation | $74          | 1,000       | $0.06 each          |
+| Growth     | $199         | 5,000       | $0.03 each          |
+| Scale      | $449         | 25,000      | $0.015 each         |
 
 For local development and testing, the Developer plan ($0/mo, 50 free calls) covers all reasonable usage — you'll be adding apartments one at a time and won't come close to exhausting 50 calls per month.
 
@@ -204,22 +174,20 @@ The vendor/suggestion fields remain empty but the rest of the app continues work
 
 ## Environment Variables for Docker Compose
 
-All four keys are read by the compose file using `${VAR:-}` syntax (empty string defaults to no API key):
+All three keys are read by the compose file using `${VAR:-}` syntax (empty string defaults to no API key):
 
 ```yaml
 # docker-compose.yml excerpt
 environment:
-  GEOAPIFY_API_KEY: ${GEOAPIFY_API_KEY:-}
-  GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
-  OPENROUTESERVICE_API_KEY: ${OPENROUTESERVICE_API_KEY:-}
-  RENTCAST_API_KEY: ${RENTCAST_API_KEY:-}
+    GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
+    OPENROUTESERVICE_API_KEY: ${OPENROUTESERVICE_API_KEY:-}
+    RENTCAST_API_KEY: ${RENTCAST_API_KEY:-}
 ```
 
 ### Option A: Export in your shell before running compose
 
 ```bash
 export GOOGLE_MAPS_API_KEY="AIzaSy...your_key"
-export GEOAPIFY_API_KEY="your_geoapify_key"   # optional
 export OPENROUTESERVICE_API_KEY="your_ors_key"  # optional
 export RENTCAST_API_KEY="your_rentcast_key"     # optional
 
@@ -232,7 +200,6 @@ Create a file called `.env` in the project root (at the same level as `docker-co
 
 ```bash
 GOOGLE_MAPS_API_KEY=AIzaSy...your_key
-GEOAPIFY_API_KEY=your_geoapify_key    # optional
 OPENROUTESERVICE_API_KEY=your_ors_key  # optional
 RENTCAST_API_KEY=your_rentcast_key     # optional
 ```
@@ -275,7 +242,7 @@ For all features active:
 ```bash
 export GOOGLE_MAPS_API_KEY="AIzaSy...your_key"
 export RENTCAST_API_KEY="your_rentcast_api_key_here"
-# Geoapify and OpenRouteService are optional — fallbacks work well
+# OpenRouteService is optional — OSRM public router works as a fallback
 docker compose up --build
 ```
 
@@ -293,15 +260,11 @@ docker compose up --build
 
 - The `GOOGLE_MAPS_API_KEY` environment variable isn't being read by the container. Verify via:
 
-  ```bash
-  docker compose exec backend sh -c 'echo $GOOGLE_MAPS_API_KEY'
-  ```
+    ```bash
+    docker compose exec backend sh -c 'echo $GOOGLE_MAPS_API_KEY'
+    ```
 
-  This should print your key (last 4 characters). If it prints nothing, the env var isn't reaching the container.
-
-### Slow geocoding without Geoapify
-
-- Nominatim's free tier allows ~1 request/sec. Batch-refreshing many apartments at once will hit rate limits. Add a `GEOAPIFY_API_KEY` to fix this. Stagger your refreshes or let them run over time.
+    This should print your key (last 4 characters). If it prints nothing, the env var isn't reaching the container.
 
 ### OSRM walking routes failing without OpenRouteService key
 

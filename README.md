@@ -16,17 +16,17 @@ It can run:
 
 ### Docker mode
 
-| Tool | Version | Why |
-|---|---|---|
+| Tool                       | Version                     | Why                     |
+| -------------------------- | --------------------------- | ----------------------- |
 | Docker Desktop (or podman) | Any with Compose plugin v2+ | Container orchestration |
 
 ### Local development mode
 
-| Tool | Version | Why |
-|---|---|---|
-| Go | 1.26+ (matches `backend/Dockerfile`) | Backend compilation |
-| Node.js | 25+ (matches `frontend/Dockerfile`) | Frontend bundling |
-| npm | Bundled with Node | Dependency management |
+| Tool    | Version                              | Why                   |
+| ------- | ------------------------------------ | --------------------- |
+| Go      | 1.26+ (matches `backend/Dockerfile`) | Backend compilation   |
+| Node.js | 25+ (matches `frontend/Dockerfile`)  | Frontend bundling     |
+| npm     | Bundled with Node                    | Dependency management |
 
 ### Both modes
 
@@ -37,17 +37,15 @@ It can run:
 
 The app supports these external providers:
 
-| Variable | Provider | Used for | Required? |
-|---|---|---|---|
-| `GEOAPIFY_API_KEY` | Geoapify | geocoding | optional |
-| `GOOGLE_MAPS_API_KEY` | Google Directions | commute transit routing | optional |
-| `OPENROUTESERVICE_API_KEY` | OpenRouteService | walking routes for nearest subway/grocery/pharmacy | optional |
-| `RENTCAST_API_KEY` | RentCast | listing enrichment | optional |
+| Variable                   | Provider             | Used for                                           | Required? |
+| -------------------------- | -------------------- | -------------------------------------------------- | --------- |
+| `GOOGLE_MAPS_API_KEY`      | Google Maps Platform | geocoding and commute transit routing              | optional  |
+| `OPENROUTESERVICE_API_KEY` | OpenRouteService     | walking routes for nearest subway/grocery/pharmacy | optional  |
+| `RENTCAST_API_KEY`         | RentCast             | listing enrichment                                 | optional  |
 
 The app still starts without API keys, but external lookups will fall back or remain unavailable:
 
-- no `GEOAPIFY_API_KEY`: geocoding falls back to Nominatim
-- no `GOOGLE_MAPS_API_KEY`: commute routing is unavailable
+- no `GOOGLE_MAPS_API_KEY`: geocoding falls back to Nominatim (free), commute routing is unavailable
 - no `OPENROUTESERVICE_API_KEY`: walking-route lookups fall back to public OSRM
 - no `RENTCAST_API_KEY`: vendor enrichment is unavailable
 
@@ -249,10 +247,10 @@ On subsequent boots:
 
 ### Where the data lives
 
-| Mode | Location |
-|---|---|
+| Mode   | Location                                                                               |
+| ------ | -------------------------------------------------------------------------------------- |
 | Docker | Docker volume `nycmetrostay_backend-data`, mounted at `/app/data` inside the container |
-| Local | `backend/data/nycmetrostay.db` — plain file in the project tree |
+| Local  | `backend/data/nycmetrostay.db` — plain file in the project tree                        |
 
 ### Resetting the database
 
@@ -319,50 +317,48 @@ A `Makefile` is provided at the project root for ergonomic command shortcuts. Ru
 
 Key targets:
 
-| Target | Description |
-|---|---|
-| `make up` | Start base services (build if needed, no frontend) |
-| `make up-fe` | Start the Docker frontend overlay |
-| `make up-all` | Start base services plus the Docker frontend overlay |
-| `make down` | Stop services (keep data) |
-| `make down-fe` | Stop and remove the Docker frontend overlay |
-| `make reset` | ⚠️ Stop and destroy database volume |
-| `make rebuild` | Force rebuild without cache |
-| `make log` | Follow backend logs |
-| `make log-fe` | Follow frontend overlay logs |
-| `make status` | Show running containers |
-| `make test` | Run both backend and frontend tests |
-| `make test-be` | Backend tests only |
-| `make test-fe` | Frontend tests only |
-| `make fmt` | Format all code (Go + TypeScript) |
-| `make health` | Check backend health endpoint |
-| `make shell` | Shell into running backend container |
-| `make pre-commit` | Format + test (run before git commit) |
+| Target            | Description                                          |
+| ----------------- | ---------------------------------------------------- |
+| `make up`         | Start base services (build if needed, no frontend)   |
+| `make up-fe`      | Start the Docker frontend overlay                    |
+| `make up-all`     | Start base services plus the Docker frontend overlay |
+| `make down`       | Stop services (keep data)                            |
+| `make down-fe`    | Stop and remove the Docker frontend overlay          |
+| `make reset`      | ⚠️ Stop and destroy database volume                  |
+| `make rebuild`    | Force rebuild without cache                          |
+| `make log`        | Follow backend logs                                  |
+| `make log-fe`     | Follow frontend overlay logs                         |
+| `make status`     | Show running containers                              |
+| `make test`       | Run both backend and frontend tests                  |
+| `make test-be`    | Backend tests only                                   |
+| `make test-fe`    | Frontend tests only                                  |
+| `make fmt`        | Format all code (Go + TypeScript)                    |
+| `make health`     | Check backend health endpoint                        |
+| `make shell`      | Shell into running backend container                 |
+| `make pre-commit` | Format + test (run before git commit)                |
 
 ## Environment Variables
 
 ### Backend
 
-| Variable | Default | Purpose |
-|---|---|---|
-| `BACKEND_ADDRESS` | `:8000` | backend bind address |
-| `FRONTEND_ORIGIN` | `http://localhost:5173` | CORS origin |
-| `DATABASE_PATH` | `backend/data/nycmetrostay.db` | SQLite file path |
-| `GEOAPIFY_API_KEY` | empty | geocoding |
-| `GOOGLE_MAPS_API_KEY` | empty | commute routing |
-| `OPENROUTESERVICE_API_KEY` | empty | walking routing |
-| `RENTCAST_API_KEY` | empty | listing enrichment |
+| Variable                   | Default                        | Purpose                       |
+| -------------------------- | ------------------------------ | ----------------------------- |
+| `BACKEND_ADDRESS`          | `:8000`                        | backend bind address          |
+| `FRONTEND_ORIGIN`          | `http://localhost:5173`        | CORS origin                   |
+| `DATABASE_PATH`            | `backend/data/nycmetrostay.db` | SQLite file path              |
+| `GOOGLE_MAPS_API_KEY`      | empty                          | geocoding and commute routing |
+| `OPENROUTESERVICE_API_KEY` | empty                          | walking routing               |
+| `RENTCAST_API_KEY`         | empty                          | listing enrichment            |
 
 ### Frontend
 
-| Variable | Default | Purpose |
-|---|---|---|
+| Variable              | Default                 | Purpose                                             |
+| --------------------- | ----------------------- | --------------------------------------------------- |
 | `VITE_BACKEND_TARGET` | `http://localhost:8000` | API proxy target for local/dev or container runtime |
 
 ## Example `.env`
 
 ```env
-GEOAPIFY_API_KEY=your_geoapify_key_here
 GOOGLE_MAPS_API_KEY=your_google_maps_key_here
 OPENROUTESERVICE_API_KEY=your_openrouteservice_key_here
 RENTCAST_API_KEY=your_rentcast_key_here
@@ -375,16 +371,13 @@ You can leave any of them blank if you do not want to use that provider.
 If you want the app to behave closest to the current scoring design, the most useful keys are:
 
 1. `GOOGLE_MAPS_API_KEY`
-For commute scoring.
+   For geocoding (with Nominatim fallback) and commute scoring.
 
 2. `OPENROUTESERVICE_API_KEY`
-For route-based nearest subway/grocery/pharmacy walking results.
+   For route-based nearest subway/grocery/pharmacy walking results.
 
-3. `GEOAPIFY_API_KEY`
-For more reliable geocoding than public fallback.
-
-4. `RENTCAST_API_KEY`
-For optional listing enrichment.
+3. `RENTCAST_API_KEY`
+   For optional listing enrichment.
 
 If you only want one key, use `GOOGLE_MAPS_API_KEY` first.
 
@@ -425,14 +418,14 @@ Prometheus depends on the backend scrape target, so the first command also start
 
 ## Troubleshooting
 
-| Problem | How to fix |
-|---|---|
+| Problem                                                  | How to fix                                                                                                                                                 |
+| -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Port already in use** (`bind: address already in use`) | Something else is on `:8000` or `:5173`. Run `lsof -i :8000` to find the offender, or change ports in `docker-compose.yml` / `docker-compose.frontend.yml` |
-| **Container won't build** | Check `docker compose logs backend`. Common causes: Go module mismatch, missing `go.sum`, network issues during `mod download` |
-| **External features unavailable** | API keys are empty — the app starts fine but lookups fail. Add keys to `.env` and `docker compose down && docker compose up --build` |
-| **CORS errors** | Check `FRONTEND_ORIGIN` env var matches your frontend URL |
-| **"database is locked"** | SQLite concurrency issue — don't have two backends writing to the same DB |
-| **Volume permission errors** | `docker compose down -v && docker compose up --build` to recreate the volume |
+| **Container won't build**                                | Check `docker compose logs backend`. Common causes: Go module mismatch, missing `go.sum`, network issues during `mod download`                             |
+| **External features unavailable**                        | API keys are empty — the app starts fine but lookups fail. Add keys to `.env` and `docker compose down && docker compose up --build`                       |
+| **CORS errors**                                          | Check `FRONTEND_ORIGIN` env var matches your frontend URL                                                                                                  |
+| **"database is locked"**                                 | SQLite concurrency issue — don't have two backends writing to the same DB                                                                                  |
+| **Volume permission errors**                             | `docker compose down -v && docker compose up --build` to recreate the volume                                                                               |
 
 ## Notes
 
