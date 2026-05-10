@@ -66,6 +66,7 @@ export interface Apartment {
     dishwasher: FeatureValue
     latitude: number
     longitude: number
+    googlePlaceId?: string
 
     vendorPayloadJSON: string
     geocodePayloadJSON: string
@@ -235,6 +236,7 @@ export interface POIPoint {
     distanceM: number
     osmID: number
     osmType: string
+    googlePlaceId?: string
 }
 
 export interface RoutePolyline {
@@ -250,6 +252,7 @@ export interface MapDataApartment {
     addressInput: string
     latitude: number
     longitude: number
+    googlePlaceId?: string
     finalDecisionScore?: number
     commuteMinutes?: number
     POIDisplayRefreshedAt?: string

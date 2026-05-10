@@ -12,6 +12,10 @@ const GMAPS_BASE = "https://www.google.com/maps"
  * Prefers coordinates (precise pin); falls back to address search query.
  */
 export function buildApartmentMapsUrl(apartment: Apartment): string {
+    if (apartment.googlePlaceId) {
+        return `${GMAPS_BASE}/search/?api=1&query=${encodeURIComponent(apartment.addressInput)}&query_place_id=${apartment.googlePlaceId}`
+    }
+
     const lat = apartment.latitude
     const lng = apartment.longitude
 
@@ -31,6 +35,9 @@ export function buildApartmentMapsUrl(apartment: Apartment): string {
  * POIs always have coordinates, so this is a simple coordinate query.
  */
 export function buildPOIMapsUrl(poi: POIPoint): string {
+    if (poi.googlePlaceId) {
+        return `${GMAPS_BASE}/search/?api=1&query=${encodeURIComponent(poi.name)}&query_place_id=${poi.googlePlaceId}`
+    }
     return `${GMAPS_BASE}?q=${poi.latitude},${poi.longitude}`
 }
 

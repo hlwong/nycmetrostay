@@ -155,7 +155,7 @@ func TestRefreshUsesCachedRentCastSuggestionWithoutRefetchWhenVendorPolicyDisabl
 		SubwayRefreshedAt:     nil,
 		POIScoringRefreshedAt: nil,
 	}
-	clients := NewClientsWithVendorPolicy("", "", "", "test-key", false)
+	clients := NewClientsWithVendorPolicy("", "", "test-key", false)
 	clients.httpClient = &http.Client{
 		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
 			t.Fatalf("unexpected rentcast request: %s", req.URL.String())
@@ -182,7 +182,7 @@ func TestRefreshUsesCachedRentCastSuggestionWithoutRefetchWhenVendorPolicyDisabl
 }
 
 func TestRefreshBlocksLiveRentCastWhenVendorPolicyDisabled(t *testing.T) {
-	clients := NewClientsWithVendorPolicy("", "", "", "test-key", false)
+	clients := NewClientsWithVendorPolicy("", "", "test-key", false)
 	clients.httpClient = &http.Client{
 		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
 			t.Fatalf("unexpected rentcast request: %s", req.URL.String())
@@ -215,7 +215,7 @@ func TestRefreshBlocksLiveRentCastWhenVendorPolicyDisabled(t *testing.T) {
 }
 
 func TestRefreshDefaultDomainsExcludeVendor(t *testing.T) {
-	clients := NewClientsWithVendorPolicy("", "", "", "test-key", true)
+	clients := NewClientsWithVendorPolicy("", "", "test-key", true)
 	clients.httpClient = &http.Client{
 		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
 			t.Fatalf("unexpected outbound request: %s", req.URL.String())

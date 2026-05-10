@@ -10,7 +10,6 @@ type Config struct {
 	Address                   string
 	FrontendOrigin            string
 	DatabasePath              string
-	GeoapifyAPIKey            string
 	GoogleMapsAPIKey          string
 	OpenRouteServiceKey       string
 	RentCastAPIKey            string
@@ -24,7 +23,6 @@ func LoadConfig() Config {
 		Address:                   envOr("BACKEND_ADDRESS", ":8000"),
 		FrontendOrigin:            envOr("FRONTEND_ORIGIN", "http://localhost:5173"),
 		DatabasePath:              dbPath,
-		GeoapifyAPIKey:            os.Getenv("GEOAPIFY_API_KEY"),
 		GoogleMapsAPIKey:          os.Getenv("GOOGLE_MAPS_API_KEY"),
 		OpenRouteServiceKey:       os.Getenv("OPENROUTESERVICE_API_KEY"),
 		RentCastAPIKey:            os.Getenv("RENTCAST_API_KEY"),

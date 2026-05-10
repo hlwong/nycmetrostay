@@ -25,7 +25,6 @@ import (
 
 type Clients struct {
 	httpClient          *http.Client
-	geoapifyKey         string
 	googleMapsKey       string
 	openRouteServiceKey string
 	rentCastKey         string
@@ -103,9 +102,8 @@ const (
 	retainedPOICategoryLimit     = 3
 )
 
-func NewClients(geoapifyKey, googleMapsKey, openRouteServiceKey, rentCastKey string) *Clients {
+func NewClients(googleMapsKey, openRouteServiceKey, rentCastKey string) *Clients {
 	return NewClientsWithVendorPolicy(
-		geoapifyKey,
 		googleMapsKey,
 		openRouteServiceKey,
 		rentCastKey,
@@ -113,7 +111,7 @@ func NewClients(geoapifyKey, googleMapsKey, openRouteServiceKey, rentCastKey str
 	)
 }
 
-func NewClientsWithVendorPolicy(geoapifyKey, googleMapsKey, openRouteServiceKey, rentCastKey string, rentCastEnabled bool) *Clients {
+func NewClientsWithVendorPolicy(googleMapsKey, openRouteServiceKey, rentCastKey string, rentCastEnabled bool) *Clients {
 	return &Clients{
 		httpClient: &http.Client{
 			Timeout: 20 * time.Second,
@@ -124,7 +122,6 @@ func NewClientsWithVendorPolicy(geoapifyKey, googleMapsKey, openRouteServiceKey,
 				ForceAttemptHTTP2: false,
 			},
 		},
-		geoapifyKey:         geoapifyKey,
 		googleMapsKey:       googleMapsKey,
 		openRouteServiceKey: openRouteServiceKey,
 		rentCastKey:         rentCastKey,
@@ -174,7 +171,8 @@ func (c *Clients) Refresh(ctx context.Context, store *data.Store, apartment *mod
 			apartment.AddressNormalized = geocode.NormalizedAddress
 			apartment.Latitude = geocode.Latitude
 			apartment.Longitude = geocode.Longitude
-			apartment.GeocodePayloadJSON = mustJSON(geocode)
+			apartment.GooglePlaceID = geocode.GooglePlaceID
+			apartment.GeocodePayloadJSON = ""
 			apartment.GeocodedAt = &now
 		} else {
 			failedDomains = append(failedDomains, string(models.RefreshGeocode))
@@ -326,6 +324,43 @@ func (c *Clients) fetchRentCast(ctx context.Context, address string) (models.Ven
 	return result, nil
 }
 
+func (c *Clients) resolvePlaceID(ctx context.Context, name string, lat, lon float64) (string, error) {
+	start := time.Now()
+	var err error
+	defer func() { observeProvider(ctx, "google_places", "find_place", start, err) }()
+	if c.googleMapsKey == "" || strings.TrimSpace(name) == "" {
+		err = fmt.Errorf("google places unavailable")
+		return "", err
+	}
+	query := url.Values{}
+	query.Set("input", name)
+	query.Set("inputtype", "textquery")
+	query.Set("locationbias", fmt.Sprintf("circle:500@%f,%f", lat, lon))
+	query.Set("fields", "place_id")
+	query.Set("key", c.googleMapsKey)
+	endpoint := "https://maps.googleapis.com/maps/api/place/findplacefromtext/json?" + query.Encode()
+	resp, reqErr := c.httpClient.Get(endpoint)
+	if reqErr != nil {
+		err = reqErr
+		return "", err
+	}
+	defer resp.Body.Close()
+	var payload struct {
+		Candidates []struct {
+			PlaceID string `json:"place_id"`
+		} `json:"candidates"`
+		Status string `json:"status"`
+	}
+	if decodeErr := json.NewDecoder(resp.Body).Decode(&payload); decodeErr != nil {
+		err = decodeErr
+		return "", err
+	}
+	if payload.Status != "OK" || len(payload.Candidates) == 0 {
+		return "", nil // not found, no error
+	}
+	return payload.Candidates[0].PlaceID, nil
+}
+
 func (c *Clients) geocode(ctx context.Context, address string) (models.GeocodeResult, error) {
 	start := time.Now()
 	var err error
@@ -334,35 +369,50 @@ func (c *Clients) geocode(ctx context.Context, address string) (models.GeocodeRe
 		err = fmt.Errorf("missing address")
 		return models.GeocodeResult{}, err
 	}
-	// Check cache first
+	// Normalize for cache key
 	normalized := strings.TrimSpace(strings.ToLower(address))
-	if c.geoapifyKey != "" {
-		cacheKey := "geoapify:" + normalized
+
+	// Google Geocoding (primary)
+	if c.googleMapsKey != "" {
+		cacheKey := "google:" + normalized
 		if cached, ok := c.geocodeCache.get(cacheKey); ok {
 			return cached.(models.GeocodeResult), nil
 		}
 		query := url.Values{}
-		query.Set("text", address)
-		query.Set("apiKey", c.geoapifyKey)
-		query.Set("format", "json")
-		url := "https://api.geoapify.com/v1/geocode/search?" + query.Encode()
-		resp, err := c.httpClient.Get(url)
-		if err == nil && resp.StatusCode < 300 {
+		query.Set("address", address)
+		query.Set("key", c.googleMapsKey)
+		endpoint := "https://maps.googleapis.com/maps/api/geocode/json?" + query.Encode()
+		resp, reqErr := c.httpClient.Get(endpoint)
+		if reqErr == nil && resp.StatusCode < 300 {
 			defer resp.Body.Close()
 			var payload struct {
 				Results []struct {
-					Formatted string  `json:"formatted"`
-					Lat       float64 `json:"lat"`
-					Lon       float64 `json:"lon"`
+					FormattedAddress string `json:"formatted_address"`
+					PlaceID          string `json:"place_id"`
+					Geometry         struct {
+						Location struct {
+							Lat float64 `json:"lat"`
+							Lng float64 `json:"lng"`
+						} `json:"location"`
+					} `json:"geometry"`
 				} `json:"results"`
+				Status string `json:"status"`
 			}
-			if decodeErr := json.NewDecoder(resp.Body).Decode(&payload); decodeErr == nil && len(payload.Results) > 0 {
-				result := models.GeocodeResult{Provider: "geoapify", NormalizedAddress: payload.Results[0].Formatted, Latitude: payload.Results[0].Lat, Longitude: payload.Results[0].Lon}
+			if decodeErr := json.NewDecoder(resp.Body).Decode(&payload); decodeErr == nil && payload.Status == "OK" && len(payload.Results) > 0 {
+				result := models.GeocodeResult{
+					Provider:          "google",
+					NormalizedAddress: payload.Results[0].FormattedAddress,
+					Latitude:          payload.Results[0].Geometry.Location.Lat,
+					Longitude:         payload.Results[0].Geometry.Location.Lng,
+					GooglePlaceID:     payload.Results[0].PlaceID,
+					FormattedAddress:  payload.Results[0].FormattedAddress,
+				}
 				c.geocodeCache.set(cacheKey, result, 24*time.Hour)
 				return result, nil
 			}
 		}
 	}
+
 	// Nominatim fallback with cache
 	nomCacheKey := "nominatim:" + normalized
 	if cached, ok := c.geocodeCache.get(nomCacheKey); ok {
@@ -374,25 +424,33 @@ func (c *Clients) geocode(ctx context.Context, address string) (models.GeocodeRe
 	query.Set("limit", "1")
 	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "https://nominatim.openstreetmap.org/search?"+query.Encode(), nil)
 	req.Header.Set("User-Agent", "NYCMetroStay/0.1")
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
+	resp, reqErr := c.httpClient.Do(req)
+	if reqErr != nil {
+		err = reqErr
 		return models.GeocodeResult{}, err
 	}
 	defer resp.Body.Close()
-	var payload []struct {
+	var nomPayload []struct {
 		DisplayName string `json:"display_name"`
 		Lat         string `json:"lat"`
 		Lon         string `json:"lon"`
 	}
-	if decodeErr := json.NewDecoder(resp.Body).Decode(&payload); decodeErr != nil {
+	if decodeErr := json.NewDecoder(resp.Body).Decode(&nomPayload); decodeErr != nil {
 		err = decodeErr
 		return models.GeocodeResult{}, err
 	}
-	if len(payload) == 0 {
+	if len(nomPayload) == 0 {
 		err = fmt.Errorf("no geocode result")
 		return models.GeocodeResult{}, err
 	}
-	result := models.GeocodeResult{Provider: "nominatim", NormalizedAddress: payload[0].DisplayName, Latitude: asFloat(payload[0].Lat), Longitude: asFloat(payload[0].Lon)}
+	result := models.GeocodeResult{
+		Provider:          "nominatim",
+		NormalizedAddress: nomPayload[0].DisplayName,
+		Latitude:          asFloat(nomPayload[0].Lat),
+		Longitude:         asFloat(nomPayload[0].Lon),
+		FormattedAddress:  nomPayload[0].DisplayName,
+		// No PlaceID from Nominatim
+	}
 	c.geocodeCache.set(nomCacheKey, result, 24*time.Hour)
 	return result, nil
 }
@@ -563,6 +621,44 @@ func (c *Clients) poiDisplay(ctx context.Context, store *data.Store, apartment *
 		}
 	}
 	points := collectPOIPoints(apartment.ID, lat, lon, elements, retainedPOICategoryLimit, nil)
+
+	// Resolve Place IDs for POIs with real OSM names (skip generic category fallbacks)
+	for i := range points {
+		poi := &points[i]
+		// Only resolve when Overpass name tag is non-empty and no cached Place ID
+		if poi.Name == "" {
+			continue
+		}
+		// Check if name came from Overpass (not a category fallback)
+		isCategoryFallback := false
+		for _, category := range []string{"Restaurant", "Coffee", "Bar", "Gym", "Park", "Shopping", "Grocery", "Bodega", "Pharmacy", "Tennis", "Library", "Airport", "Museum", "Bookstore"} {
+			if poi.Name == category {
+				isCategoryFallback = true
+				break
+			}
+		}
+		if isCategoryFallback {
+			continue
+		}
+		// Check existing cached Place IDs from prior refresh
+		if existingPoints, getErr := store.GetPOIPoints(ctx, apartment.ID); getErr == nil {
+			for _, existing := range existingPoints {
+				if existing.OSMID == poi.OSMID && existing.GooglePlaceID != "" {
+					poi.GooglePlaceID = existing.GooglePlaceID
+					break
+				}
+			}
+		}
+		if poi.GooglePlaceID != "" {
+			continue
+		}
+		// Resolve via Find Place API
+		if placeID, resolveErr := c.resolvePlaceID(ctx, poi.Name, poi.Latitude, poi.Longitude); resolveErr == nil && placeID != "" {
+			poi.GooglePlaceID = placeID
+			time.Sleep(100 * time.Millisecond) // rate limit compliance
+		}
+	}
+
 	if err := persistPOIPoints(ctx, store, apartment.ID, points); err != nil {
 		return models.POIDisplayResult{}, err
 	}

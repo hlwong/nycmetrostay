@@ -38,7 +38,6 @@ func NewServer(cfg Config) (*http.Server, error) {
 		config: cfg,
 		store:  store,
 		clients: integrations.NewClientsWithVendorPolicy(
-			cfg.GeoapifyAPIKey,
 			cfg.GoogleMapsAPIKey,
 			cfg.OpenRouteServiceKey,
 			cfg.RentCastAPIKey,

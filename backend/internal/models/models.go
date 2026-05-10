@@ -82,6 +82,7 @@ type Apartment struct {
 	Dishwasher        FeatureValue `json:"dishwasher"`
 	Latitude          float64      `json:"latitude"`
 	Longitude         float64      `json:"longitude"`
+	GooglePlaceID     string       `json:"googlePlaceId,omitempty"`
 
 	VendorPayloadJSON        string        `json:"-"`
 	GeocodePayloadJSON       string        `json:"-"`
@@ -157,6 +158,8 @@ type GeocodeResult struct {
 	NormalizedAddress string  `json:"normalizedAddress"`
 	Latitude          float64 `json:"latitude"`
 	Longitude         float64 `json:"longitude"`
+	GooglePlaceID     string  `json:"googlePlaceId,omitempty"`
+	FormattedAddress  string  `json:"formattedAddress,omitempty"`
 }
 
 type VendorResult struct {
@@ -240,15 +243,16 @@ type POIContext struct {
 }
 
 type POIPoint struct {
-	ID          int64   `json:"id"`
-	ApartmentID int64   `json:"apartmentId"`
-	Name        string  `json:"name"`
-	Type        string  `json:"type"`
-	Latitude    float64 `json:"latitude"`
-	Longitude   float64 `json:"longitude"`
-	DistanceM   float64 `json:"distanceM"`
-	OSMID       int64   `json:"osmID"`
-	OSMType     string  `json:"osmType"`
+	ID            int64   `json:"id"`
+	ApartmentID   int64   `json:"apartmentId"`
+	Name          string  `json:"name"`
+	Type          string  `json:"type"`
+	Latitude      float64 `json:"latitude"`
+	Longitude     float64 `json:"longitude"`
+	DistanceM     float64 `json:"distanceM"`
+	OSMID         int64   `json:"osmID"`
+	OSMType       string  `json:"osmType"`
+	GooglePlaceID string  `json:"googlePlaceId,omitempty"`
 }
 
 type RoutePolyline struct {
@@ -264,6 +268,7 @@ type MapDataApartment struct {
 	AddressInput          string         `json:"addressInput"`
 	Latitude              float64        `json:"latitude"`
 	Longitude             float64        `json:"longitude"`
+	GooglePlaceID         string         `json:"googlePlaceId,omitempty"`
 	FinalDecisionScore    int            `json:"finalDecisionScore"`
 	CommuteMinutes        int            `json:"commuteMinutes"`
 	POIDisplayRefreshedAt *time.Time     `json:"POIDisplayRefreshedAt"`

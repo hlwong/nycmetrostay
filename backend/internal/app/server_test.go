@@ -448,7 +448,7 @@ func newTestServer(t *testing.T) *Server {
 	return &Server{
 		config:  Config{FrontendOrigin: "http://localhost:5173"},
 		store:   store,
-		clients: integrations.NewClients("", "", "", ""),
+		clients: integrations.NewClients("", "", ""),
 	}
 }
 

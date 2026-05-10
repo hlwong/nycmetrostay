@@ -26,6 +26,7 @@ function makeApartment(overrides: Partial<Apartment> = {}): Apartment {
         dishwasher: "unknown",
         latitude: 40.7789,
         longitude: -73.9815,
+        googlePlaceId: undefined,
         vendorPayloadJSON: "{}",
         geocodePayloadJSON: "{}",
         commutePayloadJSON: "{}",
@@ -77,7 +78,17 @@ function makeApartment(overrides: Partial<Apartment> = {}): Apartment {
 }
 
 describe("buildApartmentMapsUrl", () => {
-    it("uses coordinates when available", () => {
+    it("uses Place ID URL when available", () => {
+        const apt = makeApartment({
+            googlePlaceId: "ChIJVZrUE55ZwokRE1ou0h6DhRQ"
+        })
+        const url = buildApartmentMapsUrl(apt)
+        expect(url).toContain("google.com/maps/search/")
+        expect(url).toContain("query=201%20W%2072nd%20St")
+        expect(url).toContain("query_place_id=ChIJVZrUE55ZwokRE1ou0h6DhRQ")
+    })
+
+    it("uses coordinates when available (no Place ID)", () => {
         const apt = makeApartment()
         const url = buildApartmentMapsUrl(apt)
         expect(url).toBe("https://www.google.com/maps?q=40.7789,-73.9815")
@@ -144,7 +155,26 @@ describe("buildCommuteMapsUrl", () => {
 })
 
 describe("buildPOIMapsUrl", () => {
-    it("builds coordinate-based URL from POI point", () => {
+    it("uses Place ID URL when available", () => {
+        const poi: POIPoint = {
+            id: 1,
+            apartmentId: 1,
+            name: "Joe's Pizza",
+            type: "restaurant",
+            latitude: 40.7282,
+            longitude: -73.9942,
+            distanceM: 240,
+            osmID: 12345,
+            osmType: "node",
+            googlePlaceId: "ChIJ1234"
+        }
+        const url = buildPOIMapsUrl(poi)
+        expect(url).toContain("google.com/maps/search/")
+        expect(url).toContain("query=Joe's%20Pizza")
+        expect(url).toContain("query_place_id=ChIJ1234")
+    })
+
+    it("falls back to coordinate URL when no Place ID", () => {
         const poi: POIPoint = {
             id: 1,
             apartmentId: 1,
