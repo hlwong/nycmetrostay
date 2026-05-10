@@ -283,10 +283,12 @@ function MapSelectionSync({
     }, [apartments])
 
     useMapEvents({
-        // biome-ignore lint/suspicious/noExplicitAny: Leaflet popup _source is internal
-        popupopen: (e: any) => {
-            const marker = e.popup?._source
-            if (!marker) return
+        popupopen: e => {
+            const popup = e.popup as unknown as {
+                _source?: { getLatLng?: () => { lat: number; lng: number } }
+            }
+            const marker = popup._source
+            if (!marker?.getLatLng) return
             const ll = marker.getLatLng()
             if (!ll) return
             const key = `${ll.lat.toFixed(6)},${ll.lng.toFixed(6)}`
@@ -502,7 +504,7 @@ export function MapViewport({
             }
 
             const current = categoryCaps[cat] ?? 0
-            if (current < 3 || cat === "transit") {
+            if (current < 10 || cat === "transit") {
                 groups[cat].pois.push(poi)
                 categoryCaps[cat] = current + 1
             }

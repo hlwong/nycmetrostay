@@ -100,7 +100,7 @@ const (
 	scoringCandidateRadiusMiles  = 1.0
 	scoringRedundancyRadiusMiles = 0.5
 	routeCandidateLimit          = 5
-	retainedPOICategoryLimit     = 3
+	retainedPOICategoryLimit     = 10
 )
 
 func NewClients(googleMapsKey, openRouteServiceKey, rentCastKey string) *Clients {
