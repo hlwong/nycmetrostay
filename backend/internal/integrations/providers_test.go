@@ -65,7 +65,7 @@ func TestClassifyPOISeparatesCoffeeAndBar(t *testing.T) {
 
 func TestCollectPOIPointsCapsEachCategory(t *testing.T) {
 	elements := make([]osmElement, 0, 9)
-	for i := 0; i < 5; i++ {
+	for i := range 5 {
 		elements = append(elements, osmElement{
 			ID:  int64(i + 1),
 			Lat: 40.0 + float64(i)*0.001,
@@ -76,7 +76,7 @@ func TestCollectPOIPointsCapsEachCategory(t *testing.T) {
 			},
 		})
 	}
-	for i := 0; i < 4; i++ {
+	for i := range 4 {
 		elements = append(elements, osmElement{
 			ID:  int64(100 + i),
 			Lat: 40.1 + float64(i)*0.001,

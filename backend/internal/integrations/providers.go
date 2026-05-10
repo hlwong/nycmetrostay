@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -623,6 +624,7 @@ func (c *Clients) poiDisplay(ctx context.Context, store *data.Store, apartment *
 	points := collectPOIPoints(apartment.ID, lat, lon, elements, retainedPOICategoryLimit, nil)
 
 	// Resolve Place IDs for POIs with real OSM names (skip generic category fallbacks)
+	categoryFallbacks := []string{"Restaurant", "Coffee", "Bar", "Gym", "Park", "Shopping", "Grocery", "Bodega", "Pharmacy", "Tennis", "Library", "Airport", "Museum", "Bookstore"}
 	for i := range points {
 		poi := &points[i]
 		// Only resolve when Overpass name tag is non-empty and no cached Place ID
@@ -630,14 +632,7 @@ func (c *Clients) poiDisplay(ctx context.Context, store *data.Store, apartment *
 			continue
 		}
 		// Check if name came from Overpass (not a category fallback)
-		isCategoryFallback := false
-		for _, category := range []string{"Restaurant", "Coffee", "Bar", "Gym", "Park", "Shopping", "Grocery", "Bodega", "Pharmacy", "Tennis", "Library", "Airport", "Museum", "Bookstore"} {
-			if poi.Name == category {
-				isCategoryFallback = true
-				break
-			}
-		}
-		if isCategoryFallback {
+		if slices.Contains(categoryFallbacks, poi.Name) {
 			continue
 		}
 		// Check existing cached Place IDs from prior refresh
