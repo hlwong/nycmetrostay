@@ -6,9 +6,9 @@ Replace Geoapify and Nominatim geocoding providers with Google Geocoding API. St
 
 ## ADDED Requirements
 
-### Requirement: Google Geocoding is the sole address geocoding provider
+### Requirement: Google Geocoding is the primary geocoding provider
 
-The backend SHALL use Google Geocoding API exclusively for address-to-coordinate resolution. Geoapify and Nominatim SHALL be removed.
+The backend SHALL use Google Geocoding API as the primary provider for address-to-coordinate resolution. Geoapify SHALL be removed. Nominatim SHALL be retained as a free fallback when Google is unreachable.
 
 #### Scenario: Address geocoded via Google API
 
@@ -22,6 +22,13 @@ The backend SHALL use Google Geocoding API exclusively for address-to-coordinate
 - **WHEN** Google Geocoding API returns an error status
 - **THEN** the geocoding domain is marked as failed
 - **AND** the apartment retains any previously geocoded coordinates
+
+#### Scenario: Nominatim fallback when Google fails
+
+- **WHEN** Google Geocoding API returns an error or is unreachable
+- **THEN** the backend retries with Nominatim
+- **AND** stores coordinates and formatted address from Nominatim
+- **AND** marks the apartment as having no Place ID (not available from Nominatim)
 
 ### Requirement: Apartment stores Google Place ID
 

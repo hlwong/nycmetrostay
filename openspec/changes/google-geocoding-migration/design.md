@@ -11,7 +11,8 @@ Google Geocoding API returns Place IDs alongside lat/lng at equivalent cost. Fin
 - Single geocoding provider (Google) with one API key
 - Place IDs on apartments for deep-linked Google Maps URLs
 - Place IDs on POIs via Find Place API, cached permanently
-- Drop Geoapify dependency, Nominatim fallback, raw payload storage
+- Drop Geoapify dependency. Keep Nominatim as free fallback.
+- Drop raw payload storage
 
 **Non-Goals:**
 
@@ -21,11 +22,11 @@ Google Geocoding API returns Place IDs alongside lat/lng at equivalent cost. Fin
 
 ## Decisions
 
-### Decision 1: Google Geocoding over Geoapify
+### Decision 1: Google Geocoding as primary, Nominatim as fallback
 
-**Chosen**: Replace Geoapify with Google Geocoding API.
+**Chosen**: Replace Geoapify with Google Geocoding API as primary provider. Keep Nominatim as free fallback if Google is unreachable.
 
-**Rationale**: Same cost ($5/1K), returns Place IDs as free bonus, consolidates billing under one key. Geoapify provides no features Google doesn't match. Drop Nominatim entirely — Google handles all geocoding.
+**Rationale**: Google costs the same ($5/1K) but returns Place IDs as free bonus. Keeping Nominatim eliminates the single point of failure — it's free, rate-unlimited, and already implemented.
 
 ### Decision 2: Find Place API for POI Place IDs
 
@@ -60,10 +61,12 @@ Google Geocoding API returns Place IDs alongside lat/lng at equivalent cost. Fin
 ## Risks / Trade-offs
 
 **[Risk] Google as single point of failure for geocoding**
-→ **Mitigation**: Geocoding is a one-time operation per apartment (addresses don't change). Failure during initial geocode can retry. Already-geocoded apartments are unaffected.
+→ **Mitigation**: Nominatim fallback catches failures. Geocoding is a one-time operation per apartment (addresses don't change). Already-geocoded apartments are unaffected.
 
 **[Risk] Google API rate limits**
 → **Mitigation**: 100ms delay between Find Place calls keeps us under 100 QPS. Geocoding is one call per apartment (not bursty).
+
+**[Risk] Overpass data quality affects Place ID resolution**
 → **Mitigation**: Fallback chain ensures POIs without Place IDs still get usable URLs. OSM element links work for every POI with an ID.
 
 **[Risk] Find Place API may not find all POIs**
