@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Replace Geoapify and Nominatim geocoding providers with Google Geocoding API. Store Place IDs on apartments for deep-linked Google Maps URLs.
+Replace Geoapify with Google Geocoding API as the primary geocoding provider. Retain Nominatim as free fallback. Store Place IDs on apartments for deep-linked Google Maps URLs.
 
 ## ADDED Requirements
 

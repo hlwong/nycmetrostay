@@ -8,7 +8,7 @@ Google Geocoding API returns Place IDs alongside lat/lng at equivalent cost. Fin
 
 **Goals:**
 
-- Single geocoding provider (Google) with one API key
+- Single primary geocoding provider (Google) with one API key
 - Place IDs on apartments for deep-linked Google Maps URLs
 - Place IDs on POIs via Find Place API, cached permanently
 - Drop Geoapify dependency. Keep Nominatim as free fallback.

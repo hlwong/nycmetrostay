@@ -17,7 +17,7 @@
 
 ## 3. Backend — Migration
 
-- [ ] 3.1 Add lazy re-geocode: apartments with `Provider: "geoapify"` and no Place ID re-geocode on next refresh
+- [ ] 3.1 Add lazy re-geocode: apartments with `Provider: "geoapify"` or `"nominatim"` and no Place ID re-geocode on next refresh
 - [ ] 3.2 DB migration script for new `google_place_id` columns
 
 ## 4. Frontend — URL Builders

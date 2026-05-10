@@ -6,7 +6,7 @@ Three geocoding providers (Geoapify, Nominatim fallback, Google Directions) scat
 
 - **Drop Geoapify geocoding** — remove Geoapify API key, provider code, and cache. Keep Nominatim as free fallback for geocoding resilience.
 - **Keep Nominatim fallback** — free, rate-unlimited, eliminates single point of failure if Google API is unreachable
-- **Add Google Geocoding** — single call replaces both, returns `place_id`, `formatted_address`, `lat`, `lng`, `location_type`
+- **Add Google Geocoding** — primary provider, returns `place_id`, `formatted_address`, `lat`, `lng`, `location_type`. Nominatim stays as free fallback.
 - **Store Place ID on apartments** — new `GooglePlaceID` column in SQLite, surfaced to frontend
 - **Add POI Place ID resolution** — call Find Place API during POI refresh, cache Place IDs permanently in POI table
 - **Update frontend URL builders** — apartment Maps links use Place ID when available; POI links use Place ID → OSM element → coordinates fallback chain
@@ -16,7 +16,7 @@ Three geocoding providers (Geoapify, Nominatim fallback, Google Directions) scat
 
 ### New Capabilities
 
-- `google-geocoding`: Replace Geoapify/Nominatim with Google Geocoding API for address geocoding. Store Place IDs on apartments for deep-linked Google Maps URLs.
+- `google-geocoding`: Replace Geoapify with Google Geocoding for address geocoding. Keep Nominatim as free fallback. Store Place IDs on apartments for deep-linked Google Maps URLs.
 - `poi-place-id-resolution`: Resolve Overpass POI names to Google Place IDs via Find Place API during POI refresh. Cache Place IDs permanently.
 
 ### Modified Capabilities
