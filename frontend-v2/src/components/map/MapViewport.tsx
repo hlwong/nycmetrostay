@@ -605,7 +605,10 @@ export function MapViewport({
             <div className="relative flex-1">
                 <div className="absolute inset-0 z-0">
                     <MapContainer center={center} zoom={zoom}>
-                        <MapTileLayer name="OSM" />
+                        <MapTileLayer
+                            name="OSM"
+                            darkUrl="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"
+                        />
                         <MapFullscreenControl />
                         <MapZoomControl position="top-1 left-1" />
 

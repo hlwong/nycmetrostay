@@ -135,11 +135,7 @@ export function QuickFilterBar({
                         Filters
                     </Button>
                 </PopoverTrigger>
-                <PopoverContent
-                    align="end"
-                    sideOffset={8}
-                    className="w-[360px]"
-                >
+                <PopoverContent align="end" sideOffset={8} className="w-90">
                     <div className="flex flex-col gap-4">
                         <div className="flex flex-col gap-2">
                             <Label className="text-muted-foreground text-xs uppercase tracking-wide">
