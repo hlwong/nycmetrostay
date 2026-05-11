@@ -1,4 +1,13 @@
+import { Filter } from "lucide-react"
+import { Button } from "@/components/ui/button"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import {
+    Popover,
+    PopoverContent,
+    PopoverTrigger
+} from "@/components/ui/popover"
 import {
     Select,
     SelectContent,
@@ -8,11 +17,6 @@ import {
 } from "@/components/ui/select"
 import { Slider } from "@/components/ui/slider"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import {
-    Tooltip,
-    TooltipContent,
-    TooltipTrigger
-} from "@/components/ui/tooltip"
 import type { BedroomFilter, SortFilter } from "@/types"
 
 type QuickFilterBarProps = {
@@ -25,6 +29,13 @@ type QuickFilterBarProps = {
     priceRangeBounds: [number, number]
     priceRange: [number, number]
     onPriceRangeChange: (value: [number, number]) => void
+    selectedAmenities: string[]
+    onAmenityToggle: (value: string, checked: boolean) => void
+    selectedTransitFilters: string[]
+    onTransitToggle: (value: string, checked: boolean) => void
+    selectedExclusionFilters: string[]
+    onExclusionToggle: (value: string, checked: boolean) => void
+    onSaveFilters: () => void
 }
 
 export function QuickFilterBar({
@@ -36,7 +47,14 @@ export function QuickFilterBar({
     onBedroomsChange,
     priceRangeBounds,
     priceRange,
-    onPriceRangeChange
+    onPriceRangeChange,
+    selectedAmenities,
+    onAmenityToggle,
+    selectedTransitFilters,
+    onTransitToggle,
+    selectedExclusionFilters,
+    onExclusionToggle,
+    onSaveFilters
 }: QuickFilterBarProps) {
     return (
         <div className="flex items-center gap-3 border-b px-4 py-1.5">
@@ -86,38 +104,146 @@ export function QuickFilterBar({
                     2BR+
                 </ToggleGroupItem>
             </ToggleGroup>
-            <Tooltip>
-                <TooltipTrigger asChild>
-                    <div className="hidden items-center gap-2 sm:flex">
-                        <Slider
-                            aria-label="Cost range"
-                            className="w-40 shrink-0"
-                            min={priceRangeBounds[0]}
-                            max={priceRangeBounds[1]}
-                            step={100}
-                            minStepsBetweenThumbs={1}
-                            value={priceRange}
-                            onValueChange={value => {
-                                if (value.length === 2) {
-                                    const [lo, hi] = value
-                                    onPriceRangeChange([
-                                        Math.min(lo, hi),
-                                        Math.max(lo, hi)
-                                    ])
-                                }
-                            }}
-                        />
-                        <span className="shrink-0 text-foreground/80 text-xs tabular-nums">
-                            ${priceRange[0].toLocaleString()}–
-                            {priceRange[1].toLocaleString()}
-                        </span>
-                    </div>
-                </TooltipTrigger>
-                <TooltipContent side="bottom">
-                    ${priceRange[0].toLocaleString()} – $
+            <div className="hidden items-center gap-2 sm:flex">
+                <Slider
+                    aria-label="Cost range"
+                    className="w-40 shrink-0"
+                    min={priceRangeBounds[0]}
+                    max={priceRangeBounds[1]}
+                    step={100}
+                    minStepsBetweenThumbs={1}
+                    value={priceRange}
+                    onValueChange={value => {
+                        if (value.length === 2) {
+                            const [lo, hi] = value
+                            onPriceRangeChange([
+                                Math.min(lo, hi),
+                                Math.max(lo, hi)
+                            ])
+                        }
+                    }}
+                />
+                <span className="shrink-0 text-foreground/80 text-xs tabular-nums">
+                    ${priceRange[0].toLocaleString()}–
                     {priceRange[1].toLocaleString()}
-                </TooltipContent>
-            </Tooltip>
+                </span>
+            </div>
+            <Popover>
+                <PopoverTrigger asChild>
+                    <Button variant="outline" size="sm" className="gap-1.5">
+                        <Filter className="size-3.5" />
+                        Filters
+                    </Button>
+                </PopoverTrigger>
+                <PopoverContent
+                    align="end"
+                    sideOffset={8}
+                    className="w-[360px]"
+                >
+                    <div className="flex flex-col gap-4">
+                        <div className="flex flex-col gap-2">
+                            <Label className="text-muted-foreground text-xs uppercase tracking-wide">
+                                Amenities
+                            </Label>
+                            {[
+                                "Laundry",
+                                "Elevator",
+                                "Doorman",
+                                "Dishwasher"
+                            ].map(label => (
+                                <div
+                                    key={label}
+                                    className="flex items-center gap-3 rounded-xl border px-3 py-2 text-sm"
+                                >
+                                    <Checkbox
+                                        id={`amenity-${label.toLowerCase()}`}
+                                        checked={selectedAmenities.includes(
+                                            label
+                                        )}
+                                        onCheckedChange={checked =>
+                                            onAmenityToggle(
+                                                label,
+                                                checked === true
+                                            )
+                                        }
+                                    />
+                                    <Label
+                                        htmlFor={`amenity-${label.toLowerCase()}`}
+                                    >
+                                        {label}
+                                    </Label>
+                                </div>
+                            ))}
+                        </div>
+                        <div className="flex flex-col gap-2">
+                            <Label className="text-muted-foreground text-xs uppercase tracking-wide">
+                                Transit
+                            </Label>
+                            {["Under 10 min to subway"].map(label => (
+                                <div
+                                    key={label}
+                                    className="flex items-center gap-3 rounded-xl border px-3 py-2 text-sm"
+                                >
+                                    <Checkbox
+                                        id={`transit-${label.toLowerCase().replace(/ /g, "-")}`}
+                                        checked={selectedTransitFilters.includes(
+                                            label
+                                        )}
+                                        onCheckedChange={checked =>
+                                            onTransitToggle(
+                                                label,
+                                                checked === true
+                                            )
+                                        }
+                                    />
+                                    <Label
+                                        htmlFor={`transit-${label.toLowerCase().replace(/ /g, "-")}`}
+                                    >
+                                        {label}
+                                    </Label>
+                                </div>
+                            ))}
+                        </div>
+                        <div className="flex flex-col gap-2">
+                            <Label className="text-muted-foreground text-xs uppercase tracking-wide">
+                                Exclusions
+                            </Label>
+                            {["Walk-ups"].map(label => (
+                                <div
+                                    key={label}
+                                    className="flex items-center gap-3 rounded-xl border px-3 py-2 text-sm"
+                                >
+                                    <Checkbox
+                                        id={`exclusion-${label.toLowerCase().replace(/ /g, "-")}`}
+                                        checked={selectedExclusionFilters.includes(
+                                            label
+                                        )}
+                                        onCheckedChange={checked =>
+                                            onExclusionToggle(
+                                                label,
+                                                checked === true
+                                            )
+                                        }
+                                    />
+                                    <Label
+                                        htmlFor={`exclusion-${label.toLowerCase().replace(/ /g, "-")}`}
+                                    >
+                                        {label}
+                                    </Label>
+                                </div>
+                            ))}
+                        </div>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            className="w-full"
+                            onClick={onSaveFilters}
+                        >
+                            Save filter set
+                        </Button>
+                    </div>
+                </PopoverContent>
+            </Popover>
         </div>
     )
 }

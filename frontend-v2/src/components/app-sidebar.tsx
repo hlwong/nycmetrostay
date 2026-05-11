@@ -1,13 +1,15 @@
-import { Building2, Filter, SlidersHorizontal } from "lucide-react"
+import { Building2, SlidersHorizontal } from "lucide-react"
 import type * as React from "react"
-import { FilterPopover } from "@/components/FilterPopover"
 import { ScoringConfigPanel } from "@/components/ScoringConfigPanel"
 import { Badge } from "@/components/ui/badge"
 import {
-    Popover,
-    PopoverContent,
-    PopoverTrigger
-} from "@/components/ui/popover"
+    Sheet,
+    SheetContent,
+    SheetDescription,
+    SheetHeader,
+    SheetTitle,
+    SheetTrigger
+} from "@/components/ui/sheet"
 import {
     Sidebar,
     SidebarContent,
@@ -20,50 +22,12 @@ import {
     SidebarMenuButton,
     SidebarMenuItem
 } from "@/components/ui/sidebar"
-import type { BedroomFilter, SortFilter } from "@/types"
-
-export type { BedroomFilter, SortFilter }
 
 type AppSidebarProps = React.ComponentProps<typeof Sidebar> & {
-    searchQuery: string
-    onSearchQueryChange: (value: string) => void
-    bedrooms: BedroomFilter
-    onBedroomsChange: (value: BedroomFilter) => void
-    priceRangeBounds: [number, number]
-    priceRange: [number, number]
-    onPriceRangeChange: (value: [number, number]) => void
-    sort: SortFilter
-    onSortChange: (value: SortFilter) => void
-    selectedAmenities: string[]
-    onAmenityToggle: (value: string, checked: boolean) => void
-    selectedTransitFilters: string[]
-    onTransitToggle: (value: string, checked: boolean) => void
-    selectedExclusionFilters: string[]
-    onExclusionToggle: (value: string, checked: boolean) => void
-    onSaveFilters: () => void
     cacheAvailable?: boolean
 }
 
-export function AppSidebar({
-    searchQuery,
-    onSearchQueryChange,
-    bedrooms,
-    onBedroomsChange,
-    priceRangeBounds,
-    priceRange,
-    onPriceRangeChange,
-    sort,
-    onSortChange,
-    selectedAmenities,
-    onAmenityToggle,
-    selectedTransitFilters,
-    onTransitToggle,
-    selectedExclusionFilters,
-    onExclusionToggle,
-    onSaveFilters,
-    cacheAvailable,
-    ...props
-}: AppSidebarProps) {
+export function AppSidebar({ cacheAvailable, ...props }: AppSidebarProps) {
     return (
         <Sidebar collapsible="icon" variant="floating" {...props}>
             <SidebarHeader>
@@ -76,73 +40,35 @@ export function AppSidebar({
             </SidebarHeader>
             <SidebarContent>
                 <SidebarGroup>
-                    <SidebarGroupLabel>Navigation</SidebarGroupLabel>
+                    <SidebarGroupLabel>Settings</SidebarGroupLabel>
                     <SidebarGroupContent>
                         <SidebarMenu>
                             <SidebarMenuItem>
-                                <Popover>
-                                    <PopoverTrigger asChild>
-                                        <SidebarMenuButton tooltip="Filters">
-                                            <Filter />
-                                            <span>Filters</span>
-                                        </SidebarMenuButton>
-                                    </PopoverTrigger>
-                                    <PopoverContent
-                                        side="right"
-                                        align="start"
-                                        sideOffset={8}
-                                        className="max-h-[80vh] w-[360px] overflow-y-auto"
-                                    >
-                                        <FilterPopover
-                                            searchQuery={searchQuery}
-                                            onSearchQueryChange={
-                                                onSearchQueryChange
-                                            }
-                                            bedrooms={bedrooms}
-                                            onBedroomsChange={onBedroomsChange}
-                                            priceRangeBounds={priceRangeBounds}
-                                            priceRange={priceRange}
-                                            onPriceRangeChange={
-                                                onPriceRangeChange
-                                            }
-                                            sort={sort}
-                                            onSortChange={onSortChange}
-                                            selectedAmenities={
-                                                selectedAmenities
-                                            }
-                                            onAmenityToggle={onAmenityToggle}
-                                            selectedTransitFilters={
-                                                selectedTransitFilters
-                                            }
-                                            onTransitToggle={onTransitToggle}
-                                            selectedExclusionFilters={
-                                                selectedExclusionFilters
-                                            }
-                                            onExclusionToggle={
-                                                onExclusionToggle
-                                            }
-                                            onSaveFilters={onSaveFilters}
-                                        />
-                                    </PopoverContent>
-                                </Popover>
-                            </SidebarMenuItem>
-                            <SidebarMenuItem>
-                                <Popover>
-                                    <PopoverTrigger asChild>
+                                <Sheet>
+                                    <SheetTrigger asChild>
                                         <SidebarMenuButton tooltip="Scoring">
                                             <SlidersHorizontal />
                                             <span>Scoring</span>
                                         </SidebarMenuButton>
-                                    </PopoverTrigger>
-                                    <PopoverContent
+                                    </SheetTrigger>
+                                    <SheetContent
                                         side="right"
-                                        align="start"
-                                        sideOffset={8}
-                                        className="max-h-[80vh] w-[360px] overflow-y-auto"
+                                        className="flex w-[420px] flex-col sm:max-w-[420px]"
                                     >
-                                        <ScoringConfigPanel />
-                                    </PopoverContent>
-                                </Popover>
+                                        <SheetHeader>
+                                            <SheetTitle>
+                                                Scoring Configuration
+                                            </SheetTitle>
+                                            <SheetDescription>
+                                                Adjust weights and preferences
+                                                for apartment scoring.
+                                            </SheetDescription>
+                                        </SheetHeader>
+                                        <div className="min-h-0 flex-1 overflow-y-auto py-4">
+                                            <ScoringConfigPanel />
+                                        </div>
+                                    </SheetContent>
+                                </Sheet>
                             </SidebarMenuItem>
                         </SidebarMenu>
                     </SidebarGroupContent>

@@ -372,28 +372,7 @@ function App() {
                     } as CSSProperties
                 }
             >
-                <AppSidebar
-                    searchQuery={workspace.state.searchQuery}
-                    onSearchQueryChange={handleSearchQueryChange}
-                    bedrooms={workspace.state.bedrooms}
-                    onBedroomsChange={handleBedroomsChange}
-                    priceRangeBounds={workspace.state.priceRangeBounds}
-                    priceRange={workspace.state.priceRange}
-                    onPriceRangeChange={handlePriceRangeChange}
-                    sort={workspace.state.sort}
-                    onSortChange={handleSortChange}
-                    selectedAmenities={workspace.state.selectedAmenities}
-                    onAmenityToggle={handleAmenityToggle}
-                    selectedTransitFilters={
-                        workspace.state.selectedTransitFilters
-                    }
-                    onTransitToggle={handleTransitToggle}
-                    selectedExclusionFilters={
-                        workspace.state.selectedExclusionFilters
-                    }
-                    onExclusionToggle={handleExclusionToggle}
-                    onSaveFilters={handleSaveFilters}
-                />
+                <AppSidebar />
                 <SidebarInset>
                     <SiteHeader
                         totalListings={
@@ -419,6 +398,17 @@ function App() {
                         priceRangeBounds={workspace.state.priceRangeBounds}
                         priceRange={workspace.state.priceRange}
                         onPriceRangeChange={handlePriceRangeChange}
+                        selectedAmenities={workspace.state.selectedAmenities}
+                        onAmenityToggle={handleAmenityToggle}
+                        selectedTransitFilters={
+                            workspace.state.selectedTransitFilters
+                        }
+                        onTransitToggle={handleTransitToggle}
+                        selectedExclusionFilters={
+                            workspace.state.selectedExclusionFilters
+                        }
+                        onExclusionToggle={handleExclusionToggle}
+                        onSaveFilters={handleSaveFilters}
                     />
 
                     <div className="@container/main flex flex-1 flex-col gap-6 p-6 pt-6">
