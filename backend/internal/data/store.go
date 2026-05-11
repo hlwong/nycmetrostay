@@ -370,6 +370,15 @@ func (s *Store) SaveApartment(ctx context.Context, apartment *models.Apartment) 
 	var err error
 	defer func() {
 		observeDB(ctx, "save_apartment", start, err)
+		if err == nil {
+			writeDBLog(dbLogEvent{
+				Level:     "info",
+				Component: "data",
+				Operation: "save_apartment",
+				RequestID: requestIDFromContext(ctx),
+				Error:     fmt.Sprintf("apartment %d saved", apartment.ID),
+			})
+		}
 	}()
 	positive, _ := json.Marshal(apartment.PositiveTags)
 	warnings, _ := json.Marshal(apartment.WarningTags)
@@ -399,6 +408,15 @@ func (s *Store) SetRefreshStatus(ctx context.Context, id int64, status models.Re
 	var err error
 	defer func() {
 		observeDB(ctx, "set_refresh_status", start, err)
+		if err == nil {
+			writeDBLog(dbLogEvent{
+				Level:     "info",
+				Component: "data",
+				Operation: "set_refresh_status",
+				RequestID: requestIDFromContext(ctx),
+				Error:     fmt.Sprintf("apartment %d → %s", id, status),
+			})
+		}
 	}()
 	_, err = s.db.ExecContext(ctx, `update apartments set refresh_status = ? where id = ?`, status, id)
 	return err

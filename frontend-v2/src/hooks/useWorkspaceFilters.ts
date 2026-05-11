@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { toast } from "sonner"
 import {
     loadApartments,
+    pollForCompletion,
     saveApartmentWithResult,
     sendTelemetry
 } from "@/api/client"
@@ -389,6 +391,26 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
     // Snapshot ref for rollback on save failure
     const apartmentsSnapshotRef = useRef<Apartment[]>([])
 
+    // Background-poll: wait for geo data to populate, then refresh list + notify
+    const pollForGeoData = useCallback((apartmentId: number) => {
+        pollForCompletion(apartmentId, 120000).then(pollResult => {
+            if (pollResult.status === "completed") {
+                loadApartments().then(reload => {
+                    if (reload.source === "api") {
+                        setApartments(reload.apartments)
+                    }
+                })
+                toast.success("Location data loaded")
+            } else if (pollResult.status === "failed") {
+                toast.error("Could not load location data")
+            } else if (pollResult.status === "timeout") {
+                toast.warning(
+                    "Location data still loading — will update when ready"
+                )
+            }
+        })
+    }, [])
+
     // Mutation actions (moved from App.tsx)
     // isNew-aware with optimistic rollback — calls API, reverts on failure
     const saveApartmentAction = useCallback(
@@ -452,14 +474,22 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
                     setApartments(current => {
                         const serverApt = result.apartment
                         if (isNew) {
+                            pollForGeoData(serverApt.id)
                             return [
                                 serverApt,
                                 ...current.filter(a => a.id !== tempId)
                             ]
                         }
-                        return current.map(item =>
-                            item.id === serverApt.id ? serverApt : item
-                        )
+                        return current.map(item => {
+                            if (item.id !== serverApt.id) return item
+                            if (
+                                serverApt.latitude === 0 &&
+                                serverApt.longitude === 0
+                            ) {
+                                pollForGeoData(serverApt.id)
+                            }
+                            return serverApt
+                        })
                     })
                     return { success: true }
                 }
@@ -488,7 +518,7 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
                 return { success: false, error: message }
             }
         },
-        [apartments]
+        [apartments, pollForGeoData]
     )
 
     const openAddApartment = useCallback(() => {

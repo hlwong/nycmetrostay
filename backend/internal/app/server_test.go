@@ -17,7 +17,7 @@ import (
 	"nycmetrostay/backend/internal/scoring"
 )
 
-func TestCreateApartmentDoesNotAutoRefresh(t *testing.T) {
+func TestCreateApartmentReturnsImmediatelyNoSyncRefresh(t *testing.T) {
 	server := newTestServer(t)
 	body := bytes.NewBufferString(`{"addressInput":"123 Example St, Brooklyn, NY"}`)
 	req := httptest.NewRequest(http.MethodPost, "/api/apartments", body)
@@ -34,8 +34,14 @@ func TestCreateApartmentDoesNotAutoRefresh(t *testing.T) {
 	if err := json.Unmarshal(rec.Body.Bytes(), &payload); err != nil {
 		t.Fatalf("decode response: %v", err)
 	}
+	// Response should return immediately — no sync refresh means no timestamps
 	if payload.Data.VendorRefreshedAt != nil || payload.Data.GeocodedAt != nil || payload.Data.CommuteRefreshedAt != nil {
-		t.Fatalf("expected no automatic refresh timestamps on create")
+		t.Fatalf("expected no refresh timestamps in immediate response, got vendor=%v geocode=%v commute=%v",
+			payload.Data.VendorRefreshedAt, payload.Data.GeocodedAt, payload.Data.CommuteRefreshedAt)
+	}
+	// Refresh should be pending (goroutine spawned)
+	if payload.Data.RefreshStatus != models.RefreshPending {
+		t.Fatalf("expected RefreshStatus=pending, got %q", payload.Data.RefreshStatus)
 	}
 }
 

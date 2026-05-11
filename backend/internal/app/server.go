@@ -264,16 +264,17 @@ func (s *Server) handleCreateApartment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	apartment.ID = id
+	apartment.RefreshStatus = models.RefreshPending
 
-	// Auto-refresh geo data on create — pull real geocode, transit, subway, and POI data
-	s.refreshApartment(r.Context(), &apartment, []models.RefreshDomain{
+	jsonResponse(w, http.StatusCreated, apartment)
+
+	// Auto-refresh geo data in background — non-blocking so create never times out
+	s.refreshInBackground(id, []models.RefreshDomain{
 		models.RefreshGeocode,
 		models.RefreshCommute,
 		models.RefreshSubway,
 		models.RefreshPOI,
 	})
-
-	jsonResponse(w, http.StatusCreated, apartment)
 }
 
 func (s *Server) handleListApartments(w http.ResponseWriter, r *http.Request) {
@@ -321,8 +322,10 @@ func (s *Server) handleUpdateApartment(w http.ResponseWriter, r *http.Request) {
 	}
 	previousAddress := apartment.AddressInput
 	applyUpdate(apartment, req)
-	if strings.TrimSpace(previousAddress) != strings.TrimSpace(apartment.AddressInput) {
+	addressChanged := strings.TrimSpace(previousAddress) != strings.TrimSpace(apartment.AddressInput)
+	if addressChanged {
 		invalidateAddressDerivedData(apartment)
+		apartment.RefreshStatus = models.RefreshPending
 	}
 	applyListingSourceFromURL(apartment)
 	prefs, err := s.store.GetScoring(r.Context())
@@ -336,6 +339,15 @@ func (s *Server) handleUpdateApartment(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	jsonResponse(w, http.StatusOK, apartment)
+
+	if addressChanged {
+		s.refreshInBackground(apartment.ID, []models.RefreshDomain{
+			models.RefreshGeocode,
+			models.RefreshCommute,
+			models.RefreshSubway,
+			models.RefreshPOI,
+		})
+	}
 }
 
 func (s *Server) handleReviewApartment(w http.ResponseWriter, r *http.Request) {
@@ -377,6 +389,88 @@ func (s *Server) handleReviewApartment(w http.ResponseWriter, r *http.Request) {
 	jsonResponse(w, http.StatusOK, apartment)
 }
 
+func (s *Server) refreshInBackground(apartmentID int64, domains []models.RefreshDomain) {
+	writeJSONLog(logEvent{
+		Level:     "info",
+		Component: "refresh",
+		Operation: "goroutine_start",
+		Error:     fmt.Sprintf("apartment %d", apartmentID),
+	})
+
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+		defer cancel()
+
+		defer func() {
+			if rec := recover(); rec != nil {
+				writeJSONLog(logEvent{
+					Level:     "error",
+					Component: "refresh",
+					Operation: "goroutine_panic",
+					Error:     fmt.Sprintf("apartment %d panic: %v", apartmentID, rec),
+				})
+				_ = s.store.SetRefreshStatus(context.Background(), apartmentID, models.RefreshFailed)
+			}
+		}()
+
+		apartment, lookupErr := s.store.GetApartment(ctx, apartmentID)
+		if lookupErr != nil {
+			writeJSONLog(logEvent{
+				Level:     "error",
+				Component: "refresh",
+				Operation: "goroutine_lookup_failed",
+				Error:     fmt.Sprintf("apartment %d: %v", apartmentID, lookupErr),
+			})
+			_ = s.store.SetRefreshStatus(context.Background(), apartmentID, models.RefreshFailed)
+			return
+		}
+
+		prefs, prefsErr := s.store.GetScoring(ctx)
+		if prefsErr != nil {
+			writeJSONLog(logEvent{
+				Level:     "error",
+				Component: "refresh",
+				Operation: "goroutine_scoring_failed",
+				Error:     fmt.Sprintf("apartment %d: %v", apartmentID, prefsErr),
+			})
+			_ = s.store.SetRefreshStatus(context.Background(), apartmentID, models.RefreshFailed)
+			return
+		}
+
+		_, failedDomains := s.clients.Refresh(ctx, s.store, apartment, prefs, domains)
+		scoring.Apply(apartment, prefs)
+
+		if saveErr := s.store.SaveApartment(ctx, apartment); saveErr != nil {
+			writeJSONLog(logEvent{
+				Level:     "error",
+				Component: "refresh",
+				Operation: "goroutine_save_failed",
+				Error:     fmt.Sprintf("apartment %d: %v", apartmentID, saveErr),
+			})
+			_ = s.store.SetRefreshStatus(context.Background(), apartmentID, models.RefreshFailed)
+			return
+		}
+
+		if len(domains) > 0 && len(failedDomains) == len(domains) {
+			_ = s.store.SetRefreshStatus(context.Background(), apartmentID, models.RefreshFailed)
+			writeJSONLog(logEvent{
+				Level:     "warn",
+				Component: "refresh",
+				Operation: "goroutine_all_failed",
+				Error:     fmt.Sprintf("apartment %d: all domains failed", apartmentID),
+			})
+		} else {
+			_ = s.store.SetRefreshStatus(context.Background(), apartmentID, models.RefreshCompleted)
+			writeJSONLog(logEvent{
+				Level:     "info",
+				Component: "refresh",
+				Operation: "goroutine_complete",
+				Error:     fmt.Sprintf("apartment %d refreshed", apartmentID),
+			})
+		}
+	}()
+}
+
 func (s *Server) handleRefreshApartment(w http.ResponseWriter, r *http.Request) {
 	apartment, err := s.lookupApartment(r.Context(), r.PathValue("id"))
 	if err != nil {
@@ -395,45 +489,9 @@ func (s *Server) handleRefreshApartment(w http.ResponseWriter, r *http.Request) 
 		internalError(w, err)
 		return
 	}
-	apartment.RefreshStatus = models.RefreshPending
 
 	jsonResponse(w, http.StatusAccepted, map[string]bool{"accepted": true})
-
-	go func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-		defer cancel()
-
-		defer func() {
-			if rec := recover(); rec != nil {
-				writeJSONLog(logEvent{
-					Level:     "error",
-					Component: "refresh",
-					Operation: "goroutine_panic",
-					Error:     fmt.Sprintf("refresh panic: %v", rec),
-				})
-				_ = s.store.SetRefreshStatus(context.Background(), apartment.ID, models.RefreshFailed)
-			}
-		}()
-
-		prefs, prefsErr := s.store.GetScoring(ctx)
-		if prefsErr != nil {
-			_ = s.store.SetRefreshStatus(context.Background(), apartment.ID, models.RefreshFailed)
-			return
-		}
-
-		_, failedDomains := s.clients.Refresh(ctx, s.store, apartment, prefs, req.Domains)
-		scoring.Apply(apartment, prefs)
-		if saveErr := s.store.SaveApartment(ctx, apartment); saveErr != nil {
-			_ = s.store.SetRefreshStatus(context.Background(), apartment.ID, models.RefreshFailed)
-			return
-		}
-
-		if len(req.Domains) > 0 && len(failedDomains) == len(req.Domains) {
-			_ = s.store.SetRefreshStatus(context.Background(), apartment.ID, models.RefreshFailed)
-		} else {
-			_ = s.store.SetRefreshStatus(context.Background(), apartment.ID, models.RefreshCompleted)
-		}
-	}()
+	s.refreshInBackground(apartment.ID, req.Domains)
 }
 
 func (s *Server) handleApartmentStatus(w http.ResponseWriter, r *http.Request) {
@@ -481,46 +539,7 @@ func (s *Server) handleRefreshBatch(w http.ResponseWriter, r *http.Request) {
 
 	// Spawn N goroutines, one per apartment
 	for _, id := range req.ApartmentIDs {
-		go func(apartmentID int64) {
-			ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-			defer cancel()
-
-			defer func() {
-				if rec := recover(); rec != nil {
-					writeJSONLog(logEvent{
-						Level:     "error",
-						Component: "refresh",
-						Operation: "batch_goroutine_panic",
-						Error:     fmt.Sprintf("batch refresh panic for %d: %v", apartmentID, rec),
-					})
-					_ = s.store.SetRefreshStatus(context.Background(), apartmentID, models.RefreshFailed)
-				}
-			}()
-
-			apartment, lookupErr := s.store.GetApartment(ctx, apartmentID)
-			if lookupErr != nil {
-				_ = s.store.SetRefreshStatus(context.Background(), apartmentID, models.RefreshFailed)
-				return
-			}
-			prefs, prefsErr := s.store.GetScoring(ctx)
-			if prefsErr != nil {
-				_ = s.store.SetRefreshStatus(context.Background(), apartmentID, models.RefreshFailed)
-				return
-			}
-
-			_, failedDomains := s.clients.Refresh(ctx, s.store, apartment, prefs, req.Domains)
-			scoring.Apply(apartment, prefs)
-			if saveErr := s.store.SaveApartment(ctx, apartment); saveErr != nil {
-				_ = s.store.SetRefreshStatus(context.Background(), apartmentID, models.RefreshFailed)
-				return
-			}
-
-			if len(req.Domains) > 0 && len(failedDomains) == len(req.Domains) {
-				_ = s.store.SetRefreshStatus(context.Background(), apartmentID, models.RefreshFailed)
-			} else {
-				_ = s.store.SetRefreshStatus(context.Background(), apartmentID, models.RefreshCompleted)
-			}
-		}(id)
+		s.refreshInBackground(id, req.Domains)
 	}
 }
 
