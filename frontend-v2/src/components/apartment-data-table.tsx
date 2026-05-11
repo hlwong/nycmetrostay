@@ -1,5 +1,6 @@
 import {
     ArrowDownIcon,
+    ArrowSquareOutIcon,
     ArrowUpIcon,
     CaretUpDownIcon,
     PencilSimpleIcon,
@@ -250,8 +251,26 @@ export function ApartmentDataTable({
                     )
                     return (
                         <div className="space-y-1">
-                            <div className="font-medium">
+                            <div className="flex items-center gap-1.5 font-medium">
                                 {row.original.addressInput}
+                                {row.original.listingUrl && (
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="size-5 text-muted-foreground hover:text-foreground"
+                                        onClick={e => {
+                                            e.stopPropagation()
+                                            window.open(
+                                                row.original.listingUrl,
+                                                "_blank",
+                                                "noopener,noreferrer"
+                                            )
+                                        }}
+                                        title="View listing"
+                                    >
+                                        <ArrowSquareOutIcon className="size-3" />
+                                    </Button>
+                                )}
                             </div>
                             {borough && (
                                 <div className="text-muted-foreground/70 text-xs">
