@@ -106,7 +106,7 @@ export function QuickFilterBar({
                                 }
                             }}
                         />
-                        <span className="shrink-0 text-foreground/80 text-xs tabular-nums">
+                        <span className="ml-auto shrink-0 text-foreground/80 text-xs tabular-nums">
                             ${priceRange[0].toLocaleString()}–
                             {priceRange[1].toLocaleString()}
                         </span>
