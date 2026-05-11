@@ -1,3 +1,4 @@
+import { HelpPopover } from "@/components/HelpPopover"
 import { Separator } from "@/components/ui/separator"
 import { SidebarTrigger } from "@/components/ui/sidebar"
 
@@ -13,6 +14,9 @@ export function SiteHeader(_props: SiteHeaderProps) {
                     className="h-6 data-[orientation=vertical]:h-4"
                 />
                 <div className="font-medium text-base">Apartment search</div>
+                <div className="ml-auto">
+                    <HelpPopover />
+                </div>
             </div>
         </header>
     )
