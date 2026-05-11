@@ -123,9 +123,15 @@
     }
     body {
         @apply bg-background text-foreground;
+        @apply m-0 overflow-hidden;
     }
     html {
         @apply font-sans;
+        @apply h-full;
+    }
+    #root {
+        @apply h-full;
+    }
     }
     .leaflet-container {
         @apply !bg-card !font-[inherit];
