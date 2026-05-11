@@ -1,7 +1,6 @@
 import { Building2, SlidersHorizontal } from "lucide-react"
 import type * as React from "react"
 import { ScoringConfigPanel } from "@/components/ScoringConfigPanel"
-import { Badge } from "@/components/ui/badge"
 import {
     Sheet,
     SheetContent,
@@ -13,7 +12,6 @@ import {
 import {
     Sidebar,
     SidebarContent,
-    SidebarFooter,
     SidebarGroup,
     SidebarGroupContent,
     SidebarGroupLabel,
@@ -24,15 +22,10 @@ import {
 } from "@/components/ui/sidebar"
 
 type AppSidebarProps = React.ComponentProps<typeof Sidebar> & {
-    cacheAvailable?: boolean
     onApplyScoring?: () => void
 }
 
-export function AppSidebar({
-    cacheAvailable,
-    onApplyScoring,
-    ...props
-}: AppSidebarProps) {
+export function AppSidebar({ onApplyScoring, ...props }: AppSidebarProps) {
     return (
         <Sidebar collapsible="icon" variant="floating" {...props}>
             <SidebarHeader>
@@ -81,30 +74,6 @@ export function AppSidebar({
                     </SidebarGroupContent>
                 </SidebarGroup>
             </SidebarContent>
-            <SidebarFooter>
-                <div className="flex items-center gap-2 px-2 py-2 group-data-[collapsible=icon]:hidden">
-                    <div className="flex flex-1 items-center gap-2">
-                        <span className="truncate font-medium text-xs">
-                            Local Cache
-                        </span>
-                        {cacheAvailable ? (
-                            <Badge
-                                variant="default"
-                                className="shrink-0 bg-emerald-500 text-[10px] text-white"
-                            >
-                                Enabled
-                            </Badge>
-                        ) : (
-                            <Badge
-                                variant="default"
-                                className="shrink-0 bg-amber-500 text-[10px] text-white"
-                            >
-                                Disabled
-                            </Badge>
-                        )}
-                    </div>
-                </div>
-            </SidebarFooter>
         </Sidebar>
     )
 }

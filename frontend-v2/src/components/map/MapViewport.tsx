@@ -336,7 +336,7 @@ function MapCenterController({
 
     // biome-ignore lint/correctness/useExhaustiveDependencies: trigger needed for recenter; apartment covers id/lat/lng
     useEffect(() => {
-        if (!apartment) return
+        if (!apartment?.latitude || !apartment?.longitude) return
         map.flyTo([apartment.latitude, apartment.longitude], map.getZoom(), {
             duration: 0.8
         })
@@ -493,18 +493,21 @@ export function MapViewport({
         }
     }, [])
 
-    // Staleness check: re-fetch if POI data > 1 hour old on apartment selection
+    // Re-fetch on apartment selection if data missing or stale (> 1 hour)
     useEffect(() => {
         if (selectedApartmentId == null) return
+
         const existing = mapDataByApartment.get(selectedApartmentId)
-        if (!existing?.POIDisplayRefreshedAt) {
-            // No POI data yet — fetch on initial mount handles this, skip
-            return
+
+        // Determine if we need to fetch
+        let needsFetch = !existing
+        if (existing?.POIDisplayRefreshedAt) {
+            const ageMs =
+                Date.now() - new Date(existing.POIDisplayRefreshedAt).getTime()
+            needsFetch = ageMs > 60 * 60 * 1000
         }
-        const refreshedAt = new Date(existing.POIDisplayRefreshedAt).getTime()
-        const ageMs = Date.now() - refreshedAt
-        const oneHourMs = 60 * 60 * 1000
-        if (ageMs <= oneHourMs) return
+
+        if (!needsFetch) return
 
         let cancelled = false
         fetchMapData()
@@ -519,9 +522,7 @@ export function MapViewport({
                     return map
                 })
             })
-            .catch(() => {
-                // silently ignore
-            })
+            .catch(() => {})
         return () => {
             cancelled = true
         }
@@ -1026,7 +1027,7 @@ export function MapViewport({
                                 <MapLayersControl position="top-1 right-1" />
                             </MapLayers>
                         )}
-                        {routePositions && (
+                        {routePositions && routePositions.length > 0 && (
                             <>
                                 <MapPolyline
                                     positions={routePositions}
