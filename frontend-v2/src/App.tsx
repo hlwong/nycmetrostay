@@ -9,6 +9,7 @@ import {
 import { toast } from "sonner"
 import { sendTelemetry } from "@/api/client"
 import { ApartmentDataTable } from "@/components/apartment-data-table"
+import { QuickFilterBar } from "@/components/QuickFilterBar"
 import { AppSidebar } from "@/components/app-sidebar"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
 import { MapViewport } from "@/components/map/MapViewport"
@@ -407,6 +408,18 @@ function App() {
                             onDismiss={() => workspace.actions.clearError()}
                         />
                     )}
+
+                    <QuickFilterBar
+                        searchQuery={workspace.state.searchQuery}
+                        onSearchQueryChange={handleSearchQueryChange}
+                        sort={workspace.state.sort}
+                        onSortChange={handleSortChange}
+                        bedrooms={workspace.state.bedrooms}
+                        onBedroomsChange={handleBedroomsChange}
+                        priceRangeBounds={workspace.state.priceRangeBounds}
+                        priceRange={workspace.state.priceRange}
+                        onPriceRangeChange={handlePriceRangeChange}
+                    />
 
                     <div className="@container/main flex flex-1 flex-col gap-6 p-6 pt-6">
                         <div
