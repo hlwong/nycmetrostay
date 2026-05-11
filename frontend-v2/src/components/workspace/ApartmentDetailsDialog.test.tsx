@@ -39,7 +39,6 @@ describe("ApartmentDetailsDialog", () => {
                 open
                 apartment={null}
                 onOpenChange={vi.fn()}
-                onFocusApartment={vi.fn()}
                 onDeleted={vi.fn()}
             />
         )
@@ -55,7 +54,6 @@ describe("ApartmentDetailsDialog", () => {
                 open
                 apartment={mockApartment}
                 onOpenChange={vi.fn()}
-                onFocusApartment={vi.fn()}
                 onDeleted={vi.fn()}
             />
         )
@@ -64,23 +62,7 @@ describe("ApartmentDetailsDialog", () => {
         expect(screen.getByText("$4,650")).toBeInTheDocument()
         expect(screen.getByText("94")).toBeInTheDocument()
         expect(screen.getByText("Doorman")).toBeInTheDocument()
-        expect(screen.getByText("Focus this apartment")).toBeInTheDocument()
         expect(screen.getByText("Open in Google Maps")).toBeInTheDocument()
-    })
-
-    it("calls onFocusApartment when focus button clicked", async () => {
-        const onFocus = vi.fn()
-        render(
-            <ApartmentDetailsDialog
-                open
-                apartment={mockApartment}
-                onOpenChange={vi.fn()}
-                onFocusApartment={onFocus}
-                onDeleted={vi.fn()}
-            />
-        )
-        await userEvent.click(screen.getByText("Focus this apartment"))
-        expect(onFocus).toHaveBeenCalledWith(1)
     })
 
     it("calls onOpenChange(false) when close clicked", async () => {
@@ -90,7 +72,6 @@ describe("ApartmentDetailsDialog", () => {
                 open
                 apartment={mockApartment}
                 onOpenChange={onOpenChange}
-                onFocusApartment={vi.fn()}
                 onDeleted={vi.fn()}
             />
         )
@@ -107,7 +88,6 @@ describe("ApartmentDetailsDialog", () => {
                 open
                 apartment={mockApartment}
                 onOpenChange={vi.fn()}
-                onFocusApartment={vi.fn()}
                 onDeleted={vi.fn()}
             />
         )
@@ -127,13 +107,10 @@ describe("ApartmentDetailsDialog", () => {
                 open
                 apartment={null}
                 onOpenChange={vi.fn()}
-                onFocusApartment={vi.fn()}
                 onDeleted={vi.fn()}
             />
         )
-        expect(
-            screen.queryByText("Focus this apartment")
-        ).not.toBeInTheDocument()
+        expect(screen.queryByText("201 W 72nd St")).not.toBeInTheDocument()
     })
 
     it("shows apartment note in dialog", () => {
@@ -142,7 +119,6 @@ describe("ApartmentDetailsDialog", () => {
                 open
                 apartment={mockApartment}
                 onOpenChange={vi.fn()}
-                onFocusApartment={vi.fn()}
                 onDeleted={vi.fn()}
             />
         )
@@ -159,7 +135,6 @@ describe("ApartmentDetailsDialog", () => {
                 open
                 apartment={mockApartment}
                 onOpenChange={vi.fn()}
-                onFocusApartment={vi.fn()}
                 onDeleted={vi.fn()}
             />
         )
@@ -177,7 +152,6 @@ describe("ApartmentDetailsDialog", () => {
                 open
                 apartment={mockApartment}
                 onOpenChange={vi.fn()}
-                onFocusApartment={vi.fn()}
                 onDeleted={vi.fn()}
             />
         )
@@ -200,7 +174,6 @@ describe("ApartmentDetailsDialog", () => {
                 open
                 apartment={mockApartment}
                 onOpenChange={vi.fn()}
-                onFocusApartment={vi.fn()}
                 onDeleted={vi.fn()}
             />
         )
@@ -229,7 +202,6 @@ describe("ApartmentDetailsDialog", () => {
                 open
                 apartment={mockApartment}
                 onOpenChange={vi.fn()}
-                onFocusApartment={vi.fn()}
                 onDeleted={vi.fn()}
             />
         )
@@ -258,7 +230,6 @@ describe("ApartmentDetailsDialog", () => {
                 open
                 apartment={mockApartment}
                 onOpenChange={onOpenChange}
-                onFocusApartment={vi.fn()}
                 onDeleted={onDeleted}
             />
         )
@@ -286,7 +257,6 @@ describe("ApartmentDetailsDialog", () => {
                 open
                 apartment={mockApartment}
                 onOpenChange={onOpenChange}
-                onFocusApartment={vi.fn()}
                 onDeleted={onDeleted}
             />
         )

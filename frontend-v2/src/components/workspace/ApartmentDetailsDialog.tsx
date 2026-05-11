@@ -58,7 +58,6 @@ type ApartmentDetailsDialogProps = {
     open: boolean
     apartment: Apartment | null
     onOpenChange: (open: boolean) => void
-    onFocusApartment: (id: number) => void
     onDeleted: (id: number) => void
     commuteDestination?: string
 }
@@ -76,7 +75,6 @@ export function ApartmentDetailsDialog({
     open,
     apartment,
     onOpenChange,
-    onFocusApartment,
     onDeleted,
     commuteDestination
 }: ApartmentDetailsDialogProps) {
@@ -379,17 +377,6 @@ export function ApartmentDetailsDialog({
                                     </CardContent>
                                     <CardFooter className="border-t px-4 py-3">
                                         <div className="flex w-full flex-col gap-2 sm:flex-row sm:justify-end">
-                                            <Button
-                                                variant="outline"
-                                                size="sm"
-                                                onClick={() =>
-                                                    onFocusApartment(
-                                                        apartment.id
-                                                    )
-                                                }
-                                            >
-                                                Focus this apartment
-                                            </Button>
                                             <Button
                                                 variant="outline"
                                                 size="sm"

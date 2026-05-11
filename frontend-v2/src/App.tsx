@@ -732,10 +732,6 @@ function App() {
                         open={detailsOpen}
                         apartment={detailsApartment}
                         onOpenChange={setDetailsOpen}
-                        onFocusApartment={id => {
-                            handleSelectApartment(id)
-                            setDetailsOpen(false)
-                        }}
                         onDeleted={() => {
                             workspace.actions.refresh()
                         }}
