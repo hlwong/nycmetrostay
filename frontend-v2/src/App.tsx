@@ -15,11 +15,6 @@ import { ErrorBoundary } from "@/components/ErrorBoundary"
 import { MapViewport } from "@/components/map/MapViewport"
 import { SiteHeader } from "@/components/site-header"
 import { Button } from "@/components/ui/button"
-import {
-    ResizableHandle,
-    ResizablePanel,
-    ResizablePanelGroup
-} from "@/components/ui/resizable"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { AddApartmentSheet } from "@/components/workspace/AddApartmentSheet"
 import { ApartmentDetailsDialog } from "@/components/workspace/ApartmentDetailsDialog"
@@ -103,7 +98,6 @@ function App() {
 
     // Responsive panel state
     const panelContainerRef = useRef<HTMLDivElement>(null)
-    const [panelSizes, setPanelSizes] = useState<number[]>([60, 40])
     const [isNarrowLayout, setIsNarrowLayout] = useState(
         () => typeof window !== "undefined" && window.innerWidth < 768
     )
@@ -540,20 +534,10 @@ function App() {
                                     </div>
                                 </div>
                             ) : (
-                                <ResizablePanelGroup
-                                    orientation="vertical"
-                                    className="h-full w-full"
-                                    onLayoutChanged={(
-                                        layout: Record<number, number>
-                                    ) => setPanelSizes(Object.values(layout))}
-                                >
-                                    {/* Map viewport panel — top */}
+                                <div className="flex h-full w-full flex-col">
                                     {!isLoading && (
                                         <>
-                                            <ResizablePanel
-                                                defaultSize={panelSizes[0]}
-                                                minSize={20}
-                                            >
+                                            <div className="min-h-0 flex-1">
                                                 <MapViewport
                                                     zoom={mapZoom}
                                                     onZoomChange={setMapZoom}
@@ -622,12 +606,8 @@ function App() {
                                                         selectedId
                                                     }
                                                 />
-                                            </ResizablePanel>
-                                            <ResizableHandle withHandle />
-                                            <ResizablePanel
-                                                defaultSize={panelSizes[1]}
-                                                minSize={20}
-                                            >
+                                            </div>
+                                            <div>
                                                 <ApartmentDataTable
                                                     data={
                                                         workspace.derived
@@ -704,7 +684,7 @@ function App() {
                                                             : 0
                                                     }
                                                 />
-                                            </ResizablePanel>
+                                            </div>
                                         </>
                                     )}
 
@@ -713,7 +693,7 @@ function App() {
                                             <LoadingBanner />
                                         </div>
                                     )}
-                                </ResizablePanelGroup>
+                                </div>
                             )}
                         </div>
                     </div>
