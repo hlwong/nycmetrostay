@@ -843,6 +843,7 @@ export function MapViewport({
 
                         {poiLayerGroups && (
                             <MapLayers
+                                key={activeLayerGroupNames.join(",")}
                                 defaultTileLayer="OSM"
                                 defaultLayerGroups={activeLayerGroupNames}
                             >
