@@ -370,11 +370,7 @@ function App() {
                     onApplyScoring={() => workspace.actions.refresh()}
                 />
                 <SidebarInset>
-                    <SiteHeader
-                        totalListings={
-                            workspace.derived.filteredApartments.length
-                        }
-                    />
+                    <SiteHeader />
 
                     {/* T5.3: Error banner */}
                     {showError && (
