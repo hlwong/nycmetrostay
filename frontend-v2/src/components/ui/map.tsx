@@ -65,7 +65,6 @@ import {
     Undo2Icon,
     WaypointsIcon
 } from "lucide-react"
-import { useTheme } from "next-themes"
 import React, {
     type ComponentType,
     createContext,
@@ -264,13 +263,27 @@ function MapTileLayer({
     const DEFAULT_DARK_URL =
         "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png"
 
-    const { resolvedTheme } = useTheme()
-    const resolvedUrl =
-        resolvedTheme === "dark"
-            ? (darkUrl ?? url ?? DEFAULT_DARK_URL)
-            : (url ?? DEFAULT_URL)
+    const [isDark, setIsDark] = useState(() => {
+        if (typeof document === "undefined") return false
+        return document.documentElement.classList.contains("dark")
+    })
+
+    useEffect(() => {
+        const observer = new MutationObserver(() => {
+            setIsDark(document.documentElement.classList.contains("dark"))
+        })
+        observer.observe(document.documentElement, {
+            attributes: true,
+            attributeFilter: ["class"]
+        })
+        return () => observer.disconnect()
+    }, [])
+
+    const resolvedUrl = isDark
+        ? (darkUrl ?? url ?? DEFAULT_DARK_URL)
+        : (url ?? DEFAULT_URL)
     const resolvedAttribution =
-        resolvedTheme === "dark" && darkAttribution
+        isDark && darkAttribution
             ? darkAttribution
             : (attribution ??
               '&copy; <a href="http://www.openstreetmap.org/copyright">OpenStreetMap</a>, &copy; <a href="https://carto.com/attributions">CARTO</a>')
