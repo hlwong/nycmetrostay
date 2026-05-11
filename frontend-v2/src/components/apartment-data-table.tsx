@@ -549,6 +549,20 @@ export function ApartmentDataTable({
                                     </TableRow>
                                 )
                             })}
+                            {Array.from({
+                                length: Math.max(
+                                    0,
+                                    table.getState().pagination.pageSize -
+                                        table.getRowModel().rows.length
+                                )
+                            }).map((_, i) => (
+                                // biome-ignore lint/suspicious/noArrayIndexKey: static filler rows, never reorder
+                                <TableRow key={`empty-${i}`} className="h-12">
+                                    {table.getAllColumns().map(column => (
+                                        <TableCell key={column.id} />
+                                    ))}
+                                </TableRow>
+                            ))}
                         </TableBody>
                     </Table>
                 </div>
