@@ -22,6 +22,7 @@ import { Columns } from "lucide-react"
 import { useMemo, useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
+import { ButtonGroup } from "@/components/ui/button-group"
 import { Checkbox } from "@/components/ui/checkbox"
 import {
     DropdownMenu,
@@ -564,11 +565,9 @@ export function ApartmentDataTable({
                     Page {table.getState().pagination.pageIndex + 1} of{" "}
                     {table.getPageCount()}
                 </div>
-                <div className="flex items-center gap-0.5">
+                <ButtonGroup orientation="horizontal">
                     <Button
                         variant="outline"
-                        size="sm"
-                        className="px-2"
                         disabled={!table.getCanPreviousPage()}
                         onClick={() => table.setPageIndex(0)}
                     >
@@ -576,8 +575,6 @@ export function ApartmentDataTable({
                     </Button>
                     <Button
                         variant="outline"
-                        size="sm"
-                        className="px-2"
                         disabled={!table.getCanPreviousPage()}
                         onClick={() => table.previousPage()}
                     >
@@ -585,8 +582,6 @@ export function ApartmentDataTable({
                     </Button>
                     <Button
                         variant="outline"
-                        size="sm"
-                        className="px-2"
                         disabled={!table.getCanNextPage()}
                         onClick={() => table.nextPage()}
                     >
@@ -594,8 +589,6 @@ export function ApartmentDataTable({
                     </Button>
                     <Button
                         variant="outline"
-                        size="sm"
-                        className="px-2"
                         disabled={!table.getCanNextPage()}
                         onClick={() =>
                             table.setPageIndex(table.getPageCount() - 1)
@@ -603,7 +596,7 @@ export function ApartmentDataTable({
                     >
                         &raquo;
                     </Button>
-                </div>
+                </ButtonGroup>
             </div>
         </div>
     )
