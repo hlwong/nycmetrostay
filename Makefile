@@ -6,6 +6,12 @@ up:           ## Start base services (build if needed, no frontend)
 up-detach:    ## Start in background
 	docker compose up --build -d
 
+up-be:        ## Start base services (build if needed, no frontend)
+	docker compose --profile grafana up --build
+
+up-be-detach:    ## Start in background
+	docker compose --profile grafana up --build -d
+
 up-fe:        ## Start the Docker frontend overlay
 	docker compose -f docker-compose.yml -f docker-compose.frontend.yml up --build frontend
 
