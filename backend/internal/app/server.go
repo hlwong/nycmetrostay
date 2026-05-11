@@ -480,14 +480,16 @@ func (s *Server) handleRefreshApartment(w http.ResponseWriter, r *http.Request) 
 	var req models.RefreshRequest
 	_ = json.NewDecoder(r.Body).Decode(&req)
 
-	if apartment.RefreshStatus == models.RefreshPending {
+	if !req.Force && apartment.RefreshStatus == models.RefreshPending {
 		jsonResponse(w, http.StatusConflict, map[string]bool{"accepted": false, "conflict": true})
 		return
 	}
 
-	if err := s.store.SetRefreshStatus(r.Context(), apartment.ID, models.RefreshPending); err != nil {
-		internalError(w, err)
-		return
+	if apartment.RefreshStatus != models.RefreshPending {
+		if err := s.store.SetRefreshStatus(r.Context(), apartment.ID, models.RefreshPending); err != nil {
+			internalError(w, err)
+			return
+		}
 	}
 
 	jsonResponse(w, http.StatusAccepted, map[string]bool{"accepted": true})

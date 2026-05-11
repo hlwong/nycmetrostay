@@ -393,7 +393,9 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
 
     // Background-poll: wait for geo data to populate, then refresh list + notify
     const pollForGeoData = useCallback((apartmentId: number) => {
+        const loadingId = toast.loading("Refreshing location data…")
         pollForCompletion(apartmentId, 120000).then(pollResult => {
+            toast.dismiss(loadingId)
             if (pollResult.status === "completed") {
                 loadApartments().then(reload => {
                     if (reload.source === "api") {

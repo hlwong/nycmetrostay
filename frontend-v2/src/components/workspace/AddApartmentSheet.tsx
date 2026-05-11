@@ -2,6 +2,17 @@ import { ArrowCounterClockwise, XIcon } from "@phosphor-icons/react"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { pollForCompletion, refreshApartment } from "@/api/client"
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle,
+    AlertDialogTrigger
+} from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -374,7 +385,7 @@ function ApartmentEditorForm(props: AddApartmentSheetProps) {
     const [refreshing, setRefreshing] = useState(false)
     const canSubmit = draft.addressInput.trim().length > 0 && !duplicateAddress
 
-    async function handleRefresh() {
+    async function handleRefresh(force = false) {
         if (!apartment?.id) return
 
         // Cancel any in-flight polling
@@ -389,7 +400,8 @@ function ApartmentEditorForm(props: AddApartmentSheetProps) {
             const result = await refreshApartment(
                 apartment.id,
                 ["vendor", "geocode", "commute", "subway", "poi"],
-                controller.signal
+                controller.signal,
+                force
             )
 
             if (result.conflict) {
@@ -735,21 +747,64 @@ function ApartmentEditorForm(props: AddApartmentSheetProps) {
                     Cancel
                 </Button>
                 {mode === "edit" && apartment?.id && (
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={refreshing}
-                        className="gap-1"
-                        onClick={handleRefresh}
-                    >
-                        <ArrowCounterClockwise
-                            className={cn(
-                                "size-4",
-                                refreshing && "animate-spin"
-                            )}
-                        />
-                        Refresh
-                    </Button>
+                    <>
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            disabled={refreshing}
+                            className="gap-1"
+                            onClick={() => handleRefresh()}
+                        >
+                            <ArrowCounterClockwise
+                                className={cn(
+                                    "size-4",
+                                    refreshing && "animate-spin"
+                                )}
+                            />
+                            Refresh
+                        </Button>
+                        <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={refreshing}
+                                    className="gap-1"
+                                >
+                                    <ArrowCounterClockwise
+                                        className={cn(
+                                            "size-4",
+                                            refreshing && "animate-spin"
+                                        )}
+                                    />
+                                    Force Refresh
+                                </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                                <AlertDialogHeader>
+                                    <AlertDialogTitle>
+                                        Force refresh?
+                                    </AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                        This will re-fetch all location data
+                                        (geocoding, commute, subway, POIs) in
+                                        the background. This may take up to 90
+                                        seconds.
+                                    </AlertDialogDescription>
+                                </AlertDialogHeader>
+                                <AlertDialogFooter>
+                                    <AlertDialogCancel>
+                                        Cancel
+                                    </AlertDialogCancel>
+                                    <AlertDialogAction
+                                        onClick={() => handleRefresh(true)}
+                                    >
+                                        Refresh
+                                    </AlertDialogAction>
+                                </AlertDialogFooter>
+                            </AlertDialogContent>
+                        </AlertDialog>
+                    </>
                 )}
                 <Button
                     type="button"

@@ -395,6 +395,7 @@ type ReviewUpdateRequest struct {
 
 type RefreshRequest struct {
 	Domains []RefreshDomain `json:"domains"`
+	Force   bool            `json:"force,omitempty"`
 }
 
 type BatchRefreshRequest struct {

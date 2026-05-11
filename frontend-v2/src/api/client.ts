@@ -151,13 +151,14 @@ export async function reviewApartment(
 export async function refreshApartment(
     id: number,
     domains: RefreshRequest["domains"],
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    force?: boolean
 ): Promise<{ accepted: boolean; conflict?: boolean }> {
     const url = `${BASE_URL}/api/apartments/${id}/refresh`
     const response = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ domains }),
+        body: JSON.stringify({ domains, force }),
         signal
     })
 
