@@ -243,19 +243,62 @@ function POICircleMarker({
 }
 
 function MapCenterController({
-    apartment
+    apartment,
+    trigger
 }: {
     apartment: MapViewportProps["apartment"]
+    trigger: number
 }) {
     const map = useMap()
 
-    // biome-ignore lint/correctness/useExhaustiveDependencies: fly only on apt change
+    // biome-ignore lint/correctness/useExhaustiveDependencies: trigger needed for recenter; apartment covers id/lat/lng
     useEffect(() => {
         if (!apartment) return
         map.flyTo([apartment.latitude, apartment.longitude], map.getZoom(), {
             duration: 0.8
         })
-    }, [apartment?.id, map])
+    }, [apartment, trigger, map])
+
+    return null
+}
+
+function MapComparisonFitEffect({
+    compareIds,
+    apartments
+}: {
+    compareIds: number[]
+    apartments: Apartment[]
+}) {
+    const map = useMap()
+    const prevLenRef = useRef(compareIds.length)
+
+    useEffect(() => {
+        const prevLen = prevLenRef.current
+        prevLenRef.current = compareIds.length
+
+        // Only trigger when comparison set grows (not shrinks) and has 2+
+        if (compareIds.length < 2 || compareIds.length <= prevLen) return
+
+        const idSet = new Set(compareIds)
+        const coords = apartments
+            .filter(
+                a =>
+                    idSet.has(a.id) &&
+                    a.latitude != null &&
+                    a.longitude != null &&
+                    a.latitude !== 0 &&
+                    a.longitude !== 0
+            )
+            .map(a => [a.latitude, a.longitude] as [number, number])
+
+        if (coords.length < 2) return
+
+        map.flyToBounds(coords as L.LatLngBoundsExpression, {
+            padding: [50, 50],
+            maxZoom: 14,
+            duration: 0.6
+        })
+    }, [compareIds, apartments, map])
 
     return null
 }
@@ -560,6 +603,10 @@ export function MapViewport({
                             animateAddingMarkers={true}
                             spiderfyDistanceMultiplier={1.5}
                             maxClusterRadius={60}
+                            spiderLegPolylineOptions={{
+                                opacity: 0,
+                                weight: 0
+                            }}
                             polygonOptions={{
                                 className:
                                     "fill-foreground/20 stroke-foreground/40 stroke-1"
@@ -595,9 +642,12 @@ export function MapViewport({
 
     function handleRecenter() {
         if (!apartment) return
+        setRecenterCounter(c => c + 1)
         onRecenter()
         toast.success(`Centered on ${apartment.addressInput}`)
     }
+
+    const [recenterCounter, setRecenterCounter] = useState(0)
 
     const compareSet = new Set(compareIds)
     return (
@@ -621,7 +671,14 @@ export function MapViewport({
                                 onZoomChange?.(z)
                             }}
                         />
-                        <MapCenterController apartment={apartment} />
+                        <MapCenterController
+                            apartment={apartment}
+                            trigger={recenterCounter}
+                        />
+                        <MapComparisonFitEffect
+                            compareIds={compareIds}
+                            apartments={apartments}
+                        />
                         <MapSelectionSync
                             apartments={apartments}
                             onSelect={onSelectApartment}
@@ -867,19 +924,17 @@ export function MapViewport({
                     </MapContainer>
                 </div>
 
-                <MapControlContainer className="absolute bottom-3 left-3 z-30">
-                    <POILegend />
-                </MapControlContainer>
-
-                <MapControlContainer className="absolute bottom-3 left-3 z-20">
+                <MapControlContainer className="absolute bottom-3 left-3 z-20 flex flex-col gap-2">
                     <Button
                         variant="secondary"
                         size="sm"
                         className="bg-background/90 shadow-sm"
                         onClick={handleRecenter}
+                        disabled={!apartment}
                     >
                         Recenter
                     </Button>
+                    <POILegend />
                 </MapControlContainer>
             </div>
         </div>
