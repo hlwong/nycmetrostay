@@ -53,7 +53,7 @@ export function AppSidebar({ cacheAvailable, ...props }: AppSidebarProps) {
                                     </SheetTrigger>
                                     <SheetContent
                                         side="right"
-                                        className="flex w-[560px] flex-col sm:max-w-[560px]"
+                                        className="flex min-w-[400px] flex-col sm:min-w-[480px]"
                                     >
                                         <SheetHeader>
                                             <SheetTitle>
