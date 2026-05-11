@@ -28,7 +28,7 @@ function importanceLabel(value: Importance): string {
     }
 }
 
-export function ScoringConfigPanel() {
+export function ScoringConfigPanel({ onApplied }: { onApplied?: () => void }) {
     const [config, setConfig] = useState<Scoring | null>(null)
     const [loading, setLoading] = useState(true)
     const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -57,6 +57,26 @@ export function ScoringConfigPanel() {
                 toast.error("Failed to save scoring config")
             })
         }, 300)
+    }
+
+    const [applying, setApplying] = useState(false)
+
+    async function handleApply() {
+        if (!config) return
+        setApplying(true)
+        try {
+            if (saveTimerRef.current) {
+                clearTimeout(saveTimerRef.current)
+                saveTimerRef.current = null
+            }
+            await saveScoring(config)
+            toast.success("Scoring config applied")
+            onApplied?.()
+        } catch {
+            toast.error("Failed to save scoring config")
+        } finally {
+            setApplying(false)
+        }
     }
 
     if (loading) {
@@ -318,6 +338,16 @@ export function ScoringConfigPanel() {
                     </div>
                 </div>
             </div>
+
+            <hr className="border-border/60" />
+
+            <Button
+                className="w-full"
+                disabled={applying}
+                onClick={handleApply}
+            >
+                {applying ? "Saving…" : "Apply"}
+            </Button>
         </div>
     )
 }

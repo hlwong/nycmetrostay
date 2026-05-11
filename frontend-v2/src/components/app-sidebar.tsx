@@ -25,9 +25,14 @@ import {
 
 type AppSidebarProps = React.ComponentProps<typeof Sidebar> & {
     cacheAvailable?: boolean
+    onApplyScoring?: () => void
 }
 
-export function AppSidebar({ cacheAvailable, ...props }: AppSidebarProps) {
+export function AppSidebar({
+    cacheAvailable,
+    onApplyScoring,
+    ...props
+}: AppSidebarProps) {
     return (
         <Sidebar collapsible="icon" variant="floating" {...props}>
             <SidebarHeader>
@@ -65,7 +70,9 @@ export function AppSidebar({ cacheAvailable, ...props }: AppSidebarProps) {
                                             </SheetDescription>
                                         </SheetHeader>
                                         <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-                                            <ScoringConfigPanel />
+                                            <ScoringConfigPanel
+                                                onApplied={onApplyScoring}
+                                            />
                                         </div>
                                     </SheetContent>
                                 </Sheet>

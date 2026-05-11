@@ -372,7 +372,9 @@ function App() {
                     } as CSSProperties
                 }
             >
-                <AppSidebar />
+                <AppSidebar
+                    onApplyScoring={() => workspace.actions.refresh()}
+                />
                 <SidebarInset>
                     <SiteHeader
                         totalListings={
