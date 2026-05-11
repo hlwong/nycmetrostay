@@ -1,4 +1,4 @@
-import { Compass, MapPin, Trash } from "@phosphor-icons/react"
+import { ArrowSquareOut, Compass, MapPin, Trash } from "@phosphor-icons/react"
 import { useState } from "react"
 import { toast } from "sonner"
 import { softDeleteApartment } from "@/api/client"
@@ -377,6 +377,22 @@ export function ApartmentDetailsDialog({
                                     </CardContent>
                                     <CardFooter className="border-t px-4 py-3">
                                         <div className="flex w-full flex-col gap-2 sm:flex-row sm:justify-end">
+                                            {apartment.listingUrl && (
+                                                <Button
+                                                    variant="outline"
+                                                    size="sm"
+                                                    onClick={() => {
+                                                        window.open(
+                                                            apartment.listingUrl,
+                                                            "_blank",
+                                                            "noopener,noreferrer"
+                                                        )
+                                                    }}
+                                                >
+                                                    <ArrowSquareOut className="mr-1.5 size-3.5" />
+                                                    View listing
+                                                </Button>
+                                            )}
                                             <Button
                                                 variant="outline"
                                                 size="sm"

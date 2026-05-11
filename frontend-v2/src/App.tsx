@@ -338,14 +338,6 @@ function App() {
         toast.success("Filter set saved locally.")
     }
 
-    function openViewMode(apartmentId: number) {
-        const apartment = apartmentList.find(a => a.id === apartmentId)
-        if (!apartment) return
-        setApartmentSheetTarget(apartment)
-        setApartmentSheetMode("view")
-        setApartmentSheetOpen(true)
-    }
-
     function openDetails(apartmentId: number) {
         setDetailsApartmentId(apartmentId)
         setDetailsOpen(true)
@@ -459,7 +451,7 @@ function App() {
                                                             )
                                                     )
                                                 }}
-                                                onOpenViewMode={openViewMode}
+                                                onOpenDetails={openDetails}
                                                 selectedApartmentId={selectedId}
                                             />
                                         </div>
@@ -620,9 +612,7 @@ function App() {
                                                                 "surface: map_popup"
                                                         }).catch(() => {})
                                                     }}
-                                                    onOpenViewMode={
-                                                        openViewMode
-                                                    }
+                                                    onOpenDetails={openDetails}
                                                     selectedApartmentId={
                                                         selectedId
                                                     }

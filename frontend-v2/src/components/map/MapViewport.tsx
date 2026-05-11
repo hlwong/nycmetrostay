@@ -157,6 +157,7 @@ type MapViewportProps = {
     onCompareAdd?: (id: number) => void
     onCompareRemove?: (id: number) => void
     onOpenViewMode?: (id: number) => void
+    onOpenDetails?: (id: number) => void
     selectedApartmentId?: number | null
 }
 
@@ -321,7 +322,7 @@ export function MapViewport({
     compareSelectedIds: compareIds = EMPTY_ARRAY,
     onCompareAdd,
     onCompareRemove,
-    onOpenViewMode,
+    onOpenDetails,
     selectedApartmentId
 }: MapViewportProps) {
     const center: [number, number] = apartment
@@ -665,7 +666,7 @@ export function MapViewport({
                                             }
                                             eventHandlers={{
                                                 dblclick: () =>
-                                                    onOpenViewMode?.(item.id)
+                                                    onOpenDetails?.(item.id)
                                             }}
                                         >
                                             <MapPopup autoPan={false}>
