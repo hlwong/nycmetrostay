@@ -126,12 +126,10 @@
         @apply m-0 overflow-hidden;
     }
     html {
-        @apply font-sans;
-        @apply h-full;
+        @apply font-sans h-full;
     }
     #root {
         @apply h-full;
-    }
     }
     .leaflet-container {
         @apply !bg-card !font-[inherit];
