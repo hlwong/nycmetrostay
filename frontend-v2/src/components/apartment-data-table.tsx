@@ -568,6 +568,8 @@ export function ApartmentDataTable({
                 <ButtonGroup orientation="horizontal">
                     <Button
                         variant="outline"
+                        size="icon"
+                        className="size-9 rounded-md"
                         disabled={!table.getCanPreviousPage()}
                         onClick={() => table.setPageIndex(0)}
                     >
@@ -575,6 +577,8 @@ export function ApartmentDataTable({
                     </Button>
                     <Button
                         variant="outline"
+                        size="icon"
+                        className="size-9 rounded-md"
                         disabled={!table.getCanPreviousPage()}
                         onClick={() => table.previousPage()}
                     >
@@ -582,6 +586,8 @@ export function ApartmentDataTable({
                     </Button>
                     <Button
                         variant="outline"
+                        size="icon"
+                        className="size-9 rounded-md"
                         disabled={!table.getCanNextPage()}
                         onClick={() => table.nextPage()}
                     >
@@ -589,6 +595,8 @@ export function ApartmentDataTable({
                     </Button>
                     <Button
                         variant="outline"
+                        size="icon"
+                        className="size-9 rounded-md"
                         disabled={!table.getCanNextPage()}
                         onClick={() =>
                             table.setPageIndex(table.getPageCount() - 1)
