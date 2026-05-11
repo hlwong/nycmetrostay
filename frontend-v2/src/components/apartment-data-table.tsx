@@ -23,20 +23,12 @@ import { useMemo, useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
-import { Label } from "@/components/ui/label"
 import {
     DropdownMenu,
     DropdownMenuCheckboxItem,
     DropdownMenuContent,
     DropdownMenuTrigger
 } from "@/components/ui/dropdown-menu"
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue
-} from "@/components/ui/select"
 import {
     Table,
     TableBody,
@@ -568,35 +560,6 @@ export function ApartmentDataTable({
                 </div>
             </div>
             <div className="flex items-center justify-between gap-4 border-t px-4 py-2">
-                <Label
-                    htmlFor="rows-per-page"
-                    className="text-muted-foreground text-xs"
-                >
-                    Rows per page
-                </Label>
-                <div className="flex items-center gap-1 text-xs">
-                    <Select
-                        value={`${table.getState().pagination.pageSize}`}
-                        onValueChange={value => {
-                            table.setPageSize(Number(value))
-                        }}
-                    >
-                        <SelectTrigger
-                            size="sm"
-                            className="h-7 w-16"
-                            id="rows-per-page"
-                        >
-                            <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent side="top">
-                            {[5, 10, 20, 50].map(size => (
-                                <SelectItem key={size} value={`${size}`}>
-                                    {size}
-                                </SelectItem>
-                            ))}
-                        </SelectContent>
-                    </Select>
-                </div>
                 <div className="text-muted-foreground text-xs">
                     Page {table.getState().pagination.pageIndex + 1} of{" "}
                     {table.getPageCount()}
@@ -605,18 +568,40 @@ export function ApartmentDataTable({
                     <Button
                         variant="outline"
                         size="sm"
+                        className="px-2"
                         disabled={!table.getCanPreviousPage()}
-                        onClick={() => table.previousPage()}
+                        onClick={() => table.setPageIndex(0)}
                     >
-                        Previous
+                        &laquo;
                     </Button>
                     <Button
                         variant="outline"
                         size="sm"
+                        className="px-2"
+                        disabled={!table.getCanPreviousPage()}
+                        onClick={() => table.previousPage()}
+                    >
+                        &lsaquo;
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="px-2"
                         disabled={!table.getCanNextPage()}
                         onClick={() => table.nextPage()}
                     >
-                        Next
+                        &rsaquo;
+                    </Button>
+                    <Button
+                        variant="outline"
+                        size="sm"
+                        className="px-2"
+                        disabled={!table.getCanNextPage()}
+                        onClick={() =>
+                            table.setPageIndex(table.getPageCount() - 1)
+                        }
+                    >
+                        &raquo;
                     </Button>
                 </div>
             </div>
