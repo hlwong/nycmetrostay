@@ -28,5 +28,5 @@ The sidebar consumes ~25% of horizontal screen space to display filter controls 
 
 - **Remove**: `AppSidebar` component, `SidebarProvider`, `SidebarInset` wrappers
 - **Add**: Inline filter bar component, "More filters" popover, scoring popover button
-- **Modify**: `App.tsx` (layout structure), `SiteHeader` (remove trigger), `ApartmentDataTable` (action bar updated)
+- **Modify**: `App.tsx` (layout structure), `SiteHeader` (remove trigger), `FilterPopover.tsx` (split into inline + accordion sections), `ScoringConfigPanel.tsx` (redesign to flat layout)
 - **Unchanged**: MapViewport, POILegend, data table core, apartment details dialog, add/edit sheet

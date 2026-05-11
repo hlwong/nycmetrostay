@@ -61,6 +61,21 @@ The filter bar SHALL include a "More filters" button that opens a popover contai
 - **WHEN** the user toggles a transit option in the "More filters" popover
 - **THEN** apartments SHALL be filtered by the selected transit criteria
 
+#### Scenario: Save filter set button in More filters popover
+
+- **WHEN** the "More filters" popover is open
+- **THEN** a "Save filter set" button SHALL be visible at the bottom of the popover
+- **AND** clicking it SHALL save the current filter configuration locally
+
+### Requirement: Filter bar SHALL render in both layout modes
+
+The filter bar SHALL render identically in both the wide (vertical stacked) and narrow layout modes. The `isNarrowLayout` path SHALL include the filter bar above the map.
+
+#### Scenario: Filter bar visible in narrow layout
+
+- **WHEN** the viewport is narrow enough to trigger `isNarrowLayout`
+- **THEN** the filter bar SHALL render above the Show/Hide Map toggle
+
 ### Requirement: Filter bar SHALL NOT include cache status
 
 The filter bar SHALL NOT display cache status information — this is an internal concern not relevant to user decision-making.

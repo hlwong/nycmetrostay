@@ -16,6 +16,12 @@ The filter bar SHALL include a scoring button (sliders icon) that opens the `Sco
 - **THEN** a popover SHALL open containing the `ScoringConfigPanel`
 - **AND** the popover SHALL be dismissible by clicking outside or pressing Escape
 
+#### Scenario: Scoring changes persist
+
+- **WHEN** the user modifies scoring weights in the popover
+- **THEN** the updated weights SHALL apply to apartment scores
+- **AND** the changes SHALL persist across sessions
+
 ### Requirement: Scoring popover SHALL match filter popover visual style
 
 The `ScoringConfigPanel` SHALL use the same flat layout style as the `FilterPopover`: sections separated by `<hr />` dividers, no inset card containers, and consistent typography (`text-muted-foreground text-xs uppercase tracking-wide` for section labels, `font-medium text-xs` for field labels).
@@ -25,9 +31,3 @@ The `ScoringConfigPanel` SHALL use the same flat layout style as the `FilterPopo
 - **WHEN** the scoring popover is open
 - **THEN** scoring sections (budget, bedrooms/bathrooms, square feet, feature importance) SHALL be separated by `<hr className="border-border/60" />` dividers
 - **AND** no accordion or card wrapper SHALL visually inset the sections
-
-#### Scenario: Scoring changes persist
-
-- **WHEN** the user modifies scoring weights in the popover
-- **THEN** the updated weights SHALL apply to apartment scores
-- **AND** the changes SHALL persist across sessions
