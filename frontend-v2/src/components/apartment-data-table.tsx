@@ -391,7 +391,7 @@ export function ApartmentDataTable({
 
     return (
         <div className="flex h-full flex-col overflow-hidden">
-            <div className="flex items-center justify-between gap-3 border-b px-4 py-2">
+            <div className="flex items-center justify-between gap-3 border-b px-4 py-3">
                 <div className="flex items-center gap-2">
                     <Badge variant="secondary">{totalListings} listings</Badge>
                     <Badge variant="secondary">Median: {medianRent}</Badge>
