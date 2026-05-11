@@ -1,11 +1,13 @@
 const POI_COLORS: Record<string, string> = {
     subway: "#3b82f6",
     transit: "#3b82f6",
+    train: "#3b82f6",
+    bus: "#3b82f6",
     dining: "#f97316",
     restaurant: "#f97316",
     shopping: "#a855f7",
     supermarket: "#a855f7",
-    pharmacy: "#22c55e",
+    pharmacy: "#06b6d4",
     park: "#22c55e",
     parks: "#22c55e",
     hospital: "#ef4444",
@@ -15,6 +17,8 @@ const POI_COLORS: Record<string, string> = {
 const CATEGORY_LABELS: Record<string, string> = {
     transit: "Transit",
     subway: "Transit",
+    train: "Transit",
+    bus: "Transit",
     dining: "Dining",
     restaurant: "Dining",
     shopping: "Shopping",

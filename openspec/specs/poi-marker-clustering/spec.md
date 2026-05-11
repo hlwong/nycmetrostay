@@ -1,8 +1,11 @@
 # poi-marker-clustering Specification
 
 ## Purpose
+
 TBD - created by archiving change poi-stacking-clusters. Update Purpose after archive.
+
 ## Requirements
+
 ### Requirement: All POI categories use cluster groups
 
 The system SHALL wrap every POI category's markers in a `MapMarkerClusterGroup` so that multiple markers at the same coordinates render as a single cluster badge that can be click-expanded (spiderfied) to show individual markers.
@@ -56,7 +59,12 @@ The system SHALL render cluster badges using each category's assigned color so t
 #### Scenario: Pharmacy cluster badge shows pharmacy color
 
 - **WHEN** a Pharmacy cluster badge is rendered
-- **THEN** the badge background uses the Pharmacy color (`#22c55e`, green)
+- **THEN** the badge background uses the Pharmacy color (`#06b6d4`, cyan)
+
+#### Scenario: Transit cluster badge shows transit color
+
+- **WHEN** a Transit cluster badge is rendered
+- **THEN** the badge background uses the Transit color (`#3b82f6`, blue)
 
 ### Requirement: Category layer toggling is preserved
 
@@ -72,4 +80,3 @@ The system SHALL keep each POI category as an independently toggleable layer in 
 
 - **WHEN** the user checks "Parks" in the layers dropdown
 - **THEN** Parks POI markers and any Parks cluster badges appear on the map
-

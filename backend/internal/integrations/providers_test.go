@@ -61,6 +61,43 @@ func TestClassifyPOISeparatesCoffeeAndBar(t *testing.T) {
 	if got := classifyPOI(map[string]string{"amenity": "restaurant"}); got != "restaurant" {
 		t.Fatalf("expected restaurant to classify as restaurant, got %q", got)
 	}
+	// Transit classification assertions
+	if got := classifyPOI(map[string]string{"railway": "station", "station": "subway"}); got != "subway" {
+		t.Fatalf("expected railway=station + station=subway to classify as subway, got %q", got)
+	}
+	if got := classifyPOI(map[string]string{"railway": "station"}); got != "train" {
+		t.Fatalf("expected railway=station (no station=subway) to classify as train, got %q", got)
+	}
+	if got := classifyPOI(map[string]string{"highway": "bus_stop"}); got != "bus" {
+		t.Fatalf("expected highway=bus_stop to classify as bus, got %q", got)
+	}
+	if got := classifyPOI(map[string]string{"public_transport": "stop_position"}); got != "bus" {
+		t.Fatalf("expected public_transport=stop_position to classify as bus, got %q", got)
+	}
+}
+
+func TestShouldResolvePlaceIDExcludesTransitTypes(t *testing.T) {
+	tests := []struct {
+		name     string
+		poiType  string
+		expected bool
+	}{
+		{"subway transit type excluded", "subway", false},
+		{"train transit type excluded", "train", false},
+		{"bus transit type excluded", "bus", false},
+		{"restaurant should resolve", "restaurant", true},
+		{"pharmacy should resolve", "pharmacy", true},
+		{"park should resolve", "park", true},
+		{"shopping should resolve", "shopping", true},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			poi := models.POIPoint{Type: tt.poiType}
+			if got := shouldResolvePlaceID(poi); got != tt.expected {
+				t.Fatalf("shouldResolvePlaceID(%q) = %v, want %v", tt.poiType, got, tt.expected)
+			}
+		})
+	}
 }
 
 func TestCollectPOIPointsCapsEachCategory(t *testing.T) {

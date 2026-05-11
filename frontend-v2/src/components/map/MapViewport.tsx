@@ -82,11 +82,13 @@ function MapZoomTracker({
 const POI_COLORS: Record<string, string> = {
     transit: "#3b82f6",
     subway: "#3b82f6",
+    train: "#3b82f6",
+    bus: "#3b82f6",
     dining: "#f97316",
     restaurant: "#f97316",
     shopping: "#a855f7",
     supermarket: "#a855f7",
-    pharmacy: "#22c55e",
+    pharmacy: "#06b6d4",
     parks: "#22c55e",
     park: "#22c55e",
     healthcare: "#ef4444",
@@ -96,6 +98,8 @@ const POI_COLORS: Record<string, string> = {
 const CATEGORY_LABELS: Record<string, string> = {
     transit: "Transit",
     subway: "Transit",
+    train: "Transit",
+    bus: "Transit",
     dining: "Dining",
     restaurant: "Dining",
     shopping: "Shopping",
@@ -107,7 +111,7 @@ const CATEGORY_LABELS: Record<string, string> = {
     pharmacy: "Pharmacy"
 }
 
-function getPOIColor(type: string): string {
+export function getPOIColor(type: string): string {
     return POI_COLORS[type] ?? "#6b7280"
 }
 
@@ -487,7 +491,12 @@ export function MapViewport({
 
         for (const poi of filtered) {
             let cat: string
-            if (poi.type === "transit" || poi.type === "subway") {
+            if (
+                poi.type === "transit" ||
+                poi.type === "subway" ||
+                poi.type === "train" ||
+                poi.type === "bus"
+            ) {
                 cat = "transit"
             } else if (poi.type === "dining" || poi.type === "restaurant") {
                 cat = "dining"

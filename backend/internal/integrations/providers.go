@@ -598,13 +598,16 @@ func (c *Clients) poiDisplay(ctx context.Context, store *data.Store, apartment *
 		node(around:%d,%f,%f)[leisure];
 		node(around:%d,%f,%f)[sport];
 		node(around:%d,%f,%f)[aeroway];
+		node(around:%d,%f,%f)[railway=station];
+		node(around:%d,%f,%f)[public_transport=stop_position];
+		node(around:%d,%f,%f)[highway=bus_stop];
 		way(around:%d,%f,%f)[shop];
 		way(around:%d,%f,%f)[amenity];
 		way(around:%d,%f,%f)[tourism];
 		way(around:%d,%f,%f)[leisure];
 		way(around:%d,%f,%f)[sport];
 		way(around:%d,%f,%f)[aeroway];
-	);out tags center;`, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon)
+	);out tags center;`, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon, meters, lat, lon)
 	elements, err := c.overpass(ctx, query, 5*time.Minute)
 	if err != nil {
 		return models.POIDisplayResult{}, err
@@ -629,6 +632,10 @@ func (c *Clients) poiDisplay(ctx context.Context, store *data.Store, apartment *
 		poi := &points[i]
 		// Only resolve when Overpass name tag is non-empty and no cached Place ID
 		if poi.Name == "" {
+			continue
+		}
+		// Skip transit POIs — no useful Google Places business pages
+		if !shouldResolvePlaceID(*poi) {
 			continue
 		}
 		// Check if name came from Overpass (not a category fallback)
@@ -884,7 +891,18 @@ func classifyPOI(tags map[string]string) string {
 	leisure := tags["leisure"]
 	sport := tags["sport"]
 	aeroway := tags["aeroway"]
+	railway := tags["railway"]
+	highway := tags["highway"]
+	publicTransport := tags["public_transport"]
 	switch {
+	case railway == "station" && tags["station"] == "subway":
+		return "subway"
+	case railway == "station":
+		return "train"
+	case publicTransport == "stop_position":
+		return "bus"
+	case highway == "bus_stop":
+		return "bus"
 	case shop == "supermarket" || shop == "grocery":
 		return "grocery"
 	case shop == "convenience":
@@ -916,6 +934,11 @@ func classifyPOI(tags map[string]string) string {
 	default:
 		return ""
 	}
+}
+
+func shouldResolvePlaceID(poi models.POIPoint) bool {
+	// Skip transit POIs — no useful Google Places business pages
+	return poi.Type != "subway" && poi.Type != "train" && poi.Type != "bus"
 }
 
 func parseLineCount(tags map[string]string) int {

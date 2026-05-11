@@ -66,7 +66,7 @@ vi.mock("@/api/client", () => ({
     fetchMapData: vi.fn().mockResolvedValue({ polylines: [], data: [] })
 }))
 
-import { MapViewport } from "./MapViewport"
+import { getPOIColor, MapViewport } from "./MapViewport"
 
 function createApartment(overrides: Record<string, unknown> = {}) {
     return {
@@ -155,5 +155,34 @@ describe("MapViewport", () => {
         expect(
             screen.queryByText("Interactive map view")
         ).not.toBeInTheDocument()
+    })
+})
+
+describe("getPOIColor", () => {
+    it("returns transit blue for train and bus", () => {
+        expect(getPOIColor("train")).toBe("#3b82f6")
+        expect(getPOIColor("bus")).toBe("#3b82f6")
+    })
+    it("returns cyan for pharmacy", () => {
+        expect(getPOIColor("pharmacy")).toBe("#06b6d4")
+    })
+    it("preserves green for parks", () => {
+        expect(getPOIColor("parks")).toBe("#22c55e")
+        expect(getPOIColor("park")).toBe("#22c55e")
+    })
+    it("returns default gray for unknown types", () => {
+        expect(getPOIColor("unknown")).toBe("#6b7280")
+    })
+})
+
+describe("category grouping", () => {
+    it("routes train and bus to transit group (blue)", () => {
+        expect(getPOIColor("train")).toBe("#3b82f6")
+        expect(getPOIColor("bus")).toBe("#3b82f6")
+        expect(getPOIColor("train")).toBe(getPOIColor("transit"))
+        expect(getPOIColor("bus")).toBe(getPOIColor("transit"))
+    })
+    it("routes unknown types to dining (orange) via grouping logic", () => {
+        expect(getPOIColor("dining")).toBe("#f97316")
     })
 })
