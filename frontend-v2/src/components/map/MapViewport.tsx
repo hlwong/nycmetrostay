@@ -1,5 +1,27 @@
 import polylineDecoder from "@mapbox/polyline"
-import { CompassIcon, GlobeIcon, MapPinIcon } from "@phosphor-icons/react"
+import {
+    AirplaneIcon,
+    BarbellIcon,
+    BasketIcon,
+    BookOpenIcon,
+    BuildingIcon,
+    BusIcon,
+    CoffeeIcon,
+    CompassIcon,
+    CrosshairSimpleIcon,
+    ForkKnifeIcon,
+    GlobeIcon,
+    HeartbeatIcon,
+    MapPinIcon,
+    MartiniIcon,
+    PillIcon,
+    ShoppingCartIcon,
+    StorefrontIcon,
+    TennisBallIcon,
+    TrainIcon,
+    TrainSimpleIcon,
+    TreeEvergreenIcon
+} from "@phosphor-icons/react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { useMap, useMapEvents } from "react-leaflet"
 import { toast } from "sonner"
@@ -86,13 +108,23 @@ const POI_COLORS: Record<string, string> = {
     bus: "#3b82f6",
     dining: "#f97316",
     restaurant: "#f97316",
+    coffee: "#f97316",
+    bar: "#f97316",
     shopping: "#a855f7",
     supermarket: "#a855f7",
+    grocery: "#a855f7",
+    bodega: "#a855f7",
     pharmacy: "#06b6d4",
     parks: "#22c55e",
     park: "#22c55e",
+    library: "#22c55e",
+    museum: "#22c55e",
+    bookstore: "#a855f7",
+    gym: "#ef4444",
+    tennis: "#ef4444",
     healthcare: "#ef4444",
-    hospital: "#ef4444"
+    hospital: "#ef4444",
+    airport: "#a855f7"
 }
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -109,6 +141,32 @@ const CATEGORY_LABELS: Record<string, string> = {
     healthcare: "Health",
     hospital: "Health",
     pharmacy: "Pharmacy"
+}
+
+const POI_ICONS: Record<string, React.ElementType> = {
+    transit: TrainSimpleIcon,
+    subway: TrainSimpleIcon,
+    train: TrainIcon,
+    bus: BusIcon,
+    dining: ForkKnifeIcon,
+    restaurant: ForkKnifeIcon,
+    coffee: CoffeeIcon,
+    bar: MartiniIcon,
+    shopping: ShoppingCartIcon,
+    supermarket: ShoppingCartIcon,
+    grocery: BasketIcon,
+    bodega: StorefrontIcon,
+    pharmacy: PillIcon,
+    parks: TreeEvergreenIcon,
+    park: TreeEvergreenIcon,
+    gym: BarbellIcon,
+    tennis: TennisBallIcon,
+    library: BookOpenIcon,
+    museum: BuildingIcon,
+    bookstore: BookOpenIcon,
+    airport: AirplaneIcon,
+    healthcare: HeartbeatIcon,
+    hospital: HeartbeatIcon
 }
 
 export function getPOIColor(type: string): string {
@@ -164,20 +222,29 @@ type MapViewportProps = {
 function POICircleMarker({
     poi,
     color,
-    showLabel
+    showLabel,
+    useMetric
 }: {
     poi: POIPoint
     color: string
     showLabel?: boolean
+    useMetric: boolean
 }) {
     const label =
         CATEGORY_LABELS[poi.type] ??
         poi.type.charAt(0).toUpperCase() + poi.type.slice(1)
-    const distance =
-        poi.distanceM < 1000
-            ? `${Math.round(poi.distanceM)}m`
-            : `${(poi.distanceM / 1000).toFixed(1)}km`
+    const distance = useMetric
+        ? poi.distanceM < 1000
+            ? `${Math.round(poi.distanceM)} m`
+            : `${(poi.distanceM / 1000).toFixed(1)} km`
+        : (() => {
+              const miles = poi.distanceM / 1609.344
+              return miles < 0.1
+                  ? `${Math.round(poi.distanceM * 3.28084)} ft`
+                  : `${miles.toFixed(1)} mi`
+          })()
     const mapsUrl = buildPOIMapsUrl(poi)
+    const Icon = POI_ICONS[poi.type]
 
     return (
         <MapMarker
@@ -186,10 +253,18 @@ function POICircleMarker({
             divIconClass="poi-marker-icon"
             icon={
                 <div className="flex items-center gap-1">
-                    <div
-                        className="size-3 shrink-0 rounded-full shadow-sm ring-1 ring-white"
-                        style={{ backgroundColor: color }}
-                    />
+                    {Icon ? (
+                        <Icon
+                            className="size-5 shrink-0"
+                            style={{ color }}
+                            weight="fill"
+                        />
+                    ) : (
+                        <div
+                            className="size-3 shrink-0 rounded-full shadow-sm ring-1 ring-white"
+                            style={{ backgroundColor: color }}
+                        />
+                    )}
                     {showLabel && (
                         <span className="max-w-25 truncate whitespace-nowrap font-medium text-[10px] text-foreground/80">
                             {poi.name}
@@ -201,10 +276,18 @@ function POICircleMarker({
             <MapPopup>
                 <div className="min-w-35 space-y-1.5">
                     <div className="flex items-center gap-1.5">
-                        <div
-                            className="size-2.5 shrink-0 rounded-full"
-                            style={{ backgroundColor: color }}
-                        />
+                        {Icon ? (
+                            <Icon
+                                className="size-5 shrink-0"
+                                style={{ color }}
+                                weight="fill"
+                            />
+                        ) : (
+                            <div
+                                className="size-2.5 shrink-0 rounded-full"
+                                style={{ backgroundColor: color }}
+                            />
+                        )}
                         <span className="font-medium text-sm leading-none">
                             {poi.name}
                         </span>
@@ -542,9 +625,19 @@ export function MapViewport({
                 poi.type === "bus"
             ) {
                 cat = "transit"
-            } else if (poi.type === "dining" || poi.type === "restaurant") {
+            } else if (
+                poi.type === "dining" ||
+                poi.type === "restaurant" ||
+                poi.type === "coffee" ||
+                poi.type === "bar"
+            ) {
                 cat = "dining"
-            } else if (poi.type === "shopping" || poi.type === "supermarket") {
+            } else if (
+                poi.type === "shopping" ||
+                poi.type === "supermarket" ||
+                poi.type === "grocery" ||
+                poi.type === "bodega"
+            ) {
                 cat = "shopping"
             } else if (poi.type === "parks" || poi.type === "park") {
                 cat = "parks"
@@ -552,6 +645,15 @@ export function MapViewport({
                 cat = "healthcare"
             } else if (poi.type === "pharmacy") {
                 cat = "pharmacy"
+            } else if (poi.type === "gym" || poi.type === "tennis") {
+                cat = "healthcare"
+            } else if (
+                poi.type === "library" ||
+                poi.type === "museum" ||
+                poi.type === "bookstore" ||
+                poi.type === "airport"
+            ) {
+                cat = "shopping"
             } else {
                 cat = "dining"
             }
@@ -568,6 +670,11 @@ export function MapViewport({
 
     const poizone = showPOIZone
     const poiShowLabels = currentZoom >= 14
+
+    const [useMetric, setUseMetric] = useState(() => {
+        if (typeof localStorage === "undefined") return false
+        return localStorage.getItem("poi-units") === "metric"
+    })
 
     const activeLayerGroupNames = useMemo(
         () =>
@@ -594,6 +701,7 @@ export function MapViewport({
                         poi={poi}
                         color={group.color}
                         showLabel={poiShowLabels}
+                        useMetric={useMetric}
                     />
                 ))
 
@@ -638,16 +746,23 @@ export function MapViewport({
             },
             []
         )
-    }, [categoryGroups, poizone, poiShowLabels])
+    }, [categoryGroups, poizone, poiShowLabels, useMetric])
 
     function handleRecenter() {
         if (!apartment) return
         setRecenterCounter(c => c + 1)
         onRecenter()
-        toast.success(`Centered on ${apartment.addressInput}`)
     }
 
     const [recenterCounter, setRecenterCounter] = useState(0)
+
+    function toggleUnits() {
+        setUseMetric(prev => {
+            const next = !prev
+            localStorage.setItem("poi-units", next ? "metric" : "imperial")
+            return next
+        })
+    }
 
     const compareSet = new Set(compareIds)
     return (
@@ -912,27 +1027,72 @@ export function MapViewport({
                             </MapLayers>
                         )}
                         {routePositions && (
-                            <MapPolyline
-                                positions={routePositions}
-                                pathOptions={{
-                                    color: "#3b82f6",
-                                    weight: 3,
-                                    opacity: 0.7
-                                }}
-                            />
+                            <>
+                                <MapPolyline
+                                    positions={routePositions}
+                                    pathOptions={{
+                                        color: "#3b82f6",
+                                        weight: 3,
+                                        opacity: 0.7
+                                    }}
+                                />
+                                <MapMarker
+                                    position={
+                                        routePositions[
+                                            routePositions.length - 1
+                                        ]
+                                    }
+                                    zIndexOffset={900}
+                                    iconAnchor={[10, 10]}
+                                    divIconClass="commute-dest-icon"
+                                    icon={
+                                        <div className="flex items-center gap-1 rounded-full bg-blue-600 px-2 py-0.5 text-white shadow-md ring-2 ring-white">
+                                            <CompassIcon className="size-2.5" />
+                                            <span className="font-medium text-[10px] leading-none">
+                                                Dest
+                                            </span>
+                                        </div>
+                                    }
+                                >
+                                    <MapPopup>
+                                        <div className="font-medium text-sm">
+                                            Commute Destination
+                                        </div>
+                                    </MapPopup>
+                                </MapMarker>
+                            </>
                         )}
                     </MapContainer>
                 </div>
 
+                <MapControlContainer className="absolute right-3 bottom-3 z-20">
+                    <Button
+                        variant="secondary"
+                        size="icon-sm"
+                        className="border"
+                        onClick={handleRecenter}
+                        disabled={!apartment}
+                        aria-label="Recenter on selected apartment"
+                        title="Recenter"
+                    >
+                        <CrosshairSimpleIcon />
+                    </Button>
+                </MapControlContainer>
+
                 <MapControlContainer className="absolute bottom-3 left-3 z-20 flex flex-col gap-2">
                     <Button
                         variant="secondary"
-                        size="sm"
-                        className="bg-background/90 shadow-sm"
-                        onClick={handleRecenter}
-                        disabled={!apartment}
+                        size="icon-sm"
+                        className="border font-medium text-[10px]"
+                        onClick={toggleUnits}
+                        aria-label="Toggle distance units"
+                        title={
+                            useMetric
+                                ? "Switch to miles"
+                                : "Switch to kilometers"
+                        }
                     >
-                        Recenter
+                        {useMetric ? "km" : "mi"}
                     </Button>
                     <POILegend />
                 </MapControlContainer>

@@ -182,6 +182,9 @@
     .marker-cluster div {
         @apply font-[inherit];
     }
+    .marker-cluster-spider-leg {
+        display: none;
+    }
 }
 /* Apartment card fade-out animation (task 5.1) */
 @keyframes card-fade-out {
