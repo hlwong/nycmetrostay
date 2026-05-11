@@ -122,13 +122,10 @@
         @apply border-border outline-ring/50;
     }
     body {
-        @apply bg-background text-foreground m-0;
+        @apply bg-background text-foreground;
     }
     html {
         @apply font-sans;
-    }
-    #root {
-        @apply min-h-screen flex flex-col;
     }
     .leaflet-container {
         @apply !bg-card !font-[inherit];

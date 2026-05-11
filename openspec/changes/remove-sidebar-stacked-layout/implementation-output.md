@@ -1,1 +1,0 @@
-Now create the InlineFilterBar:
