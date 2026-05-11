@@ -55,7 +55,7 @@ export function AppSidebar({ cacheAvailable, ...props }: AppSidebarProps) {
                                         side="right"
                                         className="flex min-w-[400px] flex-col sm:min-w-[480px]"
                                     >
-                                        <SheetHeader>
+                                        <SheetHeader className="border-b px-6 py-5">
                                             <SheetTitle>
                                                 Scoring Configuration
                                             </SheetTitle>
@@ -64,7 +64,7 @@ export function AppSidebar({ cacheAvailable, ...props }: AppSidebarProps) {
                                                 for apartment scoring.
                                             </SheetDescription>
                                         </SheetHeader>
-                                        <div className="min-h-0 flex-1 overflow-y-auto py-4">
+                                        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
                                             <ScoringConfigPanel />
                                         </div>
                                     </SheetContent>
