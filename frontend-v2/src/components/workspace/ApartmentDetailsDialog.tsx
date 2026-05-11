@@ -1,5 +1,17 @@
-import { Compass, MapPin } from "@phosphor-icons/react"
+import { Compass, MapPin, Trash } from "@phosphor-icons/react"
+import { useState } from "react"
 import { toast } from "sonner"
+import { softDeleteApartment } from "@/api/client"
+import {
+    AlertDialog,
+    AlertDialogAction,
+    AlertDialogCancel,
+    AlertDialogContent,
+    AlertDialogDescription,
+    AlertDialogFooter,
+    AlertDialogHeader,
+    AlertDialogTitle
+} from "@/components/ui/alert-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -47,6 +59,7 @@ type ApartmentDetailsDialogProps = {
     apartment: Apartment | null
     onOpenChange: (open: boolean) => void
     onFocusApartment: (id: number) => void
+    onDeleted: (id: number) => void
     commuteDestination?: string
 }
 
@@ -64,8 +77,27 @@ export function ApartmentDetailsDialog({
     apartment,
     onOpenChange,
     onFocusApartment,
+    onDeleted,
     commuteDestination
 }: ApartmentDetailsDialogProps) {
+    const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false)
+    const [isDeleting, setIsDeleting] = useState(false)
+
+    async function handleDelete() {
+        if (!apartment) return
+        setIsDeleting(true)
+        try {
+            await softDeleteApartment(apartment.id)
+            setDeleteConfirmOpen(false)
+            onOpenChange(false)
+            toast.success("Apartment deleted")
+            onDeleted(apartment.id)
+        } catch {
+            toast.error("Failed to delete apartment. Please try again.")
+        } finally {
+            setIsDeleting(false)
+        }
+    }
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent
@@ -410,19 +442,58 @@ export function ApartmentDetailsDialog({
                 ) : null}
 
                 <DialogFooter className="border-t px-6 py-4">
-                    <div className="flex w-full items-center justify-end gap-3">
+                    <div className="flex w-full items-center justify-between gap-3">
                         <Button
-                            variant="outline"
+                            variant="destructive"
                             size="sm"
-                            onClick={() => onOpenChange(false)}
+                            onClick={() => setDeleteConfirmOpen(true)}
                         >
-                            Close{" "}
-                            <kbd className="ml-1 rounded-md border bg-muted px-1 font-mono text-[10px] text-muted-foreground">
-                                Esc
-                            </kbd>
+                            <Trash className="mr-1.5 size-3.5" />
+                            Delete apartment
                         </Button>
+                        <div className="flex items-center gap-3">
+                            <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => onOpenChange(false)}
+                            >
+                                Close{" "}
+                                <kbd className="ml-1 rounded-md border bg-muted px-1 font-mono text-[10px] text-muted-foreground">
+                                    Esc
+                                </kbd>
+                            </Button>
+                        </div>
                     </div>
                 </DialogFooter>
+
+                <AlertDialog
+                    open={deleteConfirmOpen}
+                    onOpenChange={setDeleteConfirmOpen}
+                >
+                    <AlertDialogContent>
+                        <AlertDialogHeader>
+                            <AlertDialogTitle>
+                                Delete apartment
+                            </AlertDialogTitle>
+                            <AlertDialogDescription>
+                                Are you sure you want to delete this apartment?
+                                This will remove it from the data table and
+                                cannot be undone.
+                            </AlertDialogDescription>
+                        </AlertDialogHeader>
+                        <AlertDialogFooter>
+                            <AlertDialogCancel disabled={isDeleting}>
+                                Cancel
+                            </AlertDialogCancel>
+                            <AlertDialogAction
+                                disabled={isDeleting}
+                                onClick={handleDelete}
+                            >
+                                {isDeleting ? "Deleting…" : "Delete"}
+                            </AlertDialogAction>
+                        </AlertDialogFooter>
+                    </AlertDialogContent>
+                </AlertDialog>
             </DialogContent>
         </Dialog>
     )

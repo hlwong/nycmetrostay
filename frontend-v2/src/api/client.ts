@@ -16,7 +16,8 @@ import type {
     RefreshRequest,
     RefreshResultItem,
     ReviewUpdateRequest,
-    Scoring
+    Scoring,
+    WorkflowStatus
 } from "@/types"
 
 const BASE_URL = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:8000"
@@ -229,6 +230,19 @@ export async function sendTelemetry(
         body: JSON.stringify(event),
         signal
     })
+}
+
+/** Soft-delete an apartment by setting its workflow status to "deleted". */
+export async function softDeleteApartment(
+    id: number,
+    signal?: AbortSignal
+): Promise<Apartment> {
+    return saveApartment(
+        { workflowStatus: "deleted" as WorkflowStatus },
+        false,
+        id,
+        signal
+    )
 }
 
 // =============================================================================

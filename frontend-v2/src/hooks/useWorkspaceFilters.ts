@@ -549,7 +549,14 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
                     selectedAmenities,
                     selectedTransitFilters,
                     selectedExclusionFilters
+                }),
+            refresh: () => {
+                loadApartments().then(result => {
+                    if (result.source === "api") {
+                        setApartments(result.apartments)
+                    }
                 })
+            }
         }
     } as const
 }

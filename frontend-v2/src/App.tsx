@@ -736,6 +736,9 @@ function App() {
                             handleSelectApartment(id)
                             setDetailsOpen(false)
                         }}
+                        onDeleted={() => {
+                            workspace.actions.refresh()
+                        }}
                     />
                     <AddApartmentSheet
                         open={apartmentSheetOpen}
