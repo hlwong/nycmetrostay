@@ -88,7 +88,7 @@ export function QuickFilterBar({
             </ToggleGroup>
             <Tooltip>
                 <TooltipTrigger asChild>
-                    <div className="hidden min-w-[120px] flex-col sm:flex">
+                    <div className="hidden flex-1 flex-col justify-center px-4 sm:flex">
                         <Slider
                             aria-label="Cost range"
                             min={priceRangeBounds[0]}
@@ -100,7 +100,7 @@ export function QuickFilterBar({
                                     onPriceRangeChange([value[0], value[1]])
                             }}
                         />
-                        <div className="text-[10px] text-muted-foreground">
+                        <div className="text-center text-foreground/80 text-xs">
                             ${priceRange[0].toLocaleString()}–
                             {priceRange[1].toLocaleString()}
                         </div>
