@@ -94,10 +94,16 @@ export function QuickFilterBar({
                             min={priceRangeBounds[0]}
                             max={priceRangeBounds[1]}
                             step={100}
+                            minStepsBetweenThumbs={1}
                             value={priceRange}
                             onValueChange={value => {
-                                if (value.length === 2)
-                                    onPriceRangeChange([value[0], value[1]])
+                                if (value.length === 2) {
+                                    const [lo, hi] = value
+                                    onPriceRangeChange([
+                                        Math.min(lo, hi),
+                                        Math.max(lo, hi)
+                                    ])
+                                }
                             }}
                         />
                         <span className="shrink-0 text-foreground/80 text-xs tabular-nums">
