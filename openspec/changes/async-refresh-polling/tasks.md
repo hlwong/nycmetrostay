@@ -1,51 +1,72 @@
-## 1. Backend Schema & Model
+## 1. Backend: SQLite WAL Mode & Schema Migration
 
-- [ ] 1.1 Add `refresh_status TEXT NOT NULL DEFAULT 'idle'` to apartments table in store.go migration
-- [ ] 1.2 Add `RefreshStatus` field to the `Apartment` struct in models/models.go
-- [ ] 1.3 Update `InsertApartment` to set default `refresh_status = 'idle'`
-- [ ] 1.4 Update `UpdateApartment`, `ListApartments`, `GetApartment` queries to include `refresh_status`
-- [ ] 1.5 Add `SetRefreshStatus(id int, status string)` store method for atomic status updates
+- [ ] 1.1 Add `PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON;` to `store.Open()`. Also add `db.SetMaxOpenConns(1)`.
+- [ ] 1.2 Add column migration: check `pragma_table_info('apartments')` for `refresh_status`, `ALTER TABLE ADD COLUMN` if missing, then `UPDATE apartments SET refresh_status = 'idle' WHERE refresh_status IS NULL`
+- [ ] 1.3 Add `type RefreshStatus string` with consts `RefreshIdle`, `RefreshPending`, `RefreshCompleted`, `RefreshFailed` in models.go
+- [ ] 1.4 Add `refresh_status TEXT NOT NULL DEFAULT 'idle'` to `create table if not exists apartments` for fresh databases
 
-## 2. Backend Refresh Handler
+## 2. Backend: Model & Store Updates
 
-- [ ] 2.1 Refactor `handleRefreshApartment` to return 202 immediately, spawn goroutine
-- [ ] 2.2 Set `refresh_status = 'pending'` before spawning goroutine
-- [ ] 2.3 Goroutine calls existing `s.refreshApartment()`, sets `completed` or `failed` on finish
-- [ ] 2.4 Add deferred recover in goroutine to catch panics and set `failed`
-- [ ] 2.5 Add 409 Conflict when apartment is already `pending`
-- [ ] 2.6 Apply same pattern to `handleRefreshBatch`
-- [ ] 2.7 Pass context with timeout to goroutine (90s — enough for 47s observed + buffer)
+- [ ] 2.1 Add `RefreshStatus RefreshStatus` field to `Apartment` struct in models/models.go
+- [ ] 2.2 Update all store queries (`InsertApartment`, `UpdateApartment`, `ListApartments`, `GetApartment`) to include `refresh_status`
+- [ ] 2.3 Add `SetRefreshStatus(ctx, id int, status RefreshStatus) error` store method for atomic status updates
+- [ ] 2.4 Add `ResetStalePending(ctx) error` — sets all `refresh_status = 'pending'` back to `'idle'` on startup
 
-## 3. Frontend Types
+## 3. Backend: Async Refresh Handler
 
-- [ ] 3.1 Add `refresh_status?: 'idle' | 'pending' | 'completed' | 'failed'` to `Apartment` type in types/index.ts
+- [ ] 3.1 Refactor `handleRefreshApartment`: remove synchronous `s.refreshApartment()` call from handler; validate → set `pending` (commit) → return 202 → spawn goroutine
+- [ ] 3.2 Use detached `context.Background()` with 90s timeout in goroutine (NOT `r.Context()`)
+- [ ] 3.3 Goroutine calls `s.refreshApartment()` (which edits in-memory apartment + saves to DB) then `SetRefreshStatus(id, RefreshCompleted)`
+- [ ] 3.4 Add deferred recover in goroutine: sets `RefreshFailed` on panic, logs error
+- [ ] 3.5 Return 409 Conflict when `refresh_status` is already `pending`
+- [ ] 3.6 Return 202 with body `{ data: { accepted: true } }` (compatible with fetchJSON — 202 is 2xx so fetchJSON unwraps normally)
+- [ ] 3.7 Add lightweight `GET /api/apartments/{id}/status` endpoint returning only `{ id, refresh_status }` (no scoring computation)
+- [ ] 3.8 Apply same pattern to `handleRefreshBatch`: set all to pending → 202 → spawn N goroutines (one per apartment, each with detached 90s context)
+- [ ] 3.9 Handle `Refresh` partial failure: set `completed` if any domains succeeded, `failed` only if zero domains succeeded or goroutine panicked
 
-## 4. Frontend API Client
+## 4. Backend: Startup Cleanup
 
-- [ ] 4.1 Change `refreshApartment()` to return `{ accepted: boolean; conflict?: boolean }` on 202/409
-- [ ] 4.2 Change `refreshBatch()` to return `{ accepted: boolean; conflict?: boolean }` on 202/409
-- [ ] 4.3 Add `pollForCompletion(apartmentId: number, timeoutMs?: number)` helper with 2s interval polling
-- [ ] 4.4 Add unit tests for `refreshApartment` 202/409 responses
-- [ ] 4.5 Add unit tests for `pollForCompletion` success/failure/timeout paths
+- [ ] 4.1 Call `ResetStalePending(ctx)` during server startup in `main.go` or `NewServer()`
+- [ ] 4.2 Log count of apartments reset from stale pending
 
-## 5. Frontend UI Integration
+## 5. Frontend: Types & API Client
 
-- [ ] 5.1 Update `AddApartmentSheet` handleRefresh to fire-and-forget then poll
-- [ ] 5.2 Show "Refreshing…" toast/spinner while polling
-- [ ] 5.3 Show success toast on completion, error toast on failure/timeout
-- [ ] 5.4 Trigger `workspace.actions.refresh()` on successful completion
-- [ ] 5.5 Add loading indicator on apartment card/row when `refresh_status === 'pending'`
-- [ ] 5.6 Update `ApartmentDetailsDialog` refresh button to use new flow
+- [ ] 5.1 Add `refresh_status?: 'idle' | 'pending' | 'completed' | 'failed'` to `Apartment` type in types/index.ts
+- [ ] 5.2 Change `refreshApartment()` to return `{ accepted: boolean; conflict?: boolean }`: use fetchJSON for 202 (envelope-compatible per task 3.6), raw fetch + try/catch for 409 to extract structured conflict info from response body
+- [ ] 5.3 Change `refreshBatch()` to return `{ accepted: boolean; conflict?: boolean }` (backend-only for v1 — no frontend batch UI yet)
+- [ ] 5.4 Add `pollForCompletion(apartmentId, timeoutMs?, signal?)` helper with constant `POLL_INTERVAL_MS = 2000`:
+  - Polls `GET /api/apartments/{id}/status` every `POLL_INTERVAL_MS`
+  - Accepts `AbortSignal` for component lifecycle cleanup; catch AbortError silently
+  - Returns `{ status: 'completed' | 'failed' | 'timeout' | 'aborted' }`
+  - On timeout: one final check to distinguish `failed` from still `pending`
+- [ ] 5.5 Add unit tests for `refreshApartment` 202/409 responses
+- [ ] 5.6 Add unit tests for `pollForCompletion`: success, failure, timeout, AbortSignal cancellation, AbortError silent handling
 
-## 6. Backend Tests
+## 6. Frontend: UI Integration
 
-- [ ] 6.1 Test refresh returns 202 immediately
-- [ ] 6.2 Test refresh sets status to pending then completed after goroutine finishes
-- [ ] 6.3 Test duplicate refresh returns 409
-- [ ] 6.4 Test failed refresh sets status to failed
+- [ ] 6.1 Update `AddApartmentSheet` `handleRefresh`: fire-and-forget → on 202, optimistically set `apartment.refresh_status = 'pending'` in local state so card shows loading indicator → pollForCompletion → reload on complete
+- [ ] 6.2 Pass `AbortSignal` tied to component lifecycle to `pollForCompletion` (cleanup on unmount)
+- [ ] 6.3 Show "Refreshing…" toast while polling, success toast on completion, error toast on failure
+- [ ] 6.4 Show warning toast on timeout: "Refresh taking longer than expected — data will update when ready"
+- [ ] 6.5 Trigger `workspace.actions.refresh()` on successful completion only
 
-## 7. Docker Rebuild & Smoke Test
+## 7. Backend Tests
 
-- [ ] 7.1 Rebuild Docker image: `docker compose up --build -d backend`
-- [ ] 7.2 Verify existing apartments have `refresh_status: "idle"` after migration
-- [ ] 7.3 Smoke test: trigger refresh, verify 202, verify polling completes
+- [ ] 7.1 Test WAL mode is enabled after `Open()`
+- [ ] 7.2 Test column migration adds `refresh_status` to existing database AND updates existing rows to 'idle'
+- [ ] 7.3 Test refresh returns 202 immediately with `{ data: { accepted: true } }`
+- [ ] 7.4 Test status transitions: idle → pending → completed after goroutine finishes
+- [ ] 7.5 Test duplicate refresh returns 409 Conflict
+- [ ] 7.6 Test goroutine panic sets status to failed (via recover)
+- [ ] 7.7 Test detached context: goroutine completes even after handler returns
+- [ ] 7.8 Test `ResetStalePending` clears stuck pending apartments on startup
+- [ ] 7.9 Test partial refresh: POI fails but commute succeeds → status `completed`
+- [ ] 7.10 Test `/api/apartments/{id}/status` returns lightweight `{ id, refresh_status }` payload
+
+## 8. Docker Rebuild & Smoke Test
+
+- [ ] 8.1 Rebuild Docker image: `docker compose up --build -d backend`
+- [ ] 8.2 Verify existing apartments have `refresh_status: "idle"` after migration (not NULL)
+- [ ] 8.3 Smoke test: trigger refresh → verify 202 → poll status → verify completion
+- [ ] 8.4 Smoke test: kill backend mid-refresh → restart → verify pending cleared to idle
+- [ ] 8.5 Smoke test: trigger refresh on two apartments → verify both complete independently

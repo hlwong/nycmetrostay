@@ -8,8 +8,9 @@ Apartment refresh (POST /api/apartments/{id}/refresh) currently blocks for up to
 - POST /api/apartments/refresh (batch) returns 202 Accepted immediately
 - Backend processes refresh domains in a background goroutine, writing results to SQLite
 - Add `refresh_status` field to apartments: `idle` | `pending` | `completed` | `failed`
-- Frontend fires refresh and polls GET /api/apartments/{id} every 2s until status is no longer `pending`
-- Frontend shows "Refreshing…" loading state on the apartment card/row while pending
+- Add lightweight `GET /api/apartments/{id}/status` endpoint returning only `{ id, refresh_status }` for efficient polling
+- Frontend fires refresh and polls `GET /api/apartments/{id}/status` every 2s until status is no longer `pending`
+- Frontend optimistically updates local state to show "Refreshing…" loading state on the apartment card/row while pending
 - Once completed, frontend triggers the existing `workspace.actions.refresh()` to reload apartment list and map data
 - Staleness checks unchanged — existing timestamps still drive cache decisions
 
@@ -21,13 +22,12 @@ Apartment refresh (POST /api/apartments/{id}/refresh) currently blocks for up to
 
 ### Modified Capabilities
 
-- `location-refresh-invalidation`: Refresh endpoint changes from synchronous 200 to async 202; polling replaces blocking wait
-- `frontend-api-layer`: refreshApartment() no longer awaits the response body; new polling helper for completion checks
+- `frontend-api-layer`: refreshApartment() no longer awaits the response body; new `pollForCompletion` helper for completion checks
 
 ## Impact
 
-- Backend: server.go (handleRefreshApartment, handleRefreshBatch), providers.go (no changes to domain logic)
-- Frontend: api/client.ts (refreshApartment, new pollForCompletion helper), AddApartmentSheet.tsx, ApartmentDetailsDialog.tsx
-- Database: add `refresh_status TEXT NOT NULL DEFAULT 'idle'` column to apartments table
+- Backend: server.go (handleRefreshApartment, handleRefreshBatch), providers.go (no changes to domain logic); new route `GET /api/apartments/{id}/status`
+- Frontend: api/client.ts (refreshApartment, new pollForCompletion helper), AddApartmentSheet.tsx
+- Database: add `refresh_status TEXT NOT NULL DEFAULT 'idle'` column to apartments table (with UPDATE for existing rows)
 - Types: add `refresh_status` to Apartment model (frontend + backend)
 - No new dependencies required

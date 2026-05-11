@@ -11,6 +11,7 @@ Currently, POST /api/apartments/{id}/refresh synchronously calls external APIs (
 - Existing refresh logic (domain order, error handling, timestamp updates) unchanged
 - Single apartment refresh + batch refresh both async
 - Minimal schema change — add one lightweight column
+- Ensure SQLite concurrency works safely with background writes
 
 **Non-Goals:**
 
@@ -23,7 +24,7 @@ Currently, POST /api/apartments/{id}/refresh synchronously calls external APIs (
 
 ### Decision 1: Polling over SSE/WebSocket
 
-**Chosen: Polling.** Frontend polls GET /api/apartments/{id} every 2s checking `refresh_status`.
+**Chosen: Polling.** Frontend polls GET /api/apartments/{id}/status (lightweight endpoint returning only `{ refresh_status }`) every 2s.
 
 _Alternatives:_
 
@@ -33,24 +34,62 @@ _Alternatives:_
 
 ### Decision 2: Status column over timestamp comparison
 
-**Chosen: `refresh_status TEXT NOT NULL DEFAULT 'idle'` on apartments table.**
+**Chosen: `refresh_status TEXT NOT NULL DEFAULT 'idle'` on apartments table.** Backing Go type: `type RefreshStatus string` with consts `RefreshIdle`, `RefreshPending`, `RefreshCompleted`, `RefreshFailed`.
 
 _Alternatives:_
 
 - Comparing timestamps: `apartment.RefreshedAt > lastKnownRefreshedAt`. Fragile — requires frontend to track "last known" timestamps per apartment, and refreshes that complete without changing any data wouldn't update the timestamp.
 - Separate refresh_jobs table: Overkill — only one refresh per apartment at a time makes sense.
 
-### Decision 3: Background goroutine per refresh
+### Decision 3: Schema migration via column detection
 
-**Chosen: Single goroutine spawned per refresh request, writes results to SQLite directly.**
+**Chosen: Check `pragma_table_info` for column existence, then `ALTER TABLE ADD COLUMN` if missing.** Cannot rely on `CREATE TABLE IF NOT EXISTS` — it's a no-op on existing databases. The existing `migrate()` function only creates tables that don't exist.
 
-Rationale: Keeps the existing `s.refreshApartment()` function unchanged. The handler validates the apartment exists, sets status to `pending`, spawns a goroutine that calls the same refresh logic, then sets status to `completed` or `failed`.
+**Migration pattern:**
+```sql
+SELECT count(*) FROM pragma_table_info('apartments') WHERE name='refresh_status'
+-- if 0: ALTER TABLE apartments ADD COLUMN refresh_status TEXT NOT NULL DEFAULT 'idle'
+```
 
-### Decision 4: Frontend polling strategy
+### Decision 4: Background goroutine with detached context
 
-**Chosen: Poll GET /api/apartments/{id} every 2s for up to 60s.**
+**Chosen: Single goroutine per refresh, using `context.Background()` with timeout — NOT `r.Context()`.** The request context is cancelled when the handler returns 202. A detached context with 90s timeout ensures the goroutine can complete external API calls independently.
 
-The frontend fires refresh (expecting 202), immediately shows "Refreshing…" state, then polls. On `completed`, triggers `workspace.actions.refresh()` to reload the full list. On `failed`, shows error toast. On timeout, shows warning that refresh may still be in progress.
+**Execution order (critical):**
+1. Validate apartment exists
+2. Set `refresh_status = 'pending'` (must commit before response)
+3. Return HTTP 202
+4. Spawn goroutine with detached context: `go func() { refresh(ctx, ...) }()`
+
+### Decision 5: Frontend polling with AbortSignal
+
+**Chosen: Poll `GET /api/apartments/{id}/status` (lightweight, returns only `refresh_status`) every 2s for up to 60s.** The `pollForCompletion` helper accepts an `AbortSignal` tied to component lifecycle — if the component unmounts, polling stops immediately.
+
+Before declaring timeout, one final status check distinguishes `failed` (show error toast) from still `pending` (show warning toast).
+
+### Decision 6: SQLite WAL mode configuration
+
+**Chosen: Enable WAL mode + busy_timeout during `store.Open()`.** Without WAL mode, background goroutine writes will `SQLITE_BUSY` against concurrent polling reads. WAL mode allows concurrent reads + one writer.
+
+```sql
+PRAGMA journal_mode=WAL;
+PRAGMA busy_timeout=5000;
+PRAGMA foreign_keys=ON;
+```
+
+**Note:** `modernc.org/sqlite` defaults to delete journal mode (not WAL). The design previously claimed WAL was "already configured" — this was incorrect.
+
+### Decision 7: Batch refresh strategy
+
+**Chosen: Spawn N goroutines for batch refresh, one per apartment.** Sequential processing would take N × 47s, exceeding the 90s timeout with 2+ apartments. Each goroutine gets its own detached context with 90s timeout. The handler returns 202 after setting all apartments to `pending`.
+
+### Decision 8: Partial refresh handling
+
+**Chosen: Status `completed` includes partial successes.** If Overpass POI fetch times out but geocoding and commute succeed, the apartment is saved with whatever data was refreshed and status is set to `completed`. The `failed` status is reserved for cases where zero domains succeeded or the goroutine panicked.
+
+### Decision 9: Stale pending cleanup on startup
+
+**Chosen: Reset all `refresh_status = 'pending'` to `idle` during server startup.** If the server crashed mid-refresh, apartments would be stuck in `pending` forever. A startup query handles this.
 
 ## Risks / Trade-offs
 
@@ -58,13 +97,13 @@ The frontend fires refresh (expecting 202), immediately shows "Refreshing…" st
   → Mitigation: Handler checks `refresh_status` — if already `pending`, return 409 Conflict.
 
 - **Goroutine leak on server shutdown**: If the server shuts down mid-refresh, the goroutine is orphaned and SQLite write may fail.
-  → Mitigation: Pass context with timeout; goroutine exits gracefully if context is cancelled. Docker restart handles cleanup.
+  → Mitigation: Detached context with 90s timeout; goroutine exits when context expires. Startup cleanup resets stale `pending`. Docker restart handles cleanup.
 
-- **Polling adds network load**: 2s polling for 60s = 30 requests per refresh.
-  → Mitigation: Only poll while status is `pending`; stop on completion/failure. At < 5 apartments, this is negligible.
-
-- **Database write from background goroutine**: SQLite in WAL mode handles concurrent reads safely. The background goroutine writes to the same connection/transaction that the handler used.
-  → Mitigation: Use the existing store methods which handle their own transactions. WAL mode already configured.
+- **Polling sees intermediate DB state**: Between goroutine writes (POIs inserted, apartment not yet saved), polling reads may see partially updated data.
+  → Mitigation: Frontend polls for "not pending" — by the time the goroutine sets `completed`, all writes are committed. Intermediate reads during `pending` are acceptable (no UI update triggered).
 
 - **`refresh_status` becomes stale if goroutine crashes**: If the goroutine panics without updating status, apartment is stuck in `pending`.
-  → Mitigation: Add a deferred recover in the goroutine that sets status to `failed` on panic. Frontend timeout (60s) also handles this.
+  → Mitigation: Deferred recover sets `failed` on panic. Frontend timeout (60s) with final status check. Startup reset clears any remaining `pending`.
+
+- **202 response body format**: The `fetchJSON` client helper expects `{ data: T }` envelope.
+  → Mitigation: Backend returns `{ data: { accepted: true } }` on 202. 409 returns `{ data: { accepted: false, conflict: true } }`.
