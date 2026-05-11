@@ -44,7 +44,7 @@ export function QuickFilterBar({
                 placeholder="Search…"
                 value={searchQuery}
                 onChange={event => onSearchQueryChange(event.target.value)}
-                className="max-w-[200px]"
+                className="max-w-50"
             />
             <Select
                 value={sort}
@@ -88,7 +88,7 @@ export function QuickFilterBar({
             </ToggleGroup>
             <Tooltip>
                 <TooltipTrigger asChild>
-                    <div className="hidden flex-1 flex-col justify-center px-4 sm:flex">
+                    <div className="hidden flex-col justify-center px-4 sm:flex">
                         <Slider
                             aria-label="Cost range"
                             min={priceRangeBounds[0]}
