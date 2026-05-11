@@ -88,7 +88,7 @@ export function QuickFilterBar({
             </ToggleGroup>
             <Tooltip>
                 <TooltipTrigger asChild>
-                    <div className="hidden flex-col justify-center px-4 sm:flex">
+                    <div className="hidden w-64 flex-col justify-center sm:flex">
                         <Slider
                             aria-label="Cost range"
                             min={priceRangeBounds[0]}
