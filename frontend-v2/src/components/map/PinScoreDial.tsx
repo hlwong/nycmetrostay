@@ -58,7 +58,7 @@ export function PinScoreDial({
                 {score}
             </Badge>
             {showAddress && address ? (
-                <span className="absolute top-full left-1/2 mt-0.5 max-w-[80px] -translate-x-1/2 truncate whitespace-nowrap text-center text-[9px] text-foreground/70">
+                <span className="absolute top-full left-1/2 mt-0.5 max-w-20 -translate-x-1/2 truncate whitespace-nowrap text-center text-[9px] text-foreground/70">
                     {address}
                 </span>
             ) : null}

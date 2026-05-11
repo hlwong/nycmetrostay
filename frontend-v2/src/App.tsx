@@ -1,15 +1,8 @@
-import {
-    type CSSProperties,
-    useCallback,
-    useEffect,
-    useMemo,
-    useRef,
-    useState
-} from "react"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
 import { sendTelemetry } from "@/api/client"
 import { ApartmentDataTable } from "@/components/apartment-data-table"
-import { AppSidebar } from "@/components/app-sidebar"
+import { InlineFilterBar } from "@/components/InlineFilterBar"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
 import { MapViewport } from "@/components/map/MapViewport"
 import { SiteHeader } from "@/components/site-header"
@@ -19,7 +12,6 @@ import {
     ResizablePanel,
     ResizablePanelGroup
 } from "@/components/ui/resizable"
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { AddApartmentSheet } from "@/components/workspace/AddApartmentSheet"
 import { ApartmentDetailsDialog } from "@/components/workspace/ApartmentDetailsDialog"
 import { CompareSheet } from "@/components/workspace/CompareSheet"
@@ -362,119 +354,218 @@ function App() {
 
     return (
         <ErrorBoundary>
-            <SidebarProvider
-                style={
-                    {
-                        "--sidebar-width": "15.5rem",
-                        "--sidebar-width-mobile": "18rem",
-                        "--header-height": "calc(var(--spacing) * 12)"
-                    } as CSSProperties
+            <SiteHeader
+                totalListings={workspace.derived.filteredApartments.length}
+            />
+            <InlineFilterBar
+                searchQuery={workspace.state.searchQuery}
+                onSearchQueryChange={handleSearchQueryChange}
+                bedrooms={workspace.state.bedrooms}
+                onBedroomsChange={handleBedroomsChange}
+                priceRangeBounds={workspace.state.priceRangeBounds}
+                priceRange={workspace.state.priceRange}
+                onPriceRangeChange={handlePriceRangeChange}
+                sort={workspace.state.sort}
+                onSortChange={handleSortChange}
+                selectedAmenities={workspace.state.selectedAmenities}
+                onAmenityToggle={handleAmenityToggle}
+                selectedTransitFilters={workspace.state.selectedTransitFilters}
+                onTransitToggle={handleTransitToggle}
+                selectedExclusionFilters={
+                    workspace.state.selectedExclusionFilters
                 }
-            >
-                <AppSidebar
-                    searchQuery={workspace.state.searchQuery}
-                    onSearchQueryChange={handleSearchQueryChange}
-                    bedrooms={workspace.state.bedrooms}
-                    onBedroomsChange={handleBedroomsChange}
-                    priceRangeBounds={workspace.state.priceRangeBounds}
-                    priceRange={workspace.state.priceRange}
-                    onPriceRangeChange={handlePriceRangeChange}
-                    sort={workspace.state.sort}
-                    onSortChange={handleSortChange}
-                    selectedAmenities={workspace.state.selectedAmenities}
-                    onAmenityToggle={handleAmenityToggle}
-                    selectedTransitFilters={
-                        workspace.state.selectedTransitFilters
-                    }
-                    onTransitToggle={handleTransitToggle}
-                    selectedExclusionFilters={
-                        workspace.state.selectedExclusionFilters
-                    }
-                    onExclusionToggle={handleExclusionToggle}
-                    onSaveFilters={handleSaveFilters}
+                onExclusionToggle={handleExclusionToggle}
+                onSaveFilters={handleSaveFilters}
+            />
+
+            {/* T5.3: Error banner */}
+            {showError && (
+                <ErrorBanner
+                    message={workspace.error}
+                    onDismiss={() => workspace.actions.clearError()}
                 />
-                <SidebarInset>
-                    <SiteHeader
-                        totalListings={
-                            workspace.derived.filteredApartments.length
-                        }
-                    />
+            )}
 
-                    {/* T5.3: Error banner */}
-                    {showError && (
-                        <ErrorBanner
-                            message={workspace.error}
-                            onDismiss={() => workspace.actions.clearError()}
-                        />
-                    )}
-
-                    <div className="@container/main flex flex-1 flex-col gap-6 p-6 pt-6">
-                        <div
-                            ref={panelContainerRef}
-                            className="@container/panels relative flex h-full w-full flex-1"
-                        >
-                            {isNarrowLayout ? (
-                                <div className="flex h-full w-full flex-col gap-2">
-                                    {mapExpanded && (
-                                        <div className="min-h-0 flex-1">
-                                            <MapViewport
-                                                zoom={mapZoom}
-                                                onZoomChange={setMapZoom}
-                                                apartment={selectedApartment}
-                                                apartments={
-                                                    workspace.derived
-                                                        .visibleApartments
-                                                }
-                                                onSelectApartment={
-                                                    handleSelectApartment
-                                                }
-                                                pinsVisible={pinsVisible}
-                                                onTogglePins={handleTogglePins}
-                                                onRecenter={handleRecenter}
-                                                compareSelectedIds={
-                                                    normalizedCompareSelectedIds
-                                                }
-                                                onCompareAdd={id => {
-                                                    setCompareSelectedIds(
-                                                        prev =>
-                                                            prev.length < 3 &&
-                                                            !prev.includes(id)
-                                                                ? [...prev, id]
-                                                                : prev
-                                                    )
-                                                }}
-                                                onCompareRemove={id => {
-                                                    setCompareSelectedIds(
-                                                        prev =>
-                                                            prev.filter(
-                                                                i => i !== id
-                                                            )
-                                                    )
-                                                }}
-                                                onOpenDetails={openDetails}
-                                                selectedApartmentId={selectedId}
-                                            />
-                                        </div>
-                                    )}
-                                    <div className="flex items-center justify-center">
-                                        <Button
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() =>
-                                                setMapExpanded(prev => !prev)
-                                            }
-                                        >
-                                            {mapExpanded
-                                                ? "Hide Map"
-                                                : "Show Map"}
-                                        </Button>
-                                    </div>
-                                    <div
-                                        className={
-                                            mapExpanded
-                                                ? "min-h-0 flex-1"
-                                                : "flex-1"
+            <div className="@container/main flex flex-1 flex-col gap-6 p-6 pt-6">
+                <div
+                    ref={panelContainerRef}
+                    className="@container/panels relative flex h-full w-full flex-1"
+                >
+                    {isNarrowLayout ? (
+                        <div className="flex h-full w-full flex-col gap-2">
+                            {mapExpanded && (
+                                <div className="min-h-0 flex-1">
+                                    <MapViewport
+                                        zoom={mapZoom}
+                                        onZoomChange={setMapZoom}
+                                        apartment={selectedApartment}
+                                        apartments={
+                                            workspace.derived.visibleApartments
                                         }
+                                        onSelectApartment={
+                                            handleSelectApartment
+                                        }
+                                        pinsVisible={pinsVisible}
+                                        onTogglePins={handleTogglePins}
+                                        onRecenter={handleRecenter}
+                                        compareSelectedIds={
+                                            normalizedCompareSelectedIds
+                                        }
+                                        onCompareAdd={id => {
+                                            setCompareSelectedIds(prev =>
+                                                prev.length < 3 &&
+                                                !prev.includes(id)
+                                                    ? [...prev, id]
+                                                    : prev
+                                            )
+                                        }}
+                                        onCompareRemove={id => {
+                                            setCompareSelectedIds(prev =>
+                                                prev.filter(i => i !== id)
+                                            )
+                                        }}
+                                        onOpenDetails={openDetails}
+                                        selectedApartmentId={selectedId}
+                                    />
+                                </div>
+                            )}
+                            <div className="flex items-center justify-center">
+                                <Button
+                                    variant="outline"
+                                    size="sm"
+                                    onClick={() =>
+                                        setMapExpanded(prev => !prev)
+                                    }
+                                >
+                                    {mapExpanded ? "Hide Map" : "Show Map"}
+                                </Button>
+                            </div>
+                            <div
+                                className={
+                                    mapExpanded ? "min-h-0 flex-1" : "flex-1"
+                                }
+                            >
+                                <ApartmentDataTable
+                                    data={workspace.derived.visibleApartments}
+                                    selectedId={activeSelectedId}
+                                    compareSelectedIds={
+                                        normalizedCompareSelectedIds
+                                    }
+                                    canCompare={canCompare}
+                                    onCompareSelectedIdsChange={
+                                        handleCompareSelectedIdsChange
+                                    }
+                                    onSelect={handleSelectApartment}
+                                    onCompare={() => {
+                                        setCompareOpen(true)
+                                    }}
+                                    onAddApartment={openAddApartment}
+                                    onEditApartment={openEditApartment}
+                                    canEditApartment={Boolean(
+                                        selectedApartment
+                                    )}
+                                    onOpenDetails={openDetails}
+                                    pagination={clampedPagination}
+                                    onPaginationChange={setTablePagination}
+                                    totalListings={
+                                        workspace.derived.filteredApartments
+                                            .length
+                                    }
+                                    medianRent={
+                                        workspace.derived.filteredApartments
+                                            .length > 0
+                                            ? formatRent(
+                                                  workspace.derived.medianRent
+                                              )
+                                            : "—"
+                                    }
+                                    bestScore={
+                                        workspace.derived.filteredApartments
+                                            .length > 0
+                                            ? Math.max(
+                                                  ...workspace.derived.filteredApartments.map(
+                                                      a =>
+                                                          a.finalDecisionScore ??
+                                                          a.searchFitScore ??
+                                                          0
+                                                  )
+                                              )
+                                            : 0
+                                    }
+                                />
+                            </div>
+                        </div>
+                    ) : (
+                        <ResizablePanelGroup
+                            orientation="vertical"
+                            className="h-full w-full"
+                            onLayoutChanged={(layout: Record<number, number>) =>
+                                setPanelSizes(Object.values(layout))
+                            }
+                        >
+                            {/* Map viewport panel — top */}
+                            {!isLoading && (
+                                <>
+                                    <ResizablePanel
+                                        defaultSize={panelSizes[0]}
+                                        minSize={20}
+                                    >
+                                        <MapViewport
+                                            zoom={mapZoom}
+                                            onZoomChange={setMapZoom}
+                                            apartment={selectedApartment}
+                                            apartments={
+                                                workspace.derived
+                                                    .visibleApartments
+                                            }
+                                            onSelectApartment={
+                                                handleSelectApartment
+                                            }
+                                            pinsVisible={pinsVisible}
+                                            onTogglePins={handleTogglePins}
+                                            onRecenter={handleRecenter}
+                                            compareSelectedIds={
+                                                normalizedCompareSelectedIds
+                                            }
+                                            onCompareAdd={id => {
+                                                setCompareSelectedIds(prev =>
+                                                    prev.length < 3 &&
+                                                    !prev.includes(id)
+                                                        ? [...prev, id]
+                                                        : prev
+                                                )
+                                                sendTelemetry({
+                                                    event_name:
+                                                        "compare_set_changed",
+                                                    flow_name:
+                                                        "workspace_interaction",
+                                                    outcome: "success",
+                                                    context:
+                                                        "surface: map_popup"
+                                                }).catch(() => {})
+                                            }}
+                                            onCompareRemove={id => {
+                                                setCompareSelectedIds(prev =>
+                                                    prev.filter(i => i !== id)
+                                                )
+                                                sendTelemetry({
+                                                    event_name:
+                                                        "compare_set_removed",
+                                                    flow_name:
+                                                        "workspace_interaction",
+                                                    outcome: "success",
+                                                    context:
+                                                        "surface: map_popup"
+                                                }).catch(() => {})
+                                            }}
+                                            onOpenDetails={openDetails}
+                                            selectedApartmentId={selectedId}
+                                        />
+                                    </ResizablePanel>
+                                    <ResizableHandle withHandle />
+                                    <ResizablePanel
+                                        defaultSize={panelSizes[1]}
+                                        minSize={20}
                                     >
                                         <ApartmentDataTable
                                             data={
@@ -492,6 +583,14 @@ function App() {
                                             onSelect={handleSelectApartment}
                                             onCompare={() => {
                                                 setCompareOpen(true)
+                                                sendTelemetry({
+                                                    event_name:
+                                                        "compare_mode_entered",
+                                                    flow_name:
+                                                        "workspace_interaction",
+                                                    outcome: "success",
+                                                    context: `compare_count: ${normalizedCompareSelectedIds.length}`
+                                                }).catch(() => {})
                                             }}
                                             onAddApartment={openAddApartment}
                                             onEditApartment={openEditApartment}
@@ -532,213 +631,44 @@ function App() {
                                                     : 0
                                             }
                                         />
-                                    </div>
-                                </div>
-                            ) : (
-                                <ResizablePanelGroup
-                                    orientation="vertical"
-                                    className="h-full w-full"
-                                    onLayoutChanged={(
-                                        layout: Record<number, number>
-                                    ) => setPanelSizes(Object.values(layout))}
-                                >
-                                    {/* Map viewport panel — top */}
-                                    {!isLoading && (
-                                        <>
-                                            <ResizablePanel
-                                                defaultSize={panelSizes[0]}
-                                                minSize={20}
-                                            >
-                                                <MapViewport
-                                                    zoom={mapZoom}
-                                                    onZoomChange={setMapZoom}
-                                                    apartment={
-                                                        selectedApartment
-                                                    }
-                                                    apartments={
-                                                        workspace.derived
-                                                            .visibleApartments
-                                                    }
-                                                    onSelectApartment={
-                                                        handleSelectApartment
-                                                    }
-                                                    pinsVisible={pinsVisible}
-                                                    onTogglePins={
-                                                        handleTogglePins
-                                                    }
-                                                    onRecenter={handleRecenter}
-                                                    compareSelectedIds={
-                                                        normalizedCompareSelectedIds
-                                                    }
-                                                    onCompareAdd={id => {
-                                                        setCompareSelectedIds(
-                                                            prev =>
-                                                                prev.length <
-                                                                    3 &&
-                                                                !prev.includes(
-                                                                    id
-                                                                )
-                                                                    ? [
-                                                                          ...prev,
-                                                                          id
-                                                                      ]
-                                                                    : prev
-                                                        )
-                                                        sendTelemetry({
-                                                            event_name:
-                                                                "compare_set_changed",
-                                                            flow_name:
-                                                                "workspace_interaction",
-                                                            outcome: "success",
-                                                            context:
-                                                                "surface: map_popup"
-                                                        }).catch(() => {})
-                                                    }}
-                                                    onCompareRemove={id => {
-                                                        setCompareSelectedIds(
-                                                            prev =>
-                                                                prev.filter(
-                                                                    i =>
-                                                                        i !== id
-                                                                )
-                                                        )
-                                                        sendTelemetry({
-                                                            event_name:
-                                                                "compare_set_removed",
-                                                            flow_name:
-                                                                "workspace_interaction",
-                                                            outcome: "success",
-                                                            context:
-                                                                "surface: map_popup"
-                                                        }).catch(() => {})
-                                                    }}
-                                                    onOpenDetails={openDetails}
-                                                    selectedApartmentId={
-                                                        selectedId
-                                                    }
-                                                />
-                                            </ResizablePanel>
-                                            <ResizableHandle withHandle />
-                                            <ResizablePanel
-                                                defaultSize={panelSizes[1]}
-                                                minSize={20}
-                                            >
-                                                <ApartmentDataTable
-                                                    data={
-                                                        workspace.derived
-                                                            .visibleApartments
-                                                    }
-                                                    selectedId={
-                                                        activeSelectedId
-                                                    }
-                                                    compareSelectedIds={
-                                                        normalizedCompareSelectedIds
-                                                    }
-                                                    canCompare={canCompare}
-                                                    onCompareSelectedIdsChange={
-                                                        handleCompareSelectedIdsChange
-                                                    }
-                                                    onSelect={
-                                                        handleSelectApartment
-                                                    }
-                                                    onCompare={() => {
-                                                        setCompareOpen(true)
-                                                        sendTelemetry({
-                                                            event_name:
-                                                                "compare_mode_entered",
-                                                            flow_name:
-                                                                "workspace_interaction",
-                                                            outcome: "success",
-                                                            context: `compare_count: ${normalizedCompareSelectedIds.length}`
-                                                        }).catch(() => {})
-                                                    }}
-                                                    onAddApartment={
-                                                        openAddApartment
-                                                    }
-                                                    onEditApartment={
-                                                        openEditApartment
-                                                    }
-                                                    canEditApartment={Boolean(
-                                                        selectedApartment
-                                                    )}
-                                                    onOpenDetails={openDetails}
-                                                    pagination={
-                                                        clampedPagination
-                                                    }
-                                                    onPaginationChange={
-                                                        setTablePagination
-                                                    }
-                                                    totalListings={
-                                                        workspace.derived
-                                                            .filteredApartments
-                                                            .length
-                                                    }
-                                                    medianRent={
-                                                        workspace.derived
-                                                            .filteredApartments
-                                                            .length > 0
-                                                            ? formatRent(
-                                                                  workspace
-                                                                      .derived
-                                                                      .medianRent
-                                                              )
-                                                            : "—"
-                                                    }
-                                                    bestScore={
-                                                        workspace.derived
-                                                            .filteredApartments
-                                                            .length > 0
-                                                            ? Math.max(
-                                                                  ...workspace.derived.filteredApartments.map(
-                                                                      a =>
-                                                                          a.finalDecisionScore ??
-                                                                          a.searchFitScore ??
-                                                                          0
-                                                                  )
-                                                              )
-                                                            : 0
-                                                    }
-                                                />
-                                            </ResizablePanel>
-                                        </>
-                                    )}
-
-                                    {isLoading && (
-                                        <div className="flex h-full w-full items-center justify-center bg-background/80">
-                                            <LoadingBanner />
-                                        </div>
-                                    )}
-                                </ResizablePanelGroup>
+                                    </ResizablePanel>
+                                </>
                             )}
-                        </div>
-                    </div>
-                    <CompareSheet
-                        open={compareOpen}
-                        onOpenChange={handleCompareOpenChange}
-                        apartments={compareApartments}
-                        onSelectApartment={handleSelectApartment}
-                    />
-                    <ApartmentDetailsDialog
-                        open={detailsOpen}
-                        apartment={detailsApartment}
-                        onOpenChange={setDetailsOpen}
-                        onDeleted={() => {
-                            workspace.actions.refresh()
-                        }}
-                    />
-                    <AddApartmentSheet
-                        open={apartmentSheetOpen}
-                        mode={apartmentSheetMode}
-                        apartment={apartmentSheetTarget}
-                        existingAddresses={apartmentList.map(item => ({
-                            id: item.id,
-                            address: item.addressInput
-                        }))}
-                        onOpenChange={handleApartmentSheetOpenChange}
-                        onSaveApartment={handleSaveApartment}
-                    />
-                </SidebarInset>
-            </SidebarProvider>
+
+                            {isLoading && (
+                                <div className="flex h-full w-full items-center justify-center bg-background/80">
+                                    <LoadingBanner />
+                                </div>
+                            )}
+                        </ResizablePanelGroup>
+                    )}
+                </div>
+            </div>
+            <CompareSheet
+                open={compareOpen}
+                onOpenChange={handleCompareOpenChange}
+                apartments={compareApartments}
+                onSelectApartment={handleSelectApartment}
+            />
+            <ApartmentDetailsDialog
+                open={detailsOpen}
+                apartment={detailsApartment}
+                onOpenChange={setDetailsOpen}
+                onDeleted={() => {
+                    workspace.actions.refresh()
+                }}
+            />
+            <AddApartmentSheet
+                open={apartmentSheetOpen}
+                mode={apartmentSheetMode}
+                apartment={apartmentSheetTarget}
+                existingAddresses={apartmentList.map(item => ({
+                    id: item.id,
+                    address: item.addressInput
+                }))}
+                onOpenChange={handleApartmentSheetOpenChange}
+                onSaveApartment={handleSaveApartment}
+            />
         </ErrorBoundary>
     )
 }

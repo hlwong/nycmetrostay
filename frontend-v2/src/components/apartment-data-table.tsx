@@ -19,6 +19,7 @@ import {
     useReactTable
 } from "@tanstack/react-table"
 import { Columns } from "lucide-react"
+import type React from "react"
 import { useMemo, useState } from "react"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
