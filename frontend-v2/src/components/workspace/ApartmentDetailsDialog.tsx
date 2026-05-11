@@ -1,4 +1,9 @@
-import { ArrowSquareOut, Compass, MapPin, Trash } from "@phosphor-icons/react"
+import {
+    ArrowSquareOutIcon,
+    CompassIcon,
+    MapPinIcon,
+    TrashIcon
+} from "@phosphor-icons/react"
 import { useState } from "react"
 import { toast } from "sonner"
 import { softDeleteApartment } from "@/api/client"
@@ -389,7 +394,7 @@ export function ApartmentDetailsDialog({
                                                         )
                                                     }}
                                                 >
-                                                    <ArrowSquareOut className="mr-1.5 size-3.5" />
+                                                    <ArrowSquareOutIcon className="mr-1.5 size-3.5" />
                                                     View listing
                                                 </Button>
                                             )}
@@ -409,7 +414,7 @@ export function ApartmentDetailsDialog({
                                                         )
                                                 }}
                                             >
-                                                <MapPin className="mr-1.5 size-3.5" />
+                                                <MapPinIcon className="mr-1.5 size-3.5" />
                                                 Open in Google Maps
                                             </Button>
                                             <Button
@@ -433,7 +438,7 @@ export function ApartmentDetailsDialog({
                                                         )
                                                 }}
                                             >
-                                                <Compass className="mr-1.5 size-3.5" />
+                                                <CompassIcon className="mr-1.5 size-3.5" />
                                                 Commute in Google Maps
                                             </Button>
                                         </div>
@@ -451,7 +456,7 @@ export function ApartmentDetailsDialog({
                             size="sm"
                             onClick={() => setDeleteConfirmOpen(true)}
                         >
-                            <Trash className="mr-1.5 size-3.5" />
+                            <TrashIcon className="mr-1.5 size-3.5" />
                             Delete apartment
                         </Button>
                         <div className="flex items-center gap-3">
