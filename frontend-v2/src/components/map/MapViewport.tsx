@@ -191,7 +191,7 @@ function POICircleMarker({
                         style={{ backgroundColor: color }}
                     />
                     {showLabel && (
-                        <span className="max-w-[100px] truncate whitespace-nowrap font-medium text-[10px] text-foreground/80">
+                        <span className="max-w-25 truncate whitespace-nowrap font-medium text-[10px] text-foreground/80">
                             {poi.name}
                         </span>
                     )}
@@ -199,7 +199,7 @@ function POICircleMarker({
             }
         >
             <MapPopup>
-                <div className="min-w-[140px] space-y-1.5">
+                <div className="min-w-35 space-y-1.5">
                     <div className="flex items-center gap-1.5">
                         <div
                             className="size-2.5 shrink-0 rounded-full"
@@ -844,7 +844,6 @@ export function MapViewport({
 
                         {poiLayerGroups && (
                             <MapLayers
-                                key={activeLayerGroupNames.join(",")}
                                 defaultTileLayer="OSM"
                                 defaultLayerGroups={activeLayerGroupNames}
                             >

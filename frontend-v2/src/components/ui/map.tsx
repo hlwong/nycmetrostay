@@ -401,7 +401,7 @@ function MapLayers({
             setSelectedTileLayer(validDefaultValue)
         }
 
-        // Error: Invalid defaultActiveLayerGroups
+        // Warn on mismatched defaultLayerGroups (non-fatal — children register async)
         if (
             defaultLayerGroups.length > 0 &&
             layerGroups.length > 0 &&
@@ -409,8 +409,11 @@ function MapLayers({
                 name => !layerGroups.some(group => group.name === name)
             )
         ) {
-            throw new Error(
-                `Invalid defaultLayerGroups value provided to MapLayers. All names must match a MapLayerGroup's name prop.`
+            // biome-ignore lint/suspicious/noConsole: non-fatal diagnostic for async registration race
+            console.warn(
+                `MapLayers: defaultLayerGroups contains names not matching any MapLayerGroup child. ` +
+                    `Expected: [${defaultLayerGroups.join(", ")}], Registered: [${layerGroups.map(g => g.name).join(", ")}]. ` +
+                    `This is typically a timing issue during React reconciliation and resolves on next render.`
             )
         }
     }, [
