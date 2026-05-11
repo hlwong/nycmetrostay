@@ -12,6 +12,8 @@ import {
     getDefaultScoring,
     loadApartments,
     loadScoringWithFallback,
+    pollForCompletion,
+    refreshApartment,
     refreshBatch,
     saveApartmentWithResult,
     saveScoring
@@ -131,11 +133,88 @@ describe("fetchMapData", () => {
 // --- refreshBatch ---
 
 describe("refreshBatch", () => {
-    it("sends POST with apartment IDs via MSW", async () => {
+    it("sends POST and returns accepted via MSW", async () => {
         const domains: RefreshDomain[] = ["vendor"]
         const result = await refreshBatch([1, 2], domains)
-        expect(Array.isArray(result)).toBe(true)
-        expect(result[0].id).toBe(1)
+        expect(result.accepted).toBe(true)
+    })
+})
+
+// --- refreshApartment ---
+
+describe("refreshApartment", () => {
+    it("returns accepted on 202", async () => {
+        const result = await refreshApartment(1, ["vendor"])
+        expect(result.accepted).toBe(true)
+        expect(result.conflict).toBeUndefined()
+    })
+
+    it("returns conflict on 409", async () => {
+        server.use(
+            http.post(
+                "http://localhost:8000/api/apartments/:id/refresh",
+                () => {
+                    return HttpResponse.json(
+                        { data: { accepted: false, conflict: true } },
+                        { status: 409 }
+                    )
+                }
+            )
+        )
+        const result = await refreshApartment(1, ["vendor"])
+        expect(result.accepted).toBe(false)
+        expect(result.conflict).toBe(true)
+    })
+})
+
+// --- pollForCompletion ---
+
+describe("pollForCompletion", () => {
+    it("returns completed when status endpoint returns completed", async () => {
+        server.use(
+            http.get("http://localhost:8000/api/apartments/:id/status", () => {
+                return HttpResponse.json({
+                    data: { id: 1, refresh_status: "completed" }
+                })
+            })
+        )
+        const result = await pollForCompletion(1, 10000)
+        expect(result.status).toBe("completed")
+    })
+
+    it("returns failed when status endpoint returns failed", async () => {
+        server.use(
+            http.get("http://localhost:8000/api/apartments/:id/status", () => {
+                return HttpResponse.json({
+                    data: { id: 1, refresh_status: "failed" }
+                })
+            })
+        )
+        const result = await pollForCompletion(1, 10000)
+        expect(result.status).toBe("failed")
+    })
+
+    it("returns timeout after deadline with final check showing pending", async () => {
+        let callCount = 0
+        server.use(
+            http.get("http://localhost:8000/api/apartments/:id/status", () => {
+                callCount++
+                return HttpResponse.json({
+                    data: { id: 1, refresh_status: "pending" }
+                })
+            })
+        )
+        // Short timeout for test
+        const result = await pollForCompletion(1, 100)
+        expect(result.status).toBe("timeout")
+        expect(callCount).toBeGreaterThanOrEqual(1)
+    })
+
+    it("returns aborted when signal is already aborted", async () => {
+        const controller = new AbortController()
+        controller.abort()
+        const result = await pollForCompletion(1, 10000, controller.signal)
+        expect(result.status).toBe("aborted")
     })
 })
 

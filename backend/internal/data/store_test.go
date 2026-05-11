@@ -3,6 +3,7 @@ package data
 import (
 	"encoding/json"
 	"fmt"
+	"os"
 	"path/filepath"
 	"reflect"
 	"testing"
@@ -967,5 +968,128 @@ func TestClose(t *testing.T) {
 	store := newTestStore(t)
 	if err := store.Close(); err != nil {
 		t.Fatalf("close: %v", err)
+	}
+}
+
+// ── Async Refresh Polling Tests ──
+
+func TestWALModeEnabled(t *testing.T) {
+	store, path := newTestStoreWithPath(t)
+
+	// Check journal mode via direct query
+	row := store.db.QueryRowContext(t.Context(), `PRAGMA journal_mode`)
+	var mode string
+	if err := row.Scan(&mode); err != nil {
+		t.Fatalf("query journal_mode: %v", err)
+	}
+	if mode != "wal" {
+		t.Fatalf("expected journal_mode=wal, got %q", mode)
+	}
+
+	// Check busy_timeout
+	row = store.db.QueryRowContext(t.Context(), `PRAGMA busy_timeout`)
+	var timeout int
+	if err := row.Scan(&timeout); err != nil {
+		t.Fatalf("query busy_timeout: %v", err)
+	}
+	if timeout != 5000 {
+		t.Fatalf("expected busy_timeout=5000, got %d", timeout)
+	}
+
+	// Verify file exists
+	if _, statErr := os.Stat(path); statErr != nil {
+		t.Fatalf("stat db path: %v", statErr)
+	}
+}
+
+func TestColumnMigrationRefreshStatus(t *testing.T) {
+	store := newTestStore(t)
+
+	// Verify the column exists after Open
+	rows, err := store.db.QueryContext(t.Context(), `select refresh_status from apartments limit 0`)
+	if err != nil {
+		t.Fatalf("select refresh_status: %v", err)
+	}
+	rows.Close()
+
+	// Create an apartment and check default
+	apt := seedMinimalApartment()
+	id, err := store.CreateApartment(t.Context(), apt)
+	if err != nil {
+		t.Fatalf("create apartment: %v", err)
+	}
+
+	got, err := store.GetApartment(t.Context(), id)
+	if err != nil {
+		t.Fatalf("get apartment: %v", err)
+	}
+	if got.RefreshStatus != models.RefreshIdle {
+		t.Fatalf("expected RefreshStatus=idle, got %q", got.RefreshStatus)
+	}
+}
+
+func TestResetStalePending(t *testing.T) {
+	store := newTestStore(t)
+
+	// Insert an apartment with pending status directly
+	_, err := store.db.ExecContext(t.Context(), `INSERT INTO apartments (
+		address_input, rent, bedrooms, bathrooms, square_feet,
+		elevator, laundry, doorman, live_in_super, dishwasher,
+		latitude, longitude, workflow_status, refresh_status
+	) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		"Pending Apt", 3000, 2, 1, 800,
+		"yes", "in_building", "unknown", "unknown", "no",
+		40.7, -73.9, "new", "pending")
+	if err != nil {
+		t.Fatalf("insert pending apartment: %v", err)
+	}
+
+	// Reset should clear it
+	if err := store.ResetStalePending(t.Context()); err != nil {
+		t.Fatalf("ResetStalePending: %v", err)
+	}
+
+	// Verify it's now idle
+	row := store.db.QueryRowContext(t.Context(), `select refresh_status from apartments where address_input = ?`, "Pending Apt")
+	var status string
+	if err := row.Scan(&status); err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	if status != string(models.RefreshIdle) {
+		t.Fatalf("expected status=idle after reset, got %q", status)
+	}
+}
+
+func TestSetRefreshStatus(t *testing.T) {
+	store := newTestStore(t)
+
+	apt := seedMinimalApartment()
+	id, err := store.CreateApartment(t.Context(), apt)
+	if err != nil {
+		t.Fatalf("create apartment: %v", err)
+	}
+
+	if err := store.SetRefreshStatus(t.Context(), id, models.RefreshPending); err != nil {
+		t.Fatalf("SetRefreshStatus pending: %v", err)
+	}
+
+	got, err := store.GetApartment(t.Context(), id)
+	if err != nil {
+		t.Fatalf("get apartment: %v", err)
+	}
+	if got.RefreshStatus != models.RefreshPending {
+		t.Fatalf("expected RefreshStatus=pending, got %q", got.RefreshStatus)
+	}
+
+	if err := store.SetRefreshStatus(t.Context(), id, models.RefreshCompleted); err != nil {
+		t.Fatalf("SetRefreshStatus completed: %v", err)
+	}
+
+	got, err = store.GetApartment(t.Context(), id)
+	if err != nil {
+		t.Fatalf("get apartment: %v", err)
+	}
+	if got.RefreshStatus != models.RefreshCompleted {
+		t.Fatalf("expected RefreshStatus=completed, got %q", got.RefreshStatus)
 	}
 }

@@ -40,6 +40,15 @@ const (
 	RefreshMapData RefreshDomain = "map_data"
 )
 
+type RefreshStatus string
+
+const (
+	RefreshIdle      RefreshStatus = "idle"
+	RefreshPending   RefreshStatus = "pending"
+	RefreshCompleted RefreshStatus = "completed"
+	RefreshFailed    RefreshStatus = "failed"
+)
+
 type Importance string
 
 const (
@@ -115,14 +124,15 @@ type Apartment struct {
 	ReviewAdjustment   *int          `json:"reviewAdjustment"`
 	FinalDecisionScore *int          `json:"finalDecisionScore"`
 
-	VendorRefreshedAt     *time.Time `json:"vendorRefreshedAt"`
-	GeocodedAt            *time.Time `json:"geocodedAt"`
-	CommuteRefreshedAt    *time.Time `json:"commuteRefreshedAt"`
-	SubwayRefreshedAt     *time.Time `json:"subwayRefreshedAt"`
-	POIScoringRefreshedAt *time.Time `json:"poiScoringRefreshedAt"`
-	POIDisplayRefreshedAt *time.Time `json:"poiDisplayRefreshedAt"`
-	POIRefreshedAt        *time.Time `json:"poiRefreshedAt"`
-	ReviewedAt            *time.Time `json:"reviewedAt"`
+	VendorRefreshedAt     *time.Time    `json:"vendorRefreshedAt"`
+	GeocodedAt            *time.Time    `json:"geocodedAt"`
+	CommuteRefreshedAt    *time.Time    `json:"commuteRefreshedAt"`
+	SubwayRefreshedAt     *time.Time    `json:"subwayRefreshedAt"`
+	POIScoringRefreshedAt *time.Time    `json:"poiScoringRefreshedAt"`
+	POIDisplayRefreshedAt *time.Time    `json:"poiDisplayRefreshedAt"`
+	POIRefreshedAt        *time.Time    `json:"poiRefreshedAt"`
+	ReviewedAt            *time.Time    `json:"reviewedAt"`
+	RefreshStatus         RefreshStatus `json:"refreshStatus"`
 
 	Computed ComputedBreakdown `json:"computed"`
 }

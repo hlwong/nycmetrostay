@@ -9,10 +9,10 @@ import {
 import { toast } from "sonner"
 import { sendTelemetry } from "@/api/client"
 import { ApartmentDataTable } from "@/components/apartment-data-table"
-import { QuickFilterBar } from "@/components/QuickFilterBar"
 import { AppSidebar } from "@/components/app-sidebar"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
 import { MapViewport } from "@/components/map/MapViewport"
+import { QuickFilterBar } from "@/components/QuickFilterBar"
 import { SiteHeader } from "@/components/site-header"
 import { Button } from "@/components/ui/button"
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
@@ -717,6 +717,7 @@ function App() {
                         }))}
                         onOpenChange={handleApartmentSheetOpenChange}
                         onSaveApartment={handleSaveApartment}
+                        onRefreshComplete={() => workspace.actions.refresh()}
                     />
                 </SidebarInset>
             </SidebarProvider>

@@ -735,31 +735,33 @@ export const handlers = [
         }
     ),
 
-    // POST /api/apartments/refresh — batch refresh
-    http.post(
-        "http://localhost:8000/api/apartments/refresh",
-        async ({ request }) => {
-            const body = (await request.json()) as { apartmentIds: number[] }
-            const results = (body.apartmentIds ?? []).map(id => {
-                const apt = seedApartments.find(a => a.id === id)
-                return {
-                    id,
-                    success: apt != null,
-                    apartment: apt ?? null,
-                    error: apt == null ? "not found" : undefined
-                }
-            })
-            return HttpResponse.json({ data: results })
-        }
-    ),
+    // POST /api/apartments/refresh — batch refresh (now returns 202)
+    http.post("http://localhost:8000/api/apartments/refresh", async () => {
+        return HttpResponse.json({ data: { accepted: true } }, { status: 202 })
+    }),
 
-    // POST /api/apartments/:id/refresh — single refresh
+    // POST /api/apartments/:id/refresh — single refresh (returns 202 or 409)
     http.post(
         "http://localhost:8000/api/apartments/:id/refresh",
         ({ params }) => {
             const apt = seedApartments.find(a => String(a.id) === params.id)
             if (!apt) return new HttpResponse(null, { status: 404 })
-            return HttpResponse.json({ data: apt })
+            return HttpResponse.json(
+                { data: { accepted: true } },
+                { status: 202 }
+            )
+        }
+    ),
+
+    // GET /api/apartments/:id/status — lightweight polling endpoint
+    http.get(
+        "http://localhost:8000/api/apartments/:id/status",
+        ({ params }) => {
+            const apt = seedApartments.find(a => String(a.id) === params.id)
+            if (!apt) return new HttpResponse(null, { status: 404 })
+            return HttpResponse.json({
+                data: { id: apt.id, refresh_status: "idle" }
+            })
         }
     ),
 

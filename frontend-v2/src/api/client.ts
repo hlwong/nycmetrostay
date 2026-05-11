@@ -14,7 +14,6 @@ import type {
     ApartmentUpdateRequest,
     MapDataResponse,
     RefreshRequest,
-    RefreshResultItem,
     ReviewUpdateRequest,
     Scoring,
     WorkflowStatus
@@ -153,13 +152,30 @@ export async function refreshApartment(
     id: number,
     domains: RefreshRequest["domains"],
     signal?: AbortSignal
-): Promise<Apartment> {
-    return fetchJSON<Apartment>(`${BASE_URL}/api/apartments/${id}/refresh`, {
+): Promise<{ accepted: boolean; conflict?: boolean }> {
+    const url = `${BASE_URL}/api/apartments/${id}/refresh`
+    const response = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ domains }),
         signal
     })
+
+    if (response.status === 409) {
+        return { accepted: false, conflict: true }
+    }
+
+    if (!response.ok) {
+        let bodyText: string | undefined
+        try {
+            bodyText = await response.text()
+        } catch {
+            /* empty */
+        }
+        classifyFetchError(response, bodyText)
+    }
+
+    return { accepted: true }
 }
 
 /** Refresh derived data for multiple apartments in batch. */
@@ -167,21 +183,89 @@ export async function refreshBatch(
     ids: number[],
     domains: RefreshRequest["domains"],
     signal?: AbortSignal
-): Promise<RefreshResultItem[]> {
-    return fetchJSON<RefreshResultItem[]>(
-        `${BASE_URL}/api/apartments/refresh`,
-        {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ apartmentIds: ids, domains }),
-            signal
+): Promise<{ accepted: boolean }> {
+    const response = await fetch(`${BASE_URL}/api/apartments/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ apartmentIds: ids, domains }),
+        signal
+    })
+
+    if (!response.ok) {
+        let bodyText: string | undefined
+        try {
+            bodyText = await response.text()
+        } catch {
+            /* empty */
         }
-    )
+        classifyFetchError(response, bodyText)
+    }
+
+    return { accepted: true }
 }
 
-// =============================================================================
-// Map data endpoint
-// =============================================================================
+const POLL_INTERVAL_MS = 2000
+
+export interface PollResult {
+    status: "completed" | "failed" | "timeout" | "aborted"
+}
+
+/**
+ * Poll GET /api/apartments/{id}/status every 2s until refresh is no longer pending.
+ * Accepts an AbortSignal for component lifecycle cleanup.
+ */
+export async function pollForCompletion(
+    apartmentId: number,
+    timeoutMs = 60000,
+    signal?: AbortSignal
+): Promise<PollResult> {
+    const deadline = Date.now() + timeoutMs
+
+    while (Date.now() < deadline) {
+        if (signal?.aborted) {
+            return { status: "aborted" }
+        }
+
+        try {
+            const data = await fetchJSON<{
+                id: number
+                refresh_status: string
+            }>(`${BASE_URL}/api/apartments/${apartmentId}/status`, { signal })
+
+            if (data.refresh_status === "completed") {
+                return { status: "completed" }
+            }
+            if (data.refresh_status === "failed") {
+                return { status: "failed" }
+            }
+        } catch (error) {
+            if (error instanceof DOMException && error.name === "AbortError") {
+                return { status: "aborted" }
+            }
+            // Network errors during polling are transient — continue
+        }
+
+        await new Promise(resolve => setTimeout(resolve, POLL_INTERVAL_MS))
+    }
+
+    // Timeout: one final status check to distinguish failed from still pending
+    try {
+        const data = await fetchJSON<{
+            id: number
+            refresh_status: string
+        }>(`${BASE_URL}/api/apartments/${apartmentId}/status`, { signal })
+
+        if (data.refresh_status === "failed") {
+            return { status: "failed" }
+        }
+    } catch {
+        // Final check failed — treat as timeout
+    }
+
+    return { status: "timeout" }
+}
+
+export { POLL_INTERVAL_MS }
 
 /** Fetch map viewport data (POI points + route polylines for visible apartments). */
 export async function fetchMapData(

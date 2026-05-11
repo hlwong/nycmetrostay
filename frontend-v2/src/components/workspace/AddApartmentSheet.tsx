@@ -1,7 +1,7 @@
 import { ArrowCounterClockwise, XIcon } from "@phosphor-icons/react"
-import { useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import { toast } from "sonner"
-import { refreshApartment } from "@/api/client"
+import { pollForCompletion, refreshApartment } from "@/api/client"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -58,6 +58,7 @@ type AddApartmentSheetProps = {
     existingAddresses: Array<{ id: number; address: string }>
     onOpenChange: (open: boolean) => void
     onSaveApartment: (apartment: ApartmentInput) => void
+    onRefreshComplete?: () => void
 }
 
 const blankDraft: ApartmentDraft = {
@@ -346,11 +347,20 @@ function ApartmentEditorForm(props: AddApartmentSheetProps) {
         apartment,
         existingAddresses,
         onOpenChange,
-        onSaveApartment
+        onSaveApartment,
+        onRefreshComplete
     } = props
     const [draft, setDraft] = useState<ApartmentDraft>(() =>
         draftFromApartment(apartment, mode)
     )
+
+    const abortRef = useRef<AbortController | null>(null)
+
+    useEffect(() => {
+        return () => {
+            abortRef.current?.abort()
+        }
+    }, [])
 
     const duplicateAddress = useMemo(() => {
         const normalizedAddress = draft.addressInput.trim().toLowerCase()
@@ -366,20 +376,61 @@ function ApartmentEditorForm(props: AddApartmentSheetProps) {
 
     async function handleRefresh() {
         if (!apartment?.id) return
+
+        // Cancel any in-flight polling
+        abortRef.current?.abort()
+        const controller = new AbortController()
+        abortRef.current = controller
+
         setRefreshing(true)
+        toast.loading("Refreshing…")
+
         try {
-            await refreshApartment(apartment.id, [
-                "vendor",
-                "geocode",
-                "commute",
-                "subway",
-                "poi"
-            ])
-            toast.success("Apartment refreshed")
-        } catch {
-            toast.error("Refresh failed")
+            const result = await refreshApartment(
+                apartment.id,
+                ["vendor", "geocode", "commute", "subway", "poi"],
+                controller.signal
+            )
+
+            if (result.conflict) {
+                toast.dismiss()
+                toast.error("Already refreshing — please wait")
+                setRefreshing(false)
+                return
+            }
+
+            // Optimistically show loading state
+            const pollResult = await pollForCompletion(
+                apartment.id,
+                60000,
+                controller.signal
+            )
+
+            toast.dismiss()
+
+            if (pollResult.status === "completed") {
+                toast.success("Apartment refreshed")
+                onRefreshComplete?.()
+            } else if (pollResult.status === "failed") {
+                toast.error("Refresh failed")
+            } else if (pollResult.status === "timeout") {
+                toast.warning(
+                    "Refresh taking longer than expected — data will update when ready"
+                )
+            }
+            // "aborted" means component unmounted — silent
+        } catch (error) {
+            toast.dismiss()
+            if (error instanceof DOMException && error.name === "AbortError") {
+                // Silent — component unmounted
+            } else {
+                toast.error("Refresh failed")
+            }
         } finally {
             setRefreshing(false)
+            if (abortRef.current === controller) {
+                abortRef.current = null
+            }
         }
     }
 

@@ -504,3 +504,174 @@ func mustJSONServer(v any) string {
 	b, _ := json.Marshal(v)
 	return string(b)
 }
+
+// ── Async Refresh Polling Tests ──
+
+func TestRefreshReturns202Accepted(t *testing.T) {
+	server := newTestServer(t)
+
+	// Create an apartment first
+	createBody := bytes.NewBufferString(`{"addressInput":"123 Test St, Brooklyn, NY"}`)
+	createReq := httptest.NewRequest(http.MethodPost, "/api/apartments", createBody)
+	createRec := httptest.NewRecorder()
+	server.handleCreateApartment(createRec, createReq)
+	if createRec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d", createRec.Code)
+	}
+	var createResp struct {
+		Data models.Apartment `json:"data"`
+	}
+	if err := json.Unmarshal(createRec.Body.Bytes(), &createResp); err != nil {
+		t.Fatalf("decode create: %v", err)
+	}
+
+	// Now refresh
+	reqBody := bytes.NewBufferString(`{"domains":["geocode"]}`)
+	req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/apartments/%d/refresh", createResp.Data.ID), reqBody)
+	req.SetPathValue("id", fmt.Sprintf("%d", createResp.Data.ID))
+	rec := httptest.NewRecorder()
+	server.handleRefreshApartment(rec, req)
+
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("expected 202, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	var resp struct {
+		Data map[string]bool `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !resp.Data["accepted"] {
+		t.Fatal("expected accepted: true")
+	}
+
+	// Status should be pending immediately after 202
+	apt, err := server.store.GetApartment(t.Context(), createResp.Data.ID)
+	if err != nil {
+		t.Fatalf("get apartment: %v", err)
+	}
+	if apt.RefreshStatus != models.RefreshPending {
+		t.Fatalf("expected RefreshStatus=pending, got %q", apt.RefreshStatus)
+	}
+}
+
+func TestRefreshDuplicateReturns409Conflict(t *testing.T) {
+	server := newTestServer(t)
+
+	createBody := bytes.NewBufferString(`{"addressInput":"123 Test St, Brooklyn, NY"}`)
+	createReq := httptest.NewRequest(http.MethodPost, "/api/apartments", createBody)
+	createRec := httptest.NewRecorder()
+	server.handleCreateApartment(createRec, createReq)
+	if createRec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d", createRec.Code)
+	}
+	var createResp struct {
+		Data models.Apartment `json:"data"`
+	}
+	if err := json.Unmarshal(createRec.Body.Bytes(), &createResp); err != nil {
+		t.Fatalf("decode create: %v", err)
+	}
+
+	// Set to pending manually
+	if err := server.store.SetRefreshStatus(t.Context(), createResp.Data.ID, models.RefreshPending); err != nil {
+		t.Fatalf("set pending: %v", err)
+	}
+
+	// Try to refresh — should get 409
+	reqBody := bytes.NewBufferString(`{"domains":["geocode"]}`)
+	req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/apartments/%d/refresh", createResp.Data.ID), reqBody)
+	req.SetPathValue("id", fmt.Sprintf("%d", createResp.Data.ID))
+	rec := httptest.NewRecorder()
+	server.handleRefreshApartment(rec, req)
+
+	if rec.Code != http.StatusConflict {
+		t.Fatalf("expected 409, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	var resp struct {
+		Data map[string]bool `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !resp.Data["conflict"] {
+		t.Fatal("expected conflict: true")
+	}
+}
+
+func TestApartmentStatusEndpoint(t *testing.T) {
+	server := newTestServer(t)
+
+	createBody := bytes.NewBufferString(`{"addressInput":"123 Test St, Brooklyn, NY"}`)
+	createReq := httptest.NewRequest(http.MethodPost, "/api/apartments", createBody)
+	createRec := httptest.NewRecorder()
+	server.handleCreateApartment(createRec, createReq)
+	if createRec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d", createRec.Code)
+	}
+	var createResp struct {
+		Data models.Apartment `json:"data"`
+	}
+	if err := json.Unmarshal(createRec.Body.Bytes(), &createResp); err != nil {
+		t.Fatalf("decode create: %v", err)
+	}
+
+	// Hit the status endpoint
+	req := httptest.NewRequest(http.MethodGet, fmt.Sprintf("/api/apartments/%d/status", createResp.Data.ID), nil)
+	req.SetPathValue("id", fmt.Sprintf("%d", createResp.Data.ID))
+	rec := httptest.NewRecorder()
+	server.handleApartmentStatus(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d", rec.Code)
+	}
+
+	var resp struct {
+		Data map[string]any `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if resp.Data["refresh_status"] != string(models.RefreshIdle) {
+		t.Fatalf("expected refresh_status=idle, got %v", resp.Data["refresh_status"])
+	}
+	if resp.Data["id"] == nil {
+		t.Fatal("expected id in response")
+	}
+}
+
+func TestBatchRefreshReturns202Accepted(t *testing.T) {
+	server := newTestServer(t)
+
+	// Create two apartments
+	for _, addr := range []string{"456 Test St", "789 Test St"} {
+		createBody := bytes.NewBufferString(fmt.Sprintf(`{"addressInput":"%s"}`, addr))
+		createReq := httptest.NewRequest(http.MethodPost, "/api/apartments", createBody)
+		createRec := httptest.NewRecorder()
+		server.handleCreateApartment(createRec, createReq)
+		if createRec.Code != http.StatusCreated {
+			t.Fatalf("expected 201 for %s, got %d", addr, createRec.Code)
+		}
+	}
+
+	// Batch refresh
+	reqBody := bytes.NewBufferString(`{"apartmentIds":[1,2],"domains":["vendor"]}`)
+	req := httptest.NewRequest(http.MethodPost, "/api/apartments/refresh", reqBody)
+	rec := httptest.NewRecorder()
+	server.handleRefreshBatch(rec, req)
+
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("expected 202, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	var resp struct {
+		Data map[string]bool `json:"data"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &resp); err != nil {
+		t.Fatalf("decode response: %v", err)
+	}
+	if !resp.Data["accepted"] {
+		t.Fatal("expected accepted: true")
+	}
+}

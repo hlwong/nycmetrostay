@@ -66,6 +66,11 @@ func Open(path string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
+	db.SetMaxOpenConns(1)
+	_, err = db.Exec(`PRAGMA journal_mode=WAL; PRAGMA busy_timeout=5000; PRAGMA foreign_keys=ON;`)
+	if err != nil {
+		return nil, err
+	}
 	store := &Store{db: db}
 	if err = store.migrate(context.Background()); err != nil {
 		return nil, err
@@ -130,7 +135,8 @@ func (s *Store) migrate(ctx context.Context) error {
 			commute_refreshed_at text,
 			subway_refreshed_at text,
 			poi_refreshed_at text,
-			reviewed_at text
+			reviewed_at text,
+			refresh_status text not null default 'idle'
 		);`,
 		`create table if not exists scoring (
 			id integer primary key check (id = 1),
@@ -194,7 +200,14 @@ func (s *Store) migrate(ctx context.Context) error {
 			return err
 		}
 	}
-	return nil
+	// Add refresh_status column (async refresh polling)
+	if execErr := s.execIfMissingColumn(ctx, "apartments", `alter table apartments add column refresh_status text not null default 'idle'`); execErr != nil {
+		err = execErr
+		return err
+	}
+	// SQLite DEFAULT only applies to new rows; existing rows get NULL
+	_, err = s.db.ExecContext(ctx, `update apartments set refresh_status = 'idle' where refresh_status is null`)
+	return err
 }
 
 func (s *Store) execIfMissingColumn(ctx context.Context, tableName, stmt string) error {
@@ -334,8 +347,8 @@ func (s *Store) CreateApartment(ctx context.Context, apartment *models.Apartment
 		workflow_status, positive_tags_json, warning_tags_json, short_note, detailed_note,
 		layout_space_rating, building_common_rating, street_noise_rating, value_after_seeing_rating,
 		must_have_state, confidence, search_fit_score, location_fit, apartment_spec_fit, review_adjustment, final_decision_score,
-		vendor_refreshed_at, geocoded_at, commute_refreshed_at, subway_refreshed_at, poi_scoring_refreshed_at, poi_display_refreshed_at, poi_refreshed_at, reviewed_at
-	) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		vendor_refreshed_at, geocoded_at, commute_refreshed_at, subway_refreshed_at, poi_scoring_refreshed_at, poi_display_refreshed_at, poi_refreshed_at, reviewed_at, refresh_status
+	) values (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
 		apartment.AddressInput, apartment.AddressNormalized, apartment.ListingURL, apartment.SourceName, apartment.SourceListingID,
 		apartment.Rent, apartment.Bedrooms, apartment.Bathrooms, apartment.SquareFeet,
 		apartment.Elevator, apartment.Laundry, apartment.Doorman, apartment.LiveInSuper, apartment.Dishwasher,
@@ -345,7 +358,7 @@ func (s *Store) CreateApartment(ctx context.Context, apartment *models.Apartment
 		apartment.WorkflowStatus, string(positive), string(warnings), apartment.ShortNote, apartment.DetailedNote,
 		apartment.LayoutSpaceRating, apartment.BuildingCommonRating, apartment.StreetNoiseRating, apartment.ValueAfterSeeingRating,
 		apartment.MustHaveState, apartment.Confidence, apartment.SearchFitScore, apartment.LocationFit, apartment.ApartmentSpecFit, intPointerValue(apartment.ReviewAdjustment), intPointerValue(apartment.FinalDecisionScore),
-		timeValue(apartment.VendorRefreshedAt), timeValue(apartment.GeocodedAt), timeValue(apartment.CommuteRefreshedAt), timeValue(apartment.SubwayRefreshedAt), timeValue(apartment.POIScoringRefreshedAt), timeValue(apartment.POIDisplayRefreshedAt), timeValue(apartment.POIRefreshedAt), timeValue(apartment.ReviewedAt))
+		timeValue(apartment.VendorRefreshedAt), timeValue(apartment.GeocodedAt), timeValue(apartment.CommuteRefreshedAt), timeValue(apartment.SubwayRefreshedAt), timeValue(apartment.POIScoringRefreshedAt), timeValue(apartment.POIDisplayRefreshedAt), timeValue(apartment.POIRefreshedAt), timeValue(apartment.ReviewedAt), apartment.RefreshStatus)
 	if err != nil {
 		return 0, err
 	}
@@ -367,7 +380,7 @@ func (s *Store) SaveApartment(ctx context.Context, apartment *models.Apartment) 
 		workflow_status=?, positive_tags_json=?, warning_tags_json=?, short_note=?, detailed_note=?,
 		layout_space_rating=?, building_common_rating=?, street_noise_rating=?, value_after_seeing_rating=?,
 		must_have_state=?, confidence=?, search_fit_score=?, location_fit=?, apartment_spec_fit=?, review_adjustment=?, final_decision_score=?,
-		vendor_refreshed_at=?, geocoded_at=?, commute_refreshed_at=?, subway_refreshed_at=?, poi_scoring_refreshed_at=?, poi_display_refreshed_at=?, poi_refreshed_at=?, reviewed_at=?, route_polyline=?
+		vendor_refreshed_at=?, geocoded_at=?, commute_refreshed_at=?, subway_refreshed_at=?, poi_scoring_refreshed_at=?, poi_display_refreshed_at=?, poi_refreshed_at=?, reviewed_at=?, route_polyline=?, refresh_status=?
 		where id=?`,
 		apartment.AddressInput, apartment.AddressNormalized, apartment.ListingURL, apartment.SourceName, apartment.SourceListingID,
 		apartment.Rent, apartment.Bedrooms, apartment.Bathrooms, apartment.SquareFeet,
@@ -377,8 +390,40 @@ func (s *Store) SaveApartment(ctx context.Context, apartment *models.Apartment) 
 		apartment.WorkflowStatus, string(positive), string(warnings), apartment.ShortNote, apartment.DetailedNote,
 		apartment.LayoutSpaceRating, apartment.BuildingCommonRating, apartment.StreetNoiseRating, apartment.ValueAfterSeeingRating,
 		apartment.MustHaveState, apartment.Confidence, apartment.SearchFitScore, apartment.LocationFit, apartment.ApartmentSpecFit, intPointerValue(apartment.ReviewAdjustment), intPointerValue(apartment.FinalDecisionScore),
-		timeValue(apartment.VendorRefreshedAt), timeValue(apartment.GeocodedAt), timeValue(apartment.CommuteRefreshedAt), timeValue(apartment.SubwayRefreshedAt), timeValue(apartment.POIScoringRefreshedAt), timeValue(apartment.POIDisplayRefreshedAt), timeValue(apartment.POIRefreshedAt), timeValue(apartment.ReviewedAt), nullableStringValue(apartment.RoutePolylineJSON), apartment.ID)
+		timeValue(apartment.VendorRefreshedAt), timeValue(apartment.GeocodedAt), timeValue(apartment.CommuteRefreshedAt), timeValue(apartment.SubwayRefreshedAt), timeValue(apartment.POIScoringRefreshedAt), timeValue(apartment.POIDisplayRefreshedAt), timeValue(apartment.POIRefreshedAt), timeValue(apartment.ReviewedAt), nullableStringValue(apartment.RoutePolylineJSON), apartment.RefreshStatus, apartment.ID)
 	return err
+}
+
+func (s *Store) SetRefreshStatus(ctx context.Context, id int64, status models.RefreshStatus) error {
+	start := time.Now()
+	var err error
+	defer func() {
+		observeDB(ctx, "set_refresh_status", start, err)
+	}()
+	_, err = s.db.ExecContext(ctx, `update apartments set refresh_status = ? where id = ?`, status, id)
+	return err
+}
+
+func (s *Store) ResetStalePending(ctx context.Context) error {
+	start := time.Now()
+	var err error
+	defer func() {
+		observeDB(ctx, "reset_stale_pending", start, err)
+	}()
+	res, err := s.db.ExecContext(ctx, `update apartments set refresh_status = ? where refresh_status = ?`, models.RefreshIdle, models.RefreshPending)
+	if err != nil {
+		return err
+	}
+	n, _ := res.RowsAffected()
+	if n > 0 {
+		writeDBLog(dbLogEvent{
+			Level:     "info",
+			Component: "data",
+			Operation: "reset_stale_pending",
+			Error:     fmt.Sprintf("%d stale pending apartments reset to idle", n),
+		})
+	}
+	return nil
 }
 
 func (s *Store) GetApartment(ctx context.Context, id int64) (*models.Apartment, error) {
@@ -394,7 +439,8 @@ func (s *Store) GetApartment(ctx context.Context, id int64) (*models.Apartment, 
 		workflow_status, positive_tags_json, warning_tags_json, short_note, detailed_note,
 		layout_space_rating, building_common_rating, street_noise_rating, value_after_seeing_rating,
 		must_have_state, confidence, search_fit_score, location_fit, apartment_spec_fit, review_adjustment, final_decision_score,
-		vendor_refreshed_at, geocoded_at, commute_refreshed_at, subway_refreshed_at, poi_scoring_refreshed_at, poi_display_refreshed_at, poi_refreshed_at, reviewed_at
+		vendor_refreshed_at, geocoded_at, commute_refreshed_at, subway_refreshed_at, poi_scoring_refreshed_at, poi_display_refreshed_at, poi_refreshed_at, reviewed_at,
+		coalesce(refresh_status,'idle')
 		from apartments where id=?`, id)
 	apartment, err := scanApartment(row)
 	if err != nil {
@@ -419,7 +465,8 @@ func (s *Store) ListApartments(ctx context.Context) ([]models.Apartment, error) 
 		workflow_status, positive_tags_json, warning_tags_json, short_note, detailed_note,
 		layout_space_rating, building_common_rating, street_noise_rating, value_after_seeing_rating,
 		must_have_state, confidence, search_fit_score, location_fit, apartment_spec_fit, review_adjustment, final_decision_score,
-		vendor_refreshed_at, geocoded_at, commute_refreshed_at, subway_refreshed_at, poi_scoring_refreshed_at, poi_display_refreshed_at, poi_refreshed_at, reviewed_at
+		vendor_refreshed_at, geocoded_at, commute_refreshed_at, subway_refreshed_at, poi_scoring_refreshed_at, poi_display_refreshed_at, poi_refreshed_at, reviewed_at,
+		coalesce(refresh_status,'idle')
 		from apartments where coalesce(workflow_status,'new') != 'deleted' order by id desc`)
 	if err != nil {
 		return nil, err
@@ -613,6 +660,7 @@ func scanApartment(scanner interface{ Scan(dest ...any) error }) (*models.Apartm
 	var vendorAt, geocodeAt, commuteAt, subwayAt, poiScoringAt, poiDisplayAt, poiAt, reviewedAt sql.NullString
 	var routePolyline sql.NullString
 	var reviewAdjustment, finalDecision int
+	var refreshStatus string
 	err := scanner.Scan(
 		&apartment.ID, &apartment.AddressInput, &apartment.AddressNormalized, &apartment.ListingURL, &apartment.SourceName, &apartment.SourceListingID,
 		&apartment.Rent, &apartment.Bedrooms, &apartment.Bathrooms, &apartment.SquareFeet,
@@ -624,10 +672,14 @@ func scanApartment(scanner interface{ Scan(dest ...any) error }) (*models.Apartm
 		&apartment.WorkflowStatus, &positiveTags, &warningTags, &apartment.ShortNote, &apartment.DetailedNote,
 		&apartment.LayoutSpaceRating, &apartment.BuildingCommonRating, &apartment.StreetNoiseRating, &apartment.ValueAfterSeeingRating,
 		&apartment.MustHaveState, &apartment.Confidence, &apartment.SearchFitScore, &apartment.LocationFit, &apartment.ApartmentSpecFit, &reviewAdjustment, &finalDecision,
-		&vendorAt, &geocodeAt, &commuteAt, &subwayAt, &poiScoringAt, &poiDisplayAt, &poiAt, &reviewedAt,
+		&vendorAt, &geocodeAt, &commuteAt, &subwayAt, &poiScoringAt, &poiDisplayAt, &poiAt, &reviewedAt, &refreshStatus,
 	)
 	if err != nil {
 		return nil, err
+	}
+	apartment.RefreshStatus = models.RefreshStatus(refreshStatus)
+	if apartment.RefreshStatus == "" {
+		apartment.RefreshStatus = models.RefreshIdle
 	}
 	_ = json.Unmarshal([]byte(positiveTags), &apartment.PositiveTags)
 	_ = json.Unmarshal([]byte(warningTags), &apartment.WarningTags)

@@ -108,6 +108,7 @@ export interface Apartment {
     poiDisplayRefreshedAt?: string
     poiRefreshedAt?: string
     reviewedAt?: string
+    refreshStatus?: "idle" | "pending" | "completed" | "failed"
 
     computed: ComputedBreakdown
 }
