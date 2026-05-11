@@ -50,7 +50,7 @@ export function QuickFilterBar({
                 value={sort}
                 onValueChange={value => onSortChange(value as SortFilter)}
             >
-                <SelectTrigger size="sm" className="w-36">
+                <SelectTrigger size="sm" className="min-w-fit">
                     <SelectValue placeholder="Sort" />
                 </SelectTrigger>
                 <SelectContent>
