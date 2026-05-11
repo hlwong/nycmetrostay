@@ -22,9 +22,11 @@ Apartment refresh (POST /api/apartments/{id}/refresh) currently blocks for up to
 ## Capabilities
 
 ### New Capabilities
+
 - `async-apartment-refresh`: Non-blocking apartment refresh with polling-based frontend notification
 
 ### Modified Capabilities
+
 - `frontend-api-layer`: refreshApartment() no longer awaits full response; new `pollForCompletion` helper with AbortSignal support
 
 ## Impact

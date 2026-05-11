@@ -46,9 +46,12 @@ _Alternatives:_
 **Chosen: Check `pragma_table_info` for column existence, then `ALTER TABLE ADD COLUMN` if missing.** Cannot rely on `CREATE TABLE IF NOT EXISTS` — it's a no-op on existing databases. The existing `migrate()` function only creates tables that don't exist.
 
 **Migration pattern:**
+
 ```sql
 SELECT count(*) FROM pragma_table_info('apartments') WHERE name='refresh_status'
--- if 0: ALTER TABLE apartments ADD COLUMN refresh_status TEXT NOT NULL DEFAULT 'idle'
+-- if 0:
+ALTER TABLE apartments ADD COLUMN refresh_status TEXT NOT NULL DEFAULT 'idle';
+UPDATE apartments SET refresh_status = 'idle' WHERE refresh_status IS NULL;
 ```
 
 ### Decision 4: Background goroutine with detached context
@@ -56,6 +59,7 @@ SELECT count(*) FROM pragma_table_info('apartments') WHERE name='refresh_status'
 **Chosen: Single goroutine per refresh, using `context.Background()` with timeout — NOT `r.Context()`.** The request context is cancelled when the handler returns 202. A detached context with 90s timeout ensures the goroutine can complete external API calls independently.
 
 **Execution order (critical):**
+
 1. Validate apartment exists
 2. Set `refresh_status = 'pending'` (must commit before response)
 3. Return HTTP 202
@@ -63,7 +67,7 @@ SELECT count(*) FROM pragma_table_info('apartments') WHERE name='refresh_status'
 
 ### Decision 5: Frontend polling with AbortSignal
 
-**Chosen: Poll `GET /api/apartments/{id}/status` (lightweight, returns only `refresh_status`) every 2s for up to 60s.** The `pollForCompletion` helper accepts an `AbortSignal` tied to component lifecycle — if the component unmounts, polling stops immediately.
+**Chosen: Poll `GET /api/apartments/{id}/status` (lightweight, returns only `refresh_status`) every `POLL_INTERVAL_MS` (2s) for up to 60s.** The `pollForCompletion` helper accepts an `AbortSignal` tied to component lifecycle — if the component unmounts, polling stops immediately.
 
 Before declaring timeout, one final status check distinguishes `failed` (show error toast) from still `pending` (show warning toast).
 
@@ -76,6 +80,8 @@ PRAGMA journal_mode=WAL;
 PRAGMA busy_timeout=5000;
 PRAGMA foreign_keys=ON;
 ```
+
+Plus `db.SetMaxOpenConns(1)` — single writer, concurrent readers, prevents WAL checkpoint races.
 
 **Note:** `modernc.org/sqlite` defaults to delete journal mode (not WAL). The design previously claimed WAL was "already configured" — this was incorrect.
 

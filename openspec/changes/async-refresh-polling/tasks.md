@@ -35,10 +35,10 @@
 - [ ] 5.2 Change `refreshApartment()`: use existing fetchJSON for 202 (envelope-compatible), raw fetch + try/catch for 409
 - [ ] 5.3 Change `refreshBatch()` to return `{ accepted: boolean }` — batch frontend UI out of scope for v1
 - [ ] 5.4 Add `POLL_INTERVAL_MS = 2000` constant and `pollForCompletion(apartmentId, timeoutMs?, signal?)` helper:
-  - Polls `GET /api/apartments/{id}/status` at interval
-  - Accepts `AbortSignal` for component lifecycle cleanup — catches AbortError silently
-  - Returns `{ status: 'completed' | 'failed' | 'timeout' | 'aborted' }`
-  - On timeout: one final request to distinguish `failed` from still `pending`
+    - Polls `GET /api/apartments/{id}/status` at interval
+    - Accepts `AbortSignal` for component lifecycle cleanup — catches AbortError silently
+    - Returns `{ status: 'completed' | 'failed' | 'timeout' | 'aborted' }`
+    - On timeout: one final request to distinguish `failed` from still `pending`
 - [ ] 5.5 Add unit tests for `refreshApartment` 202/409 responses
 - [ ] 5.6 Add unit tests for `pollForCompletion`: success, failure, timeout, AbortSignal cancellation
 
