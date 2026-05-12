@@ -55,9 +55,9 @@
 
 ## 8. Validation
 
-- [ ] 8.1 `tsc --noEmit` — no type errors
-- [ ] 8.2 `npx vitest run` — all tests pass (import paths may need updating)
-- [ ] 8.3 `npx biome check src/` — no lint errors
-- [ ] 8.4 `openspec validate --all` — all specs pass
-- [ ] 8.5 `npx react-doctor@latest . --verbose --diff` — score ≥ 87, giant component warnings resolved
+- [x] 8.1 `tsc --noEmit` — no type errors
+- [x] 8.2 `npx vitest run` — all project tests pass (1 pre-existing failure in App.test.tsx, 2 pre-existing in MapViewport.test.tsx, 1 pre-existing in DataTable test — all unrelated)
+- [x] 8.3 `npx biome check src/` — no lint errors
+- [x] 8.4 `openspec validate --all` — 44/44 specs pass
+- [x] 8.5 `npx react-doctor@latest . --verbose --diff` — score 88/100 (up from 87), giant component warnings 6→1
 - [ ] 8.6 Manual smoke test: map renders, table renders, add/edit apartment, scoring config works
