@@ -8,7 +8,7 @@ The root cause is **component scope**, not symptom-level fixes. Breaking compone
 
 **Goals:**
 
-- Every component < 250 lines after refactoring
+- Every component < 250 lines after refactoring, with `ApartmentEditorForm` as an acknowledged exception (complex form; sub-split tasks extract refresh hook + form fields to reduce it but <250 not achievable without artificial boundaries)
 - Shared formatters and constants extracted to `src/lib/` and imported from single sources
 - All existing behavior, props contracts, and test expectations preserved
 - `ScoringConfigPanel` deprecation warnings cleaned (useRef, no cascading setState)

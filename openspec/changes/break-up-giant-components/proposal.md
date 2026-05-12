@@ -5,7 +5,7 @@ Six React components exceed 350 lines, with `MapViewport` at 1,103 lines and `Ap
 ## What Changes
 
 - Extract shared formatters and constants duplicated across 5+ files (`formatRent`, `formatBedrooms`, `extractBorough`, `POI_COLORS`, `CATEGORY_LABELS`) into `src/lib/` modules
-- Break `MapViewport` (1,103 lines) into: map container, zoom/center controls, POI cluster layer, comparison fit effect, selection sync — each 50-150 lines
+- Break `MapViewport` (1,103 lines) into: map container, zoom/center controls, POI circle markers, comparison fit effect, selection sync — each 50-150 lines
 - Break `AddApartmentSheet` (894 lines) into: view form, edit/create form with refresh logic
 - Break `App.tsx` (728 lines) into: layout shell, handler hooks, loading/error states — reduce 13 useState to useReducer where related
 - Break `apartment-data-table` (611 lines) into: column definitions, sort headers, action bar
