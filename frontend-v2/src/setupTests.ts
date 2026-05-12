@@ -24,6 +24,16 @@ afterEach(() => {
     }
 })
 
+// --- MSW / Telemetry mock ---
+
+vi.mock("@/api/client", async () => {
+    const actual = await vi.importActual("@/api/client")
+    return {
+        ...actual,
+        sendTelemetry: vi.fn(() => Promise.resolve())
+    }
+})
+
 // --- Leaflet & react-leaflet mocks ---
 
 // Mock leaflet CSS imports

@@ -711,6 +711,7 @@ export const handlers = [
             searchFitScore: 0,
             workflowStatus: "new"
         }
+        seedApartments.push(created)
         return HttpResponse.json({ data: created }, { status: 201 })
     }),
 

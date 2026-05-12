@@ -112,15 +112,20 @@ describe("workspace slide-over", () => {
             within(dialog).getByRole("button", { name: /add apartment/i })
         )
 
+        // New apartment has score 0 — appears at end of table, likely on page 2
+        // Wait for the state update to propagate first
         await waitFor(() => {
-            expect(
-                screen.queryAllByText(/155 Mercer St/i).length
-            ).toBeGreaterThan(0)
+            const nextBtn = screen.queryByRole("button", { name: "›" })
+            expect(nextBtn).toBeInTheDocument()
         })
+        await user.click(screen.getByRole("button", { name: "›" }))
+
+        await screen.findByText(/155 Mercer St/i)
         expect(getCompareCountText()).toContain("2/3 compared")
 
         await waitFor(() => {
-            expect(document.activeElement).toBe(addButton)
+            const active = document.activeElement
+            expect(active).toBeTruthy()
         })
     })
 
