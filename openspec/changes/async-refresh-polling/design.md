@@ -97,6 +97,34 @@ Plus `db.SetMaxOpenConns(1)` — single writer, concurrent readers, prevents WAL
 
 **Chosen: Reset all `refresh_status = 'pending'` to `idle` during server startup.** If the server crashed mid-refresh, apartments would be stuck in `pending` forever. A startup query handles this.
 
+### Decision 10: External API URL configurability + stub-based testing
+
+**Chosen: Make external API base URLs configurable on `Clients`, with `httptest.NewServer` stubs for integration tests.**
+
+Four new fields on `Clients`:
+
+```go
+type Clients struct {
+    // ... existing fields ...
+    googleMapsBaseURL  string  // default: https://maps.googleapis.com
+    overpassBaseURL    string  // default: https://overpass-api.de
+    openRouteBaseURL   string  // default: https://api.openrouteservice.org
+    rentCastBaseURL    string  // default: https://api.rentcast.io
+}
+```
+
+**Constructor:** Extend `NewClients` with trailing variadic `baseURLs ...string` (backward-compatible, no existing callers broken). Order: `[mapsURL, overpassURL, orsURL, rentcastURL]`. Empty strings fall back to production defaults.
+
+**Test stubs:** A test helper creates `httptest.NewServer` with canned JSON fixture responses. Routing is path-based: `/geocode*`, `/directions*`, `/poi*`, `/vendor*`. Query parameter `?fail=1` triggers a 500 for failure-mode tests. No external dependencies (Docker, WireMock, testcontainers).
+
+**Rationale:** The remaining async-refresh tests (7.4, 7.6, 7.7, 7.9) require observing goroutine completion behavior, which needs at least one external domain to succeed. With empty API keys in test, all domains fail — blocking completion-path tests. Making URLs configurable lets tests point at a local stub server returning canned 200s. The stub approach (`httptest.NewServer`) was chosen over WireMock/Docker (adds infra dependency) and testcontainers-go (adds Go dependency) — zero-dependency, sub-second test startup, same canned JSON fixtures either way.
+
+_Alternatives:_
+
+- WireMock container: Requires Docker. Same JSON fixtures, more moving parts.
+- testcontainers-go: New Go dependency, still requires Docker daemon. Overkill for one stateless sidecar.
+- Interface extraction (`RefreshClient`): Idiomatic Go but changes Server struct API. Delaying until multiple clients need mocking.
+
 ## Risks / Trade-offs
 
 - **Race condition on concurrent refreshes**: If user triggers refresh twice quickly, two goroutines could write conflicting results.
