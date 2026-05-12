@@ -1,20 +1,20 @@
 ## 1. Shared Utilities Extraction
 
-- [ ] 1.1 Create `src/lib/formatting.ts` with `formatRent`, `formatBedrooms`, `extractBorough` (extract from existing file-local definitions in MapViewport.tsx)
-- [ ] 1.2 Create `src/lib/poi-constants.ts` with `POI_COLORS`, `CATEGORY_LABELS`, `POI_ICONS`, `getPOIColor` — include necessary icon imports from `@phosphor-icons/react`
-- [ ] 1.3 Update components to import from shared modules: MapViewport.tsx, apartment-data-table.tsx, AddApartmentSheet.tsx, ApartmentDetailsDialog.tsx (full imports: formatRent, formatBedrooms, extractBorough, POI constants)
-- [ ] 1.3a Update App.tsx to import `formatRent` from `@/lib/formatting` (App.tsx only uses formatRent, not other formatters or POI constants)
-- [ ] 1.4 Remove file-local duplicates of `formatRent`, `formatBedrooms`, `extractBorough`, POI constants after imports are wired
+- [x] 1.1 Create `src/lib/formatting.ts` with `formatRent`, `formatBedrooms`, `extractBorough` (extract from existing file-local definitions in MapViewport.tsx)
+- [x] 1.2 Create `src/lib/poi-constants.ts` with `POI_COLORS`, `CATEGORY_LABELS`, `POI_ICONS`, `getPOIColor` — include necessary icon imports from `@phosphor-icons/react`
+- [x] 1.3 Update components to import from shared modules: MapViewport.tsx, apartment-data-table.tsx, AddApartmentSheet.tsx, ApartmentDetailsDialog.tsx (full imports: formatRent, formatBedrooms, extractBorough, POI constants)
+- [x] 1.3a Update App.tsx to import `formatRent` from `@/lib/formatting` (App.tsx only uses formatRent, not other formatters or POI constants)
+- [x] 1.4 Remove file-local duplicates of `formatRent`, `formatBedrooms`, `extractBorough`, POI constants after imports are wired
 
 ## 2. Break Up MapViewport (1103 lines → <250 per file)
 
-- [ ] 2.1 Extract `MapCenterController` (lines 328-347) to `src/components/map/MapCenterController.tsx`
-- [ ] 2.2 Extract `MapComparisonFitEffect` (lines 348-388) to `src/components/map/MapComparisonFitEffect.tsx`
-- [ ] 2.3 Extract `MapSelectionSync` (lines 389-438) to `src/components/map/MapSelectionSync.tsx`
-- [ ] 2.4 Extract `MapZoomTracker` (lines 84-103) to `src/components/map/MapZoomTracker.tsx`
-- [ ] 2.5 Extract `POICircleMarker` (lines 222-327) to `src/components/map/POICircleMarker.tsx`
-- [ ] 2.6 Extract `MapEmptySpaceHandler` (lines 62-83) to `src/components/map/MapEmptySpaceHandler.tsx`
-- [ ] 2.7 Update `MapViewport.tsx` imports to reference extracted components; verify MapViewport is <250 lines
+- [x] 2.1 Extract `MapCenterController` (lines 328-347) to `src/components/map/MapCenterController.tsx`
+- [x] 2.2 Extract `MapComparisonFitEffect` (lines 348-388) to `src/components/map/MapComparisonFitEffect.tsx`
+- [x] 2.3 Extract `MapSelectionSync` (lines 389-438) to `src/components/map/MapSelectionSync.tsx`
+- [x] 2.4 Extract `MapZoomTracker` (lines 84-103) to `src/components/map/MapZoomTracker.tsx`
+- [x] 2.5 Extract `POICircleMarker` (lines 222-327) to `src/components/map/POICircleMarker.tsx`
+- [x] 2.6 Extract `MapEmptySpaceHandler` (lines 62-83) to `src/components/map/MapEmptySpaceHandler.tsx`
+- [x] 2.7 Update `MapViewport.tsx` imports to reference extracted components; verify MapViewport is <250 lines
 
 ## 3. Break Up AddApartmentSheet (894 lines → <250 per file)
 

@@ -38,23 +38,9 @@ import {
     TableHeader,
     TableRow
 } from "@/components/ui/table"
+import { extractBorough, formatBedrooms, formatRent } from "@/lib/formatting"
 import { cn } from "@/lib/utils"
 import type { Apartment, WorkflowStatus } from "@/types"
-
-const rentFormatter = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0
-})
-function formatRent(value: number) {
-    return rentFormatter.format(value)
-}
-
-function formatBedrooms(bedrooms: number): string {
-    if (bedrooms === 0) return "Studio"
-    if (bedrooms === 1) return "1BR"
-    return `${bedrooms}BR`
-}
 
 function formatTransit(apartment: Apartment): string {
     const subway = apartment.computed?.nearestSubwayMinutes
@@ -65,20 +51,6 @@ function formatTransit(apartment: Apartment): string {
     if (subway != null) return `${subway}m subway`
     if (commute != null) return `${commute}m commute`
     return "—"
-}
-
-function extractBorough(addressNormalized: string): string {
-    const boroughs = [
-        "Manhattan",
-        "Brooklyn",
-        "Queens",
-        "Bronx",
-        "Staten Island"
-    ]
-    for (const b of boroughs) {
-        if (addressNormalized?.includes(b)) return b
-    }
-    return ""
 }
 
 const WORKFLOW_BADGE: Record<

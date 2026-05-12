@@ -1,31 +1,18 @@
 import polylineDecoder from "@mapbox/polyline"
 import {
-    AirplaneIcon,
-    BarbellIcon,
-    BasketIcon,
-    BookOpenIcon,
-    BuildingIcon,
-    BusIcon,
-    CoffeeIcon,
     CompassIcon,
     CrosshairSimpleIcon,
-    ForkKnifeIcon,
-    GlobeIcon,
-    HeartbeatIcon,
-    MapPinIcon,
-    MartiniIcon,
-    PillIcon,
-    ShoppingCartIcon,
-    StorefrontIcon,
-    TennisBallIcon,
-    TrainIcon,
-    TrainSimpleIcon,
-    TreeEvergreenIcon
+    MapPinIcon
 } from "@phosphor-icons/react"
-import { useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { useMap, useMapEvents } from "react-leaflet"
+import { useCallback, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { fetchMapData } from "@/api/client"
+import { MapCenterController } from "@/components/map/MapCenterController"
+import { MapComparisonFitEffect } from "@/components/map/MapComparisonFitEffect"
+import { MapEmptySpaceHandler } from "@/components/map/MapEmptySpaceHandler"
+import { MapSelectionSync } from "@/components/map/MapSelectionSync"
+import { MapZoomTracker } from "@/components/map/MapZoomTracker"
+import { POICircleMarker } from "@/components/map/POICircleMarker"
 import { Button } from "@/components/ui/button"
 import {
     Map as MapContainer,
@@ -46,161 +33,18 @@ import {
     TooltipContent,
     TooltipTrigger
 } from "@/components/ui/tooltip"
+import { extractBorough, formatBedrooms, formatRent } from "@/lib/formatting"
+import { getPOIColor } from "@/lib/poi-constants"
 import type { Apartment, MapDataApartment, POIPoint } from "@/types"
 import {
     buildApartmentMapsUrl,
-    buildCommuteMapsUrl,
-    buildOSMPOIMapsUrl,
-    buildPOIMapsUrl
+    buildCommuteMapsUrl
 } from "@/utils/google-maps-url"
 import { PinScoreDial } from "./PinScoreDial"
 import { POILegend } from "./POILegend"
 
 /** Map raw Overpass POI types to the pin ring categories. */
 const EMPTY_ARRAY: number[] = []
-
-function MapEmptySpaceHandler({ onDeselect }: { onDeselect: () => void }) {
-    const hadPopupRef = useRef(false)
-
-    useMapEvents({
-        popupopen: () => {
-            hadPopupRef.current = true
-        },
-        click: e => {
-            if (e.propagatedFrom) return
-            if (hadPopupRef.current) {
-                // First click: popup was open — Leaflet closes it natively.
-                // Don't deselect yet.
-                hadPopupRef.current = false
-            } else {
-                // Second click: no popup open — deselect.
-                onDeselect()
-            }
-        }
-    })
-    return null
-}
-
-function MapZoomTracker({
-    onZoomChange
-}: {
-    onZoomChange: (z: number) => void
-}) {
-    const map = useMap()
-
-    useEffect(() => {
-        onZoomChange(map.getZoom())
-    }, [onZoomChange, map.getZoom]) // eslint-disable-line react-hooks/exhaustive-deps
-
-    useMapEvents({
-        zoomend: () => {
-            onZoomChange(map.getZoom())
-        }
-    })
-
-    return null
-}
-
-const POI_COLORS: Record<string, string> = {
-    transit: "#3b82f6",
-    subway: "#3b82f6",
-    train: "#3b82f6",
-    bus: "#3b82f6",
-    dining: "#f97316",
-    restaurant: "#f97316",
-    coffee: "#f97316",
-    bar: "#f97316",
-    shopping: "#a855f7",
-    supermarket: "#a855f7",
-    grocery: "#a855f7",
-    bodega: "#a855f7",
-    pharmacy: "#06b6d4",
-    parks: "#22c55e",
-    park: "#22c55e",
-    library: "#22c55e",
-    museum: "#22c55e",
-    bookstore: "#a855f7",
-    gym: "#ef4444",
-    tennis: "#ef4444",
-    healthcare: "#ef4444",
-    hospital: "#ef4444",
-    airport: "#a855f7"
-}
-
-const CATEGORY_LABELS: Record<string, string> = {
-    transit: "Transit",
-    subway: "Transit",
-    train: "Transit",
-    bus: "Transit",
-    dining: "Dining",
-    restaurant: "Dining",
-    shopping: "Shopping",
-    supermarket: "Shopping",
-    parks: "Parks",
-    park: "Parks",
-    healthcare: "Health",
-    hospital: "Health",
-    pharmacy: "Pharmacy"
-}
-
-const POI_ICONS: Record<string, React.ElementType> = {
-    transit: TrainSimpleIcon,
-    subway: TrainSimpleIcon,
-    train: TrainIcon,
-    bus: BusIcon,
-    dining: ForkKnifeIcon,
-    restaurant: ForkKnifeIcon,
-    coffee: CoffeeIcon,
-    bar: MartiniIcon,
-    shopping: ShoppingCartIcon,
-    supermarket: ShoppingCartIcon,
-    grocery: BasketIcon,
-    bodega: StorefrontIcon,
-    pharmacy: PillIcon,
-    parks: TreeEvergreenIcon,
-    park: TreeEvergreenIcon,
-    gym: BarbellIcon,
-    tennis: TennisBallIcon,
-    library: BookOpenIcon,
-    museum: BuildingIcon,
-    bookstore: BookOpenIcon,
-    airport: AirplaneIcon,
-    healthcare: HeartbeatIcon,
-    hospital: HeartbeatIcon
-}
-
-export function getPOIColor(type: string): string {
-    return POI_COLORS[type] ?? "#6b7280"
-}
-
-const rentFormatter = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0
-})
-function formatRent(value: number) {
-    return rentFormatter.format(value)
-}
-
-function formatBedrooms(bedrooms: number): string {
-    if (bedrooms === 0) return "Studio"
-    if (bedrooms === 1) return "1BR"
-    return `${bedrooms}BR`
-}
-
-function extractBorough(addressNormalized: string): string {
-    const boroughs = [
-        "Manhattan",
-        "Brooklyn",
-        "Queens",
-        "Bronx",
-        "Staten Island"
-    ]
-    for (const b of boroughs) {
-        if (addressNormalized?.includes(b)) return b
-    }
-    return ""
-}
 
 type MapViewportProps = {
     apartment: Apartment | null
@@ -217,224 +61,6 @@ type MapViewportProps = {
     onOpenViewMode?: (id: number) => void
     onOpenDetails?: (id: number) => void
     selectedApartmentId?: number | null
-}
-
-function POICircleMarker({
-    poi,
-    color,
-    showLabel,
-    useMetric
-}: {
-    poi: POIPoint
-    color: string
-    showLabel?: boolean
-    useMetric: boolean
-}) {
-    const label =
-        CATEGORY_LABELS[poi.type] ??
-        poi.type.charAt(0).toUpperCase() + poi.type.slice(1)
-    const distance = useMetric
-        ? poi.distanceM < 1000
-            ? `${Math.round(poi.distanceM)} m`
-            : `${(poi.distanceM / 1000).toFixed(1)} km`
-        : (() => {
-              const miles = poi.distanceM / 1609.344
-              return miles < 0.1
-                  ? `${Math.round(poi.distanceM * 3.28084)} ft`
-                  : `${miles.toFixed(1)} mi`
-          })()
-    const mapsUrl = buildPOIMapsUrl(poi)
-    const Icon = POI_ICONS[poi.type]
-
-    return (
-        <MapMarker
-            position={[poi.latitude, poi.longitude]}
-            zIndexOffset={100}
-            divIconClass="poi-marker-icon"
-            icon={
-                <div className="flex items-center gap-1">
-                    {Icon ? (
-                        <Icon
-                            className="size-5 shrink-0"
-                            style={{ color }}
-                            weight="fill"
-                        />
-                    ) : (
-                        <div
-                            className="size-3 shrink-0 rounded-full shadow-sm ring-1 ring-white"
-                            style={{ backgroundColor: color }}
-                        />
-                    )}
-                    {showLabel && (
-                        <span className="max-w-25 truncate whitespace-nowrap font-medium text-[10px] text-foreground/80">
-                            {poi.name}
-                        </span>
-                    )}
-                </div>
-            }
-        >
-            <MapPopup>
-                <div className="min-w-35 space-y-1.5">
-                    <div className="flex items-center gap-1.5">
-                        {Icon ? (
-                            <Icon
-                                className="size-5 shrink-0"
-                                style={{ color }}
-                                weight="fill"
-                            />
-                        ) : (
-                            <div
-                                className="size-2.5 shrink-0 rounded-full"
-                                style={{ backgroundColor: color }}
-                            />
-                        )}
-                        <span className="font-medium text-sm leading-none">
-                            {poi.name}
-                        </span>
-                    </div>
-                    <div className="text-muted-foreground text-xs">
-                        {distance} · {label}
-                    </div>
-                    {mapsUrl && (
-                        <div className="flex items-center gap-2 pt-0.5">
-                            <a
-                                href={mapsUrl}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-blue-600 text-xs hover:text-blue-700 hover:underline"
-                                onClick={e => e.stopPropagation()}
-                            >
-                                <MapPinIcon className="size-3" />
-                                Maps
-                            </a>
-                            <a
-                                href={buildOSMPOIMapsUrl(poi)}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="inline-flex items-center gap-1 text-green-600 text-xs hover:text-green-700 hover:underline"
-                                onClick={e => e.stopPropagation()}
-                            >
-                                <GlobeIcon className="size-3" />
-                                OSM
-                            </a>
-                        </div>
-                    )}
-                </div>
-            </MapPopup>
-        </MapMarker>
-    )
-}
-
-function MapCenterController({
-    apartment,
-    trigger
-}: {
-    apartment: MapViewportProps["apartment"]
-    trigger: number
-}) {
-    const map = useMap()
-
-    // biome-ignore lint/correctness/useExhaustiveDependencies: trigger needed for recenter; apartment covers id/lat/lng
-    useEffect(() => {
-        if (!apartment?.latitude || !apartment?.longitude) return
-        map.flyTo([apartment.latitude, apartment.longitude], map.getZoom(), {
-            duration: 0.8
-        })
-    }, [apartment, trigger, map])
-
-    return null
-}
-
-function MapComparisonFitEffect({
-    compareIds,
-    apartments
-}: {
-    compareIds: number[]
-    apartments: Apartment[]
-}) {
-    const map = useMap()
-    const prevLenRef = useRef(compareIds.length)
-
-    useEffect(() => {
-        const prevLen = prevLenRef.current
-        prevLenRef.current = compareIds.length
-
-        // Only trigger when comparison set grows (not shrinks) and has 2+
-        if (compareIds.length < 2 || compareIds.length <= prevLen) return
-
-        const idSet = new Set(compareIds)
-        const coords = apartments
-            .filter(
-                a =>
-                    idSet.has(a.id) &&
-                    a.latitude != null &&
-                    a.longitude != null &&
-                    a.latitude !== 0 &&
-                    a.longitude !== 0
-            )
-            .map(a => [a.latitude, a.longitude] as [number, number])
-
-        if (coords.length < 2) return
-
-        map.flyToBounds(coords as L.LatLngBoundsExpression, {
-            padding: [50, 50],
-            maxZoom: 14,
-            duration: 0.6
-        })
-    }, [compareIds, apartments, map])
-
-    return null
-}
-
-function MapSelectionSync({
-    apartments,
-    onSelect
-}: {
-    apartments: Apartment[]
-    onSelect: (id: number | null) => void
-}) {
-    const lookupRef = useRef<Map<string, number>>(new Map())
-
-    useEffect(() => {
-        const map = new Map<string, number>()
-        for (const a of apartments) {
-            if (
-                a.latitude != null &&
-                a.longitude != null &&
-                a.latitude !== 0 &&
-                a.longitude !== 0
-            ) {
-                map.set(
-                    `${a.latitude.toFixed(6)},${a.longitude.toFixed(6)}`,
-                    a.id
-                )
-            }
-        }
-        lookupRef.current = map
-    }, [apartments])
-
-    useMapEvents({
-        popupopen: e => {
-            const popup = e.popup as unknown as {
-                _source?: { getLatLng?: () => { lat: number; lng: number } }
-            }
-            const marker = popup._source
-            if (!marker?.getLatLng) return
-            const ll = marker.getLatLng()
-            if (!ll) return
-            const key = `${ll.lat.toFixed(6)},${ll.lng.toFixed(6)}`
-            const id = lookupRef.current.get(key)
-            console.log("MapSelectionSync", {
-                key,
-                id,
-                mapSize: lookupRef.current.size
-            })
-            if (id != null) onSelect(id)
-        }
-        // popupclose intentionally does NOT deselect — selection persists
-        // until user clicks empty map space (handled by MapEmptySpaceHandler)
-    })
-    return null
 }
 
 export function MapViewport({

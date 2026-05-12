@@ -38,6 +38,7 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import { PropertyStatsBar } from "@/components/workspace/PropertyStatsBar"
+import { extractBorough, formatRent } from "@/lib/formatting"
 import { getStatusBadgeVariant } from "@/lib/status-utils"
 import type { Apartment } from "@/types"
 import {
@@ -45,35 +46,12 @@ import {
     buildCommuteMapsUrl
 } from "@/utils/google-maps-url"
 
-function extractBorough(addressNormalized: string): string {
-    const boroughs = [
-        "Manhattan",
-        "Brooklyn",
-        "Queens",
-        "Bronx",
-        "Staten Island"
-    ]
-    for (const b of boroughs) {
-        if (addressNormalized?.includes(b)) return b
-    }
-    return ""
-}
-
 type ApartmentDetailsDialogProps = {
     open: boolean
     apartment: Apartment | null
     onOpenChange: (open: boolean) => void
     onDeleted: (id: number) => void
     commuteDestination?: string
-}
-
-const rentFormatter = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0
-})
-function formatRent(value: number) {
-    return rentFormatter.format(value)
 }
 
 export function ApartmentDetailsDialog({

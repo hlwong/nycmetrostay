@@ -66,7 +66,8 @@ vi.mock("@/api/client", () => ({
     fetchMapData: vi.fn().mockResolvedValue({ polylines: [], data: [] })
 }))
 
-import { getPOIColor, MapViewport } from "./MapViewport"
+import { getPOIColor } from "@/lib/poi-constants"
+import { MapViewport } from "./MapViewport"
 
 function createApartment(overrides: Record<string, unknown> = {}) {
     return {

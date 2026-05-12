@@ -19,8 +19,8 @@ import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { AddApartmentSheet } from "@/components/workspace/AddApartmentSheet"
 import { ApartmentDetailsDialog } from "@/components/workspace/ApartmentDetailsDialog"
 import { CompareSheet } from "@/components/workspace/CompareSheet"
-
 import { useWorkspaceFilters } from "@/hooks/useWorkspaceFilters"
+import { formatRent } from "@/lib/formatting"
 import type { Apartment, ApartmentInput, SortFilter } from "@/types"
 
 import { limitCompareSelection } from "@/utils/compare"
@@ -30,15 +30,6 @@ function uniqueApartments(apartments: Apartment[]) {
 }
 
 // --- Loading state UI ---
-
-const rentFormatter = new Intl.NumberFormat("en-US", {
-    style: "currency",
-    currency: "USD",
-    maximumFractionDigits: 0
-})
-function formatRent(value: number) {
-    return rentFormatter.format(value)
-}
 
 function LoadingBanner() {
     return (
