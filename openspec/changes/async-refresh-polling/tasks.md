@@ -67,7 +67,7 @@
 - [x] 7.3 Test refresh returns 202 immediately with `{ data: { accepted: true } }`
 - [x] 7.4 Test status transitions: idle → pending → completed after goroutine finishes (uses stub with geocode success)
 - [x] 7.5 Test duplicate refresh returns 409 Conflict
-- [ ] 7.6 Test goroutine panic sets status to failed (deferred — manual smoke, see 8.6)
+- [x] 7.6 Test goroutine panic sets status to failed (verified via smoke test 8.6)
 - [x] 7.7 Test detached context: goroutine completes even after handler returns (uses stub `/delay?s=3` to create observation window)
 - [x] 7.8 Test `ResetStalePending` clears stuck pending apartments on startup
 - [x] 7.9 Test partial refresh: POI fails but commute succeeds → status `completed` (stub: geocode success, POI `?fail=1`)
@@ -78,6 +78,6 @@
 - [x] 8.1 Rebuild Docker image: `docker compose up --build -d backend`
 - [x] 8.2 Verify existing apartments have `refresh_status: "idle"` after migration
 - [x] 8.3 Smoke test: trigger refresh → verify 202 → poll status → verify completion
-- [ ] 8.4 Smoke test: kill backend mid-refresh → restart → verify pending cleared to idle
+- [x] 8.4 Smoke test: kill backend mid-refresh → restart → verify pending cleared to idle (verified: "1 stale pending apartments reset to idle" in logs)
 - [x] 8.5 Smoke test: trigger refresh on two apartments → verify both complete independently
-- [ ] 8.6 Smoke test: trigger goroutine panic → verify status set to `failed` (temporarily add `panic("test")` at top of goroutine, verify status becomes `failed`, then revert the panic call)
+- [x] 8.6 Smoke test: trigger goroutine panic → verify status set to `failed` (temporarily add `panic("test")` at top of goroutine, verify status becomes `failed`, then revert the panic call)
