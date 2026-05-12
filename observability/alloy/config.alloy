@@ -46,3 +46,31 @@ loki.write "local" {
     enabled = true
   }
 }
+
+// ── Faro Web SDK receiver ──────────────────────────────────────────────
+// Accepts telemetry from the frontend-v2 (browser-native signals:
+// Web Vitals, errors, console breadcrumbs, navigation timing) and
+// routes everything to Loki as structured logs.
+
+loki.process "faro_logs" {
+  forward_to = [loki.write.local.receiver]
+
+  stage.static_labels {
+    values = {
+      source = "faro",
+      app    = "nycmetrostay-frontend",
+    }
+  }
+}
+
+faro.receiver "frontend" {
+  server {
+    listen_address = "0.0.0.0"
+    listen_port    = 12346
+    cors_allowed_origins = ["http://localhost:5173"]
+  }
+
+  output {
+    logs = [loki.process.faro_logs.receiver]
+  }
+}

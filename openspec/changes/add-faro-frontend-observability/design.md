@@ -103,5 +103,6 @@ The following design decisions are documented here to guide a future change that
 **Phase 1 behavior (this change)**: Backend continues generating `X-Request-Id` on responses. Frontend continues capturing it for `/api/telemetry` events. No change to the correlation ID flow.
 
 **Alternatives considered**:
+
 - W3C `traceparent` header via `@grafana/faro-web-tracing` — requires the tracing package and a trace backend; overkill for flow-level correlation where a simple UUID suffices
 - Continue backend-generated IDs — doesn't work when telemetry is emitted before the API response arrives

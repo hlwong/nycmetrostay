@@ -140,5 +140,5 @@ The Faro SDK SHALL attach session metadata (app name, version, environment) to a
 #### Scenario: Faro session includes app identity
 
 - **WHEN** the frontend-v2 initializes Faro
-- **THEN** the session metadata includes `app.name: "nycmetrostay-frontend"`, `app.version` from package.json, and `app.environment: "development"`
+- **THEN** the session metadata includes `app.name: "nycmetrostay-frontend"` and `app.environment: "development"`
 - **AND THEN** all subsequent telemetry events carry these labels

@@ -1,12 +1,14 @@
 services:
-  frontend:
-    build:
-      context: ./frontend-v2
-    ports:
-      - "5173:5173"
-    volumes:
-      - ./frontend-v2:/app
-      - frontend-node-modules:/app/node_modules
+    frontend:
+        build:
+            context: ./frontend-v2
+        ports:
+            - "5173:5173"
+        environment:
+            VITE_FARO_COLLECTOR_URL: http://alloy:12346/collect
+        volumes:
+            - ./frontend-v2:/app
+            - frontend-node-modules:/app/node_modules
 
 volumes:
-  frontend-node-modules:
+    frontend-node-modules:
