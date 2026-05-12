@@ -20,8 +20,8 @@ The frontend-v2 SHALL initialize the Grafana Faro Web SDK before React renders, 
 
 #### Scenario: Faro captures Web Vitals
 - **WHEN** a page completes loading
-- **THEN** Faro captures Core Web Vitals metrics including LCP, FCP, CLS, INP, and TTFB
-- **AND THEN** the measurements are queued for transport as metrics
+- **THEN** Faro captures Core Web Vitals measurements including LCP, FCP, CLS, INP, and TTFB
+- **AND THEN** the measurements are queued for transport as structured log events (kind=measurement)
 
 #### Scenario: Faro captures console breadcrumbs
 - **WHEN** console.log, console.warn, or console.error is called during application runtime
@@ -66,8 +66,8 @@ The Faro configuration SHALL exclude click-tracking and keyboard-tracking instru
 - **WHEN** the application explicitly calls `console.log`, `console.warn`, or `console.error`
 - **THEN** Faro captures the console output as a breadcrumb for error context
 
-### Requirement: Alloy receives Faro telemetry and routes to Loki and Prometheus
-The Alloy configuration SHALL expose a `faro.receiver` endpoint that accepts telemetry from the frontend-v2 and routes logs to Loki and metrics to Prometheus.
+### Requirement: Alloy receives Faro telemetry and routes to Loki
+The Alloy configuration SHALL expose a `faro.receiver` endpoint that accepts telemetry from the frontend-v2 and routes logs and measurements to Loki.
 
 #### Scenario: Alloy Faro receiver starts with the stack
 - **WHEN** `docker compose up` starts the observability services
@@ -75,27 +75,38 @@ The Alloy configuration SHALL expose a `faro.receiver` endpoint that accepts tel
 - **AND THEN** the endpoint accepts HTTP POST requests from the frontend-v2
 
 #### Scenario: Faro logs are written to Loki
-- **WHEN** the frontend-v2 sends a Faro log event (error, console, event)
-- **THEN** Alloy routes the log to Loki with labels identifying the app name, environment, and log kind
+- **WHEN** the frontend-v2 sends a Faro log event (error, console, measurement, event)
+- **THEN** Alloy routes the log to Loki with labels identifying the app name, log kind, and service name
 - **AND THEN** the log is queryable via LogQL in Loki
 
-#### Scenario: Faro metrics are written to Prometheus
-- **WHEN** the frontend-v2 sends a Faro measurement (Web Vitals)
-- **THEN** Alloy routes the measurement to Prometheus via `prometheus.remote_write`
-- **AND THEN** the metric is queryable via PromQL
+#### Scenario: Faro receiver accepts cross-origin requests from the frontend
+- **WHEN** the browser sends a Faro telemetry POST from a different origin (e.g., `http://localhost:5173`)
+- **THEN** Alloy's Faro receiver responds with appropriate CORS headers allowing the frontend origin
 
 ### Requirement: Faro observability is mode-agnostic
-The frontend-v2 SHALL configure Faro with the correct collector URL for each runtime mode, so observability behavior is consistent whether running in Docker Compose or directly with Vite.
+The frontend-v2 SHALL configure Faro with the correct collector URL for each runtime mode using the `VITE_FARO_COLLECTOR_URL` environment variable, so observability behavior is consistent whether running in Docker Compose or directly with Vite.
 
 #### Scenario: Docker Compose mode uses Alloy service name
 - **WHEN** the frontend-v2 runs in Docker Compose
-- **THEN** Faro is configured with collector URL `http://alloy:12346/collect`
+- **THEN** `VITE_FARO_COLLECTOR_URL` is set to `http://alloy:12346/collect` in the Docker Compose environment
 - **AND THEN** telemetry reaches Alloy through the Docker network
 
-#### Scenario: Direct Vite mode uses localhost
+#### Scenario: Direct Vite mode uses default localhost
 - **WHEN** the frontend-v2 runs directly with `npm run dev`
-- **THEN** Faro is configured with collector URL `http://localhost:12346/collect`
+- **THEN** `VITE_FARO_COLLECTOR_URL` defaults to `http://localhost:12346/collect`
 - **AND THEN** telemetry reaches Alloy (if Docker stack is running) or silently degrades
+
+### Requirement: Faro respects VITE_FARO_ENABLED gate
+The frontend-v2 SHALL gate all Faro initialization behind the `VITE_FARO_ENABLED` environment variable so test environments can disable telemetry without code changes.
+
+#### Scenario: Faro is disabled in test environments
+- **WHEN** `VITE_FARO_ENABLED` is set to `false` (e.g., in Playwright config)
+- **THEN** Faro SDK is not initialized
+- **AND THEN** no telemetry is captured or transmitted
+
+#### Scenario: Faro is enabled by default
+- **WHEN** `VITE_FARO_ENABLED` is not explicitly set
+- **THEN** Faro SDK initializes normally (defaults to enabled)
 
 ### Requirement: Faro captures session metadata
 The Faro SDK SHALL attach session metadata (app name, version, environment) to all telemetry so signals can be filtered and grouped in Grafana.

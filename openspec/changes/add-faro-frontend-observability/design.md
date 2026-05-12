@@ -2,18 +2,18 @@
 
 The existing observability stack captures backend metrics (Prometheus), container logs (Alloy → Loki), and frontend flow-level telemetry (POST /api/telemetry). However, the frontend lacks browser-native observability signals — Web Vitals, uncaught errors with stack traces, console breadcrumbs, and navigation timing — that are essential for debugging real-user issues.
 
-Grafana Faro Web SDK is a first-party Grafana library built on OpenTelemetry that captures these signals automatically. It integrates natively with Alloy via the `faro.receiver` component, and routes telemetry to Loki (logs) and Prometheus (metrics) — both already running in the stack.
+Grafana Faro Web SDK is a first-party Grafana library built on OpenTelemetry that captures these signals automatically. It integrates natively with Alloy via the `faro.receiver` component, and routes telemetry to Loki — already running in the stack.
 
 This change adds Faro as a **parallel, additive** observability path. The existing `/api/telemetry` path is untouched.
 
 ## Goals / Non-Goals
 
 **Goals:**
-- Capture Web Vitals (LCP, FCP, CLS, INP, TTFB) from real browser sessions and expose them as Prometheus metrics
+- Capture Web Vitals (LCP, FCP, CLS, INP, TTFB) from real browser sessions as structured log measurements in Loki
 - Capture uncaught errors and unhandled promise rejections with full stack traces, routed to Loki
 - Capture console breadcrumbs as error context, routed to Loki
 - Capture navigation timing as spans
-- Integrate into the existing Alloy → Loki/Prometheus pipeline without new infrastructure services
+- Integrate into the existing Alloy → Loki pipeline without new infrastructure services
 - Gracefully degrade when Alloy is unreachable (local dev mode without Docker)
 
 **Non-Goals:**
@@ -29,11 +29,11 @@ This change adds Faro as a **parallel, additive** observability path. The existi
 
 **Choice**: `faro.receiver` component over the newer experimental `otelcol.receiver.faro`.
 
-**Rationale**: `otelcol.receiver.faro` is marked EXPERIMENTAL and requires `stability.level = experimental` in Alloy config. `faro.receiver` is the mature, documented path used in official Faro quick-starts. It accepts Faro-format telemetry at an HTTP endpoint and forwards logs directly to Loki and metrics to Prometheus. If Grafana eventually deprecates `faro.receiver`, migration to `otelcol.receiver.faro` is a config-only change.
+**Rationale**: `otelcol.receiver.faro` is marked EXPERIMENTAL and requires `stability.level = experimental` in Alloy config. `faro.receiver` is the mature, documented path used in official Faro quick-starts. It accepts Faro-format telemetry at an HTTP endpoint and forwards logs directly to Loki. If Grafana eventually deprecates `faro.receiver`, migration to `otelcol.receiver.faro` is a config-only change.
 
 **Alternatives considered**:
 - `otelcol.receiver.faro` — rejected due to experimental status; adds risk of breaking changes
-- Generic `otelcol.receiver.otlp` + Faro OTLP export — Faro's native format is richer than raw OTLP; using the Faro receiver preserves Faro-specific metadata (app name, version, environment, session)
+- `otelcol.receiver.faro` with metrics output — Web Vitals as Prometheus metrics requires experimental component AND `--web.enable-remote-write-receiver` on Prometheus; adds infrastructure complexity for marginal gain over Loki-based charting
 
 ### Decision 2: Separate Alloy port (12346) for Faro, keep 12345 for internal HTTP
 
@@ -53,13 +53,12 @@ This change adds Faro as a **parallel, additive** observability path. The existi
 
 ### Decision 4: Silent degradation when Alloy is unreachable
 
-**Choice**: Configure Faro with `pause: false` (default) but set `ignoreUrls: []` — let it attempt transport. On transport failure, it retries with exponential backoff and eventually drops events. No user-visible impact.
+**Choice**: Configure Faro to attempt transport to the collector. On transport failure, it retries with exponential backoff and eventually drops events. No user-visible impact. Additionally, gate Faro behind a `VITE_FARO_ENABLED` env var (see Decision 7) so Playwright E2E tests can disable it entirely.
 
 **Rationale**: This matches the existing telemetry pattern (telemetry send failures are silent). Faro's internal retry/backoff handles temporary Alloy unavailability. In local dev mode without Docker, Alloy simply isn't there — Faro will attempt connection, fail, and stop trying. No console spam beyond an initial connection warning.
 
 **Alternatives considered**:
-- Conditionally disable Faro based on environment — adds complexity; Faro's graceful failure handles this naturally
-- Use a Vite env var to toggle — unnecessary; Faro's built-in retry/drop behavior is sufficient
+- Conditionally disable Faro based on environment — partially adopted: `VITE_FARO_ENABLED` gives an explicit off switch for test environments, but production and dev leave it enabled and rely on Faro's graceful degradation
 
 ### Decision 5: Faro instrumentations to enable
 
@@ -73,13 +72,14 @@ This change adds Faro as a **parallel, additive** observability path. The existi
 
 **Rationale**: `@grafana/faro-react` provides React-specific features (error boundary integration, React component instrumentation). `@grafana/faro-web-tracing` requires a Tempo or OTLP-compatible trace backend, which isn't in the stack. Can be added later if Tempo is introduced.
 
+### Decision 7: Collector URL via Vite env var, and Playwright gating
+
+**Choice**: Use `VITE_FARO_COLLECTOR_URL` env var (default `http://localhost:12346/collect`) for the Faro transport URL. Override to `http://alloy:12346/collect` in Docker Compose. Additionally, gate all Faro initialization behind `VITE_FARO_ENABLED` env var (default `true`, set to `false` in Playwright config).
+
+**Rationale**: `VITE_FARO_COLLECTOR_URL` provides explicit, debugable mode detection without runtime hostname checks. `VITE_FARO_ENABLED` prevents E2E test runs from generating telemetry noise. Both follow the existing Vite env var pattern (`import.meta.env`). Playwright config sets `VITE_FARO_ENABLED=false` in its Vite config override.
+
 ## Risks / Trade-offs
 
-- **[Bundle size]** Faro core + React package adds roughly 30–35KB gzipped to the frontend bundle → Mitigation: Faro is loaded once at app root; tree-shaking unused instrumentations; bundle size is comparable to a single chart component
-- **[Experimental Alloy component risk]** If we went with `otelcol.receiver.faro` there'd be breaking change risk → Mitigation: We chose `faro.receiver` which is stable
+- **[Bundle size]** Faro core + React package adds roughly 55–60KB gzipped to the frontend bundle → Mitigation: Faro is loaded once at app root; tree-shaking removes unused instrumentations
 - **[Local dev noise]** In local Vite dev without Docker, Faro will log a connection failure on startup → Mitigation: This is a single console warning, not spam; Faro's backoff prevents retry storms
-- **[Duplicate error signals]** Uncaught errors will appear in both Faro (Loki) and existing telemetry (backend logs) → Mitigation: This is intentional — Faro captures the full stack trace and browser context that backend telemetry can't; the two paths serve different debugging use cases
-
-## Open Questions
-
-1. **Should Faro be enabled in Playwright E2E tests?** → Probably not — test runs would generate noise in metrics. A Vite env var (`VITE_FARO_ENABLED`) could gate initialization, defaulting to `true` in dev/prod, `false` in test. Decision deferred to implementation.
+- **[Error domain overlap concern]** Rendering errors caught by the existing React error boundary flow through `/api/telemetry`; uncaught browser errors (not in React tree) flow through Faro → Loki. These cover different error domains and do not double-count. The stack trace and browser context from Faro complement the flow-level telemetry from the API path.
