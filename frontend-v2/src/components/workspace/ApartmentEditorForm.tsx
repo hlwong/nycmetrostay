@@ -1,7 +1,6 @@
 import { ArrowCounterClockwise, XIcon } from "@phosphor-icons/react"
-import { useEffect, useMemo, useRef, useState } from "react"
-import { toast } from "sonner"
-import { pollForCompletion, refreshApartment } from "@/api/client"
+import { useMemo, useState } from "react"
+import { useApartmentRefresh } from "@/hooks/useApartmentRefresh"
 import {
     AlertDialog,
     AlertDialogAction,
@@ -55,13 +54,8 @@ export function ApartmentEditorForm(props: AddApartmentSheetProps) {
         draftFromApartment(apartment, mode)
     )
 
-    const abortRef = useRef<AbortController | null>(null)
-
-    useEffect(() => {
-        return () => {
-            abortRef.current?.abort()
-        }
-    }, [])
+    const { refreshing, handleRefresh: doRefresh } =
+        useApartmentRefresh(onRefreshComplete)
 
     const duplicateAddress = useMemo(() => {
         const normalizedAddress = draft.addressInput.trim().toLowerCase()
@@ -72,69 +66,7 @@ export function ApartmentEditorForm(props: AddApartmentSheetProps) {
         })
     }, [apartment?.id, draft.addressInput, existingAddresses, mode])
 
-    const [refreshing, setRefreshing] = useState(false)
     const canSubmit = draft.addressInput.trim().length > 0 && !duplicateAddress
-
-    async function handleRefresh(force = false) {
-        if (!apartment?.id) return
-
-        // Cancel any in-flight polling
-        abortRef.current?.abort()
-        const controller = new AbortController()
-        abortRef.current = controller
-
-        setRefreshing(true)
-        toast.loading("Refreshing…")
-
-        try {
-            const result = await refreshApartment(
-                apartment.id,
-                ["vendor", "geocode", "commute", "subway", "poi"],
-                controller.signal,
-                force
-            )
-
-            if (result.conflict) {
-                toast.dismiss()
-                toast.error("Already refreshing — please wait")
-                setRefreshing(false)
-                return
-            }
-
-            // Optimistically show loading state
-            const pollResult = await pollForCompletion(
-                apartment.id,
-                60000,
-                controller.signal
-            )
-
-            toast.dismiss()
-
-            if (pollResult.status === "completed") {
-                toast.success("Apartment refreshed")
-                onRefreshComplete?.()
-            } else if (pollResult.status === "failed") {
-                toast.error("Refresh failed")
-            } else if (pollResult.status === "timeout") {
-                toast.warning(
-                    "Refresh taking longer than expected — data will update when ready"
-                )
-            }
-            // "aborted" means component unmounted — silent
-        } catch (error) {
-            toast.dismiss()
-            if (error instanceof DOMException && error.name === "AbortError") {
-                // Silent — component unmounted
-            } else {
-                toast.error("Refresh failed")
-            }
-        } finally {
-            setRefreshing(false)
-            if (abortRef.current === controller) {
-                abortRef.current = null
-            }
-        }
-    }
 
     return (
         <SheetContent
@@ -443,7 +375,7 @@ export function ApartmentEditorForm(props: AddApartmentSheetProps) {
                             size="sm"
                             disabled={refreshing}
                             className="gap-1"
-                            onClick={() => handleRefresh()}
+                            onClick={() => doRefresh(apartment?.id)}
                         >
                             <ArrowCounterClockwise
                                 className={cn(
@@ -487,7 +419,9 @@ export function ApartmentEditorForm(props: AddApartmentSheetProps) {
                                         Cancel
                                     </AlertDialogCancel>
                                     <AlertDialogAction
-                                        onClick={() => handleRefresh(true)}
+                                        onClick={() =>
+                                            doRefresh(apartment?.id, true)
+                                        }
                                     >
                                         Refresh
                                     </AlertDialogAction>

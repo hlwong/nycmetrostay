@@ -1,11 +1,9 @@
 import {
-    ArrowDownIcon,
     ArrowSquareOutIcon,
-    ArrowUpIcon,
-    CaretUpDownIcon,
     PencilSimpleIcon,
     PlusIcon
 } from "@phosphor-icons/react"
+import { SortHeader } from "@/components/data-table/SortHeader"
 import {
     type ColumnDef,
     flexRender,
@@ -67,45 +65,6 @@ const WORKFLOW_BADGE: Record<
 
 import { getStatusBadgeVariant } from "@/lib/status-utils"
 import { limitCompareSelection } from "@/utils/compare"
-
-function SortHeader({
-    column,
-    children,
-    className
-}: {
-    column: {
-        getIsSorted: () => false | "asc" | "desc"
-        toggleSorting: (desc?: boolean) => void
-    }
-    children: React.ReactNode
-    className?: string
-}) {
-    const sorted = column.getIsSorted()
-    const ariaSort =
-        sorted === "asc"
-            ? "ascending"
-            : sorted === "desc"
-              ? "descending"
-              : "none"
-    return (
-        <TableHead
-            className={cn("cursor-pointer select-none", className)}
-            onClick={() => column.toggleSorting(sorted === "asc")}
-            aria-sort={ariaSort}
-        >
-            <div className="flex items-center gap-1">
-                {children}
-                {sorted === "asc" ? (
-                    <ArrowUpIcon className="size-3" weight="bold" />
-                ) : sorted === "desc" ? (
-                    <ArrowDownIcon className="size-3" weight="bold" />
-                ) : (
-                    <CaretUpDownIcon className="size-3 text-muted-foreground/60" />
-                )}
-            </div>
-        </TableHead>
-    )
-}
 
 export function ApartmentDataTable({
     data,
