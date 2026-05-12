@@ -38,6 +38,10 @@ import {
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
 import { PropertyStatsBar } from "@/components/workspace/PropertyStatsBar"
+import {
+    RatingBadge,
+    TagList
+} from "@/components/workspace/ApartmentDetailSections"
 import { extractBorough, formatRent } from "@/lib/formatting"
 import { getStatusBadgeVariant } from "@/lib/status-utils"
 import type { Apartment } from "@/types"
@@ -164,62 +168,16 @@ export function ApartmentDetailsDialog({
                                             </div>
                                         </div>
 
-                                        {apartment.positiveTags?.length ? (
-                                            <div className="grid gap-1.5">
-                                                <span className="text-muted-foreground text-sm">
-                                                    Positive tags
-                                                </span>
-                                                <div className="flex flex-wrap gap-1.5">
-                                                    {apartment.positiveTags.map(
-                                                        tag => (
-                                                            <Badge
-                                                                key={tag}
-                                                                variant={
-                                                                    "default"
-                                                                }
-                                                                className="bg-emerald-100 text-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-300"
-                                                            >
-                                                                {typeof tag ===
-                                                                "string"
-                                                                    ? tag
-                                                                    : String(
-                                                                          tag
-                                                                      )}
-                                                            </Badge>
-                                                        )
-                                                    )}
-                                                </div>
-                                            </div>
-                                        ) : null}
-
-                                        {apartment.warningTags?.length ? (
-                                            <div className="grid gap-1.5">
-                                                <span className="text-muted-foreground text-sm">
-                                                    Warnings
-                                                </span>
-                                                <div className="flex flex-wrap gap-1.5">
-                                                    {apartment.warningTags.map(
-                                                        tag => (
-                                                            <Badge
-                                                                key={tag}
-                                                                variant={
-                                                                    "outline"
-                                                                }
-                                                                className="bg-amber-50 text-amber-800 dark:bg-amber-900/20 dark:text-amber-300"
-                                                            >
-                                                                {typeof tag ===
-                                                                "string"
-                                                                    ? tag
-                                                                    : String(
-                                                                          tag
-                                                                      )}
-                                                            </Badge>
-                                                        )
-                                                    )}
-                                                </div>
-                                            </div>
-                                        ) : null}
-
+                                        <TagList
+                                            label="Positive tags"
+                                            tags={apartment.positiveTags}
+                                            variant="emerald"
+                                        />
+                                        <TagList
+                                            label="Warnings"
+                                            tags={apartment.warningTags}
+                                            variant="amber"
+                                        />
                                         {apartment.layoutSpaceRating !=
                                             null && (
                                             <div className="grid gap-1.5">
@@ -227,62 +185,30 @@ export function ApartmentDetailsDialog({
                                                     Tour review
                                                 </span>
                                                 <div className="grid grid-cols-2 gap-2 text-sm">
-                                                    {apartment.layoutSpaceRating !=
-                                                        null && (
-                                                        <div className="flex items-center justify-between gap-2 rounded-md bg-muted/50 px-3 py-1.5">
-                                                            <span className="text-muted-foreground text-xs">
-                                                                Layout
-                                                            </span>
-                                                            <span className="font-medium">
-                                                                {
-                                                                    apartment.layoutSpaceRating
-                                                                }
-                                                                /5
-                                                            </span>
-                                                        </div>
-                                                    )}
-                                                    {apartment.buildingCommonRating !=
-                                                        null && (
-                                                        <div className="flex items-center justify-between gap-2 rounded-md bg-muted/50 px-3 py-1.5">
-                                                            <span className="text-muted-foreground text-xs">
-                                                                Common
-                                                            </span>
-                                                            <span className="font-medium">
-                                                                {
-                                                                    apartment.buildingCommonRating
-                                                                }
-                                                                /5
-                                                            </span>
-                                                        </div>
-                                                    )}
-                                                    {apartment.streetNoiseRating !=
-                                                        null && (
-                                                        <div className="flex items-center justify-between gap-2 rounded-md bg-muted/50 px-3 py-1.5">
-                                                            <span className="text-muted-foreground text-xs">
-                                                                Noise
-                                                            </span>
-                                                            <span className="font-medium">
-                                                                {
-                                                                    apartment.streetNoiseRating
-                                                                }
-                                                                /5
-                                                            </span>
-                                                        </div>
-                                                    )}
-                                                    {apartment.valueAfterSeeingRating !=
-                                                        null && (
-                                                        <div className="flex items-center justify-between gap-2 rounded-md bg-muted/50 px-3 py-1.5">
-                                                            <span className="text-muted-foreground text-xs">
-                                                                Value
-                                                            </span>
-                                                            <span className="font-medium">
-                                                                {
-                                                                    apartment.valueAfterSeeingRating
-                                                                }
-                                                                /5
-                                                            </span>
-                                                        </div>
-                                                    )}
+                                                    <RatingBadge
+                                                        label="Layout"
+                                                        value={
+                                                            apartment.layoutSpaceRating
+                                                        }
+                                                    />
+                                                    <RatingBadge
+                                                        label="Common"
+                                                        value={
+                                                            apartment.buildingCommonRating
+                                                        }
+                                                    />
+                                                    <RatingBadge
+                                                        label="Noise"
+                                                        value={
+                                                            apartment.streetNoiseRating
+                                                        }
+                                                    />
+                                                    <RatingBadge
+                                                        label="Value"
+                                                        value={
+                                                            apartment.valueAfterSeeingRating
+                                                        }
+                                                    />
                                                 </div>
                                             </div>
                                         )}
