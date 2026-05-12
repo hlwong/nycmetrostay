@@ -36,11 +36,11 @@ import {
 import { Textarea } from "@/components/ui/textarea"
 import { cn } from "@/lib/utils"
 import type { ApartmentInput, FeatureValue, WorkflowStatus } from "@/types"
-import { draftFromApartment } from "./apartment-form-utils"
 import type {
     AddApartmentSheetProps,
     ApartmentDraft
 } from "./apartment-form-utils"
+import { draftFromApartment } from "./apartment-form-utils"
 
 export function ApartmentEditorForm(props: AddApartmentSheetProps) {
     const {

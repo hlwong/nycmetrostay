@@ -10,7 +10,9 @@ import { toast } from "sonner"
 import { sendTelemetry } from "@/api/client"
 import { ApartmentDataTable } from "@/components/apartment-data-table"
 import { AppSidebar } from "@/components/app-sidebar"
+import { ErrorBanner } from "@/components/ErrorBanner"
 import { ErrorBoundary } from "@/components/ErrorBoundary"
+import { LoadingBanner } from "@/components/LoadingBanner"
 import { MapViewport } from "@/components/map/MapViewport"
 import { QuickFilterBar } from "@/components/QuickFilterBar"
 import { SiteHeader } from "@/components/site-header"
@@ -30,38 +32,6 @@ function uniqueApartments(apartments: Apartment[]) {
 }
 
 // --- Loading state UI ---
-
-function LoadingBanner() {
-    return (
-        <div className="flex items-center justify-center py-8 text-muted-foreground">
-            <p>Loading apartments…</p>
-        </div>
-    )
-}
-
-// --- Error banner ---
-
-interface ErrorBannerProps {
-    message: string
-    onDismiss: () => void
-}
-
-function ErrorBanner({ message, onDismiss }: ErrorBannerProps) {
-    return (
-        <div className="mx-6 mt-4 rounded-lg border border-red-200 bg-red-50 p-3">
-            <div className="flex items-center justify-between">
-                <p className="text-red-800 text-sm">{message}</p>
-                <button
-                    type="button"
-                    onClick={onDismiss}
-                    className="rounded px-2 py-1 text-red-600 text-xs hover:bg-red-100"
-                >
-                    Dismiss
-                </button>
-            </div>
-        </div>
-    )
-}
 
 function App() {
     // T5.1: Direct hook invocation — no pre-loaded argument (hook fetches itself)

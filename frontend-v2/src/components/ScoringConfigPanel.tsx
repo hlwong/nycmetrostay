@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useReducer, useRef } from "react"
 import { toast } from "sonner"
 import { loadScoringWithFallback, saveScoring } from "@/api/client"
 import { Button } from "@/components/ui/button"
@@ -29,26 +29,33 @@ function importanceLabel(value: Importance): string {
 }
 
 export function ScoringConfigPanel({ onApplied }: { onApplied?: () => void }) {
-    const [config, setConfig] = useState<Scoring | null>(null)
-    const [loading, setLoading] = useState(true)
+    interface ConfigState {
+        config: Scoring | null
+        loading: boolean
+        applying: boolean
+    }
+    const [state, dispatch] = useReducer(
+        (prev: ConfigState, next: Partial<ConfigState>) => ({
+            ...prev,
+            ...next
+        }),
+        { config: null, loading: true, applying: false }
+    )
+    const { config, loading, applying } = state
     const saveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
     useEffect(() => {
         loadScoringWithFallback()
             .then(result => {
-                setConfig(result.scoring)
-                setLoading(false)
+                dispatch({ config: result.scoring, loading: false })
             })
             .catch(() => {
-                setLoading(false)
+                dispatch({ loading: false })
             })
     }, [])
 
     function updateField<K extends keyof Scoring>(key: K, value: Scoring[K]) {
-        setConfig(prev => {
-            if (!prev) return prev
-            return { ...prev, [key]: value }
-        })
+        dispatch({ config: config ? { ...config, [key]: value } : null })
 
         if (saveTimerRef.current) clearTimeout(saveTimerRef.current)
         saveTimerRef.current = setTimeout(() => {
@@ -59,11 +66,9 @@ export function ScoringConfigPanel({ onApplied }: { onApplied?: () => void }) {
         }, 300)
     }
 
-    const [applying, setApplying] = useState(false)
-
     async function handleApply() {
         if (!config) return
-        setApplying(true)
+        dispatch({ applying: true })
         try {
             if (saveTimerRef.current) {
                 clearTimeout(saveTimerRef.current)
@@ -75,7 +80,7 @@ export function ScoringConfigPanel({ onApplied }: { onApplied?: () => void }) {
         } catch {
             toast.error("Failed to save scoring config")
         } finally {
-            setApplying(false)
+            dispatch({ applying: false })
         }
     }
 

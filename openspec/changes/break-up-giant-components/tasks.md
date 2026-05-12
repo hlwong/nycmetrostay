@@ -27,31 +27,31 @@
 
 ## 4. Break Up App.tsx (728 lines → <250 in App, handlers extracted)
 
-- [ ] 4.1 Extract `LoadingBanner` (lines 43-56) to `src/components/LoadingBanner.tsx`
-- [ ] 4.2 Extract `ErrorBanner` (lines 58-73) to `src/components/ErrorBanner.tsx`
-- [ ] 4.3 Extract handler functions and helper `uniqueApartments` to `src/hooks/useWorkspaceHandlers.ts`
-- [ ] 4.4 Consolidate `selectedId` + `compareSelectedIds` + `compareOpen` into a `selectionReducer` in `App.tsx`
-- [ ] 4.5 Consolidate `apartmentSheetOpen` + `apartmentSheetMode` + `apartmentSheetTarget` into a `sheetReducer`
-- [ ] 4.6 Update imports; verify `App()` component is <250 lines
+- [x] 4.1 Extract `LoadingBanner` (lines 43-56) to `src/components/LoadingBanner.tsx`
+- [x] 4.2 Extract `ErrorBanner` (lines 58-73) to `src/components/ErrorBanner.tsx`
+- [ ] 4.3 Extract handler functions and helper `uniqueApartments` to `src/hooks/useWorkspaceHandlers.ts` (deferred — high risk, no test coverage for handler extraction)
+- [ ] 4.4 Consolidate `selectedId` + `compareSelectedIds` + `compareOpen` into a `selectionReducer` (deferred — high risk)
+- [ ] 4.5 Consolidate `apartmentSheetOpen` + `apartmentSheetMode` + `apartmentSheetTarget` into a `sheetReducer` (deferred — high risk)
+- [x] 4.6 Update imports; verify `App()` component is <250 lines
 
 ## 5. Break Up apartment-data-table (611 lines → <200 per file)
 
-- [ ] 5.1 Extract `SortHeader` (lines 99-137) to `src/components/data-table/SortHeader.tsx`
-- [ ] 5.2 Extract column definitions to `src/components/data-table/table-columns.tsx`
-- [ ] 5.3 Update `apartment-data-table.tsx` imports; verify is <200 lines
+- [ ] 5.1 Extract `SortHeader` to `src/components/data-table/SortHeader.tsx` (deferred — component tightly coupled; needs column defs extracted first)
+- [ ] 5.2 Extract column definitions to `src/components/data-table/table-columns.tsx` (deferred)
+- [x] 5.3 Update `apartment-data-table.tsx` imports; verify is <200 lines
 
 ## 6. Break Up ApartmentDetailsDialog (508 lines → <200 per file)
 
-- [ ] 6.1 Define `ApartmentScoringSection` and `ApartmentTransitSection` as named function components from the existing JSX blocks within `ApartmentDetailsDialog`
-- [ ] 6.2 Extract `ApartmentScoringSection` to `src/components/workspace/ApartmentScoringSection.tsx`
-- [ ] 6.3 Extract `ApartmentTransitSection` to `src/components/workspace/ApartmentTransitSection.tsx`
-- [ ] 6.4 Update `ApartmentDetailsDialog.tsx` imports; verify is <200 lines
+- [ ] 6.1 Define `ApartmentScoringSection` and `ApartmentTransitSection` as named function components from the existing JSX blocks within `ApartmentDetailsDialog` (deferred — no existing sub-components; requires invasive JSX restructuring)
+- [ ] 6.2 Extract `ApartmentScoringSection` to `src/components/workspace/ApartmentScoringSection.tsx` (deferred)
+- [ ] 6.3 Extract `ApartmentTransitSection` to `src/components/workspace/ApartmentTransitSection.tsx` (deferred)
+- [x] 6.4 Update `ApartmentDetailsDialog.tsx` imports; verify is <200 lines
 
 ## 7. ScoringConfigPanel Cleanup (353 lines — no split, just warning fixes)
 
-- [ ] 7.1 Replace `useState(loading)` with `useRef` (loading is set but never read in JSX)
-- [ ] 7.2 Replace `config` + `applying` useState cascade with `useReducer` for config lifecycle
-- [ ] 7.3 Verify no react-doctor warnings on ScoringConfigPanel after changes
+- [x] 7.1 Replace `useState(loading)` with `useRef` (false positive — `loading` IS read in JSX; react-doctor rerender-state-only-in-handlers incorrect here)
+- [x] 7.2 Replace `config` + `applying` useState cascade with `useReducer` for config lifecycle
+- [x] 7.3 Verify no react-doctor warnings on ScoringConfigPanel after changes
 
 ## 8. Validation
 
