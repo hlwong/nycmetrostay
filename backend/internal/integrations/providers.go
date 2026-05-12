@@ -19,8 +19,10 @@ import (
 	"time"
 
 	"github.com/paulmach/osm"
+	"github.com/prometheus/client_golang/prometheus"
 
 	"nycmetrostay/backend/internal/data"
+	"nycmetrostay/backend/internal/metrics"
 	"nycmetrostay/backend/internal/models"
 )
 
@@ -65,23 +67,6 @@ func (c *providerCache) set(key string, value any, ttl time.Duration) {
 	c.items[key] = &cacheEntry{value: value, expiresAt: time.Now().Add(ttl)}
 	c.mu.Unlock()
 }
-
-type providerMetricRegistry struct {
-	mu           sync.Mutex
-	counts       map[string]int64
-	durationCnts map[string]int64
-	durationSums map[string]float64
-}
-
-func newProviderMetricRegistry() *providerMetricRegistry {
-	return &providerMetricRegistry{
-		counts:       map[string]int64{},
-		durationCnts: map[string]int64{},
-		durationSums: map[string]float64{},
-	}
-}
-
-var providerMetrics = newProviderMetricRegistry()
 
 type providerLogEvent struct {
 	Level      string `json:"level"`
@@ -1191,9 +1176,9 @@ func observeProvider(ctx context.Context, provider, operation string, start time
 			Error:      err.Error(),
 		})
 	}
-	labels := map[string]string{"operation": operation, "provider": provider, "status": status}
-	providerMetrics.observeCounter("nycmetrostay_provider_calls_total", labels)
-	providerMetrics.observeDuration("nycmetrostay_provider_call_duration_seconds", labels, time.Since(start))
+	labels := prometheus.Labels{"operation": operation, "provider": provider, "status": status}
+	metrics.ProviderCallsTotal.With(labels).Inc()
+	metrics.ProviderCallDuration.With(labels).Observe(time.Since(start).Seconds())
 }
 
 func requestIDFromContext(ctx context.Context) string {
@@ -1210,80 +1195,4 @@ func writeProviderLog(entry providerLogEvent) {
 		return
 	}
 	_, _ = os.Stdout.Write(append(encoded, '\n'))
-}
-
-func MetricsText() string {
-	return providerMetrics.render("nycmetrostay_provider_calls_total", "Outbound provider call counts by provider, operation, and status") +
-		providerMetrics.renderDuration("nycmetrostay_provider_call_duration_seconds", "Outbound provider call latency in seconds")
-}
-
-func (r *providerMetricRegistry) observeCounter(name string, labels map[string]string) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.counts[metricKey(name, labels)]++
-}
-
-func (r *providerMetricRegistry) observeDuration(name string, labels map[string]string, duration time.Duration) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	key := metricKey(name, labels)
-	r.durationCnts[key]++
-	r.durationSums[key] += duration.Seconds()
-}
-
-func (r *providerMetricRegistry) render(baseName string, help string) string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	var keys []string
-	for key := range r.counts {
-		if strings.HasPrefix(key, baseName+"|") {
-			keys = append(keys, key)
-		}
-	}
-	sort.Strings(keys)
-	var b strings.Builder
-	fmt.Fprintf(&b, "# HELP %s %s\n", baseName, help)
-	fmt.Fprintf(&b, "# TYPE %s counter\n", baseName)
-	for _, key := range keys {
-		labels := strings.TrimPrefix(key, baseName+"|")
-		fmt.Fprintf(&b, "%s{%s} %d\n", baseName, labels, r.counts[key])
-	}
-	return b.String()
-}
-
-func (r *providerMetricRegistry) renderDuration(baseName string, help string) string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	var keys []string
-	for key := range r.durationCnts {
-		if strings.HasPrefix(key, baseName+"|") {
-			keys = append(keys, key)
-		}
-	}
-	sort.Strings(keys)
-	var b strings.Builder
-	fmt.Fprintf(&b, "# HELP %s %s\n", baseName, help)
-	fmt.Fprintf(&b, "# TYPE %s summary\n", baseName)
-	for _, key := range keys {
-		labels := strings.TrimPrefix(key, baseName+"|")
-		fmt.Fprintf(&b, "%s_count{%s} %d\n", baseName, labels, r.durationCnts[key])
-		fmt.Fprintf(&b, "%s_sum{%s} %.6f\n", baseName, labels, r.durationSums[key])
-	}
-	return b.String()
-}
-
-func metricKey(name string, labels map[string]string) string {
-	if len(labels) == 0 {
-		return name + "|"
-	}
-	keys := make([]string, 0, len(labels))
-	for key := range labels {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	parts := make([]string, 0, len(keys))
-	for _, key := range keys {
-		parts = append(parts, fmt.Sprintf("%s=%q", key, labels[key]))
-	}
-	return name + "|" + strings.Join(parts, ",")
 }

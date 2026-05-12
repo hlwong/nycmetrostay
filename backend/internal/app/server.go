@@ -7,14 +7,13 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
-	"sort"
 	"strconv"
 	"strings"
-	"sync"
 	"time"
+
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 
 	"nycmetrostay/backend/internal/data"
 	"nycmetrostay/backend/internal/integrations"
@@ -62,7 +61,7 @@ func NewServer(cfg Config) (*http.Server, error) {
 	mux.HandleFunc("GET /api/scoring", srv.handleGetScoring)
 	mux.HandleFunc("PUT /api/scoring", srv.handlePutScoring)
 	mux.HandleFunc("POST /api/telemetry", srv.handleTelemetry)
-	mux.HandleFunc("GET /metrics", srv.handleMetrics)
+	mux.Handle("GET /metrics", promhttp.Handler())
 	mux.HandleFunc("GET /api/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		jsonResponse(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
@@ -176,16 +175,6 @@ func (s *Server) handleTelemetry(w http.ResponseWriter, r *http.Request) {
 		DurationMS: 0,
 	})
 	w.WriteHeader(http.StatusNoContent)
-}
-
-func (s *Server) handleMetrics(w http.ResponseWriter, _ *http.Request) {
-	w.Header().Set("Content-Type", "text/plain; version=0.0.4; charset=utf-8")
-	_, _ = io.WriteString(w, renderMetrics(
-		httpMetricsText(),
-		frontendTelemetryMetricsText(),
-		data.MetricsText(),
-		integrations.MetricsText(),
-	))
 }
 
 func (s *Server) handleGetMapData(w http.ResponseWriter, r *http.Request) {
@@ -774,7 +763,7 @@ func (s *Server) Handler() http.Handler {
 	mux.HandleFunc("GET /api/scoring", s.handleGetScoring)
 	mux.HandleFunc("PUT /api/scoring", s.handlePutScoring)
 	mux.HandleFunc("POST /api/telemetry", s.handleTelemetry)
-	mux.HandleFunc("GET /metrics", s.handleMetrics)
+	mux.Handle("GET /metrics", promhttp.Handler())
 	mux.HandleFunc("GET /api/healthz", func(w http.ResponseWriter, _ *http.Request) {
 		jsonResponse(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
@@ -908,126 +897,4 @@ func writeJSONLog(entry logEvent) {
 		return
 	}
 	_, _ = os.Stdout.Write(append(encoded, '\n'))
-}
-
-type metricRegistry struct {
-	mu           sync.Mutex
-	counts       map[string]int64
-	durationCnts map[string]int64
-	durationSums map[string]float64
-}
-
-func newMetricRegistry() *metricRegistry {
-	return &metricRegistry{
-		counts:       map[string]int64{},
-		durationCnts: map[string]int64{},
-		durationSums: map[string]float64{},
-	}
-}
-
-func (r *metricRegistry) observeCounter(name string, labels map[string]string) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.counts[metricKey(name, labels)]++
-}
-
-func (r *metricRegistry) observeDuration(name string, labels map[string]string, duration time.Duration) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	key := metricKey(name, labels)
-	r.durationCnts[key]++
-	r.durationSums[key] += duration.Seconds()
-}
-
-func (r *metricRegistry) render(baseName string, help string) string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	var keys []string
-	for key := range r.counts {
-		if strings.HasPrefix(key, baseName+"|") {
-			keys = append(keys, key)
-		}
-	}
-	sort.Strings(keys)
-	var b strings.Builder
-	fmt.Fprintf(&b, "# HELP %s %s\n", baseName, help)
-	fmt.Fprintf(&b, "# TYPE %s counter\n", baseName)
-	for _, key := range keys {
-		labels := strings.TrimPrefix(key, baseName+"|")
-		fmt.Fprintf(&b, "%s{%s} %d\n", baseName, labels, r.counts[key])
-	}
-	return b.String()
-}
-
-func (r *metricRegistry) renderDuration(baseName string, help string) string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	var keys []string
-	for key := range r.durationCnts {
-		if strings.HasPrefix(key, baseName+"|") {
-			keys = append(keys, key)
-		}
-	}
-	sort.Strings(keys)
-	var b strings.Builder
-	fmt.Fprintf(&b, "# HELP %s %s\n", baseName, help)
-	fmt.Fprintf(&b, "# TYPE %s summary\n", baseName)
-	for _, key := range keys {
-		labels := strings.TrimPrefix(key, baseName+"|")
-		fmt.Fprintf(&b, "%s_count{%s} %d\n", baseName, labels, r.durationCnts[key])
-		fmt.Fprintf(&b, "%s_sum{%s} %.6f\n", baseName, labels, r.durationSums[key])
-	}
-	return b.String()
-}
-
-func metricKey(name string, labels map[string]string) string {
-	if len(labels) == 0 {
-		return name + "|"
-	}
-	keys := make([]string, 0, len(labels))
-	for key := range labels {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	parts := make([]string, 0, len(keys))
-	for _, key := range keys {
-		parts = append(parts, fmt.Sprintf("%s=%q", key, labels[key]))
-	}
-	return name + "|" + strings.Join(parts, ",")
-}
-
-var appMetrics = newMetricRegistry()
-
-func observeHTTP(route, method, status string, duration time.Duration) {
-	labels := map[string]string{"method": method, "route": route, "status": status}
-	appMetrics.observeCounter("nycmetrostay_http_requests_total", labels)
-	appMetrics.observeDuration("nycmetrostay_http_request_duration_seconds", labels, duration)
-}
-
-func observeFrontendTelemetry(flow, outcome string) {
-	labels := map[string]string{"flow": flow, "outcome": outcome}
-	appMetrics.observeCounter("nycmetrostay_frontend_telemetry_total", labels)
-}
-
-func httpMetricsText() string {
-	return appMetrics.render("nycmetrostay_http_requests_total", "HTTP request counts by method, route, and status class") +
-		appMetrics.renderDuration("nycmetrostay_http_request_duration_seconds", "HTTP request latency in seconds")
-}
-
-func frontendTelemetryMetricsText() string {
-	return appMetrics.render("nycmetrostay_frontend_telemetry_total", "Frontend telemetry events by flow and outcome")
-}
-
-func renderMetrics(chunks ...string) string {
-	var b strings.Builder
-	for _, chunk := range chunks {
-		if strings.TrimSpace(chunk) == "" {
-			continue
-		}
-		b.WriteString(chunk)
-		if !strings.HasSuffix(chunk, "\n") {
-			b.WriteString("\n")
-		}
-	}
-	return b.String()
 }

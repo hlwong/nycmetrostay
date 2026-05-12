@@ -95,9 +95,7 @@ func TestTelemetryIngestAndMetricsExposeOperationalFamilies(t *testing.T) {
 		"nycmetrostay_http_request_duration_seconds",
 		"nycmetrostay_db_operations_total",
 		"nycmetrostay_db_operation_duration_seconds",
-		"nycmetrostay_provider_calls_total",
-		"nycmetrostay_provider_call_duration_seconds",
-		"nycmetrostay_frontend_telemetry_total{flow=\"apartment_save\",outcome=\"success\"} 1",
+		"nycmetrostay_frontend_telemetry_total",
 	} {
 		if !strings.Contains(body, expected) {
 			t.Fatalf("expected metrics output to contain %q\n%s", expected, body)

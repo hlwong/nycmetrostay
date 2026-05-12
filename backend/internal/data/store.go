@@ -9,36 +9,19 @@ import (
 	"math"
 	"os"
 	"path/filepath"
-	"sort"
 	"strings"
-	"sync"
 	"time"
 
+	"github.com/prometheus/client_golang/prometheus"
 	_ "modernc.org/sqlite"
 
+	"nycmetrostay/backend/internal/metrics"
 	"nycmetrostay/backend/internal/models"
 )
 
 type Store struct {
 	db *sql.DB
 }
-
-type dbMetricRegistry struct {
-	mu           sync.Mutex
-	counts       map[string]int64
-	durationCnts map[string]int64
-	durationSums map[string]float64
-}
-
-func newDBMetricRegistry() *dbMetricRegistry {
-	return &dbMetricRegistry{
-		counts:       map[string]int64{},
-		durationCnts: map[string]int64{},
-		durationSums: map[string]float64{},
-	}
-}
-
-var dbMetrics = newDBMetricRegistry()
 
 const requestIDContextKey = "nycmetrostay.request_id"
 
@@ -867,9 +850,9 @@ func observeDB(ctx context.Context, operation string, start time.Time, err error
 			Error:      err.Error(),
 		})
 	}
-	labels := map[string]string{"operation": operation, "status": status}
-	dbMetrics.observeCounter("nycmetrostay_db_operations_total", labels)
-	dbMetrics.observeDuration("nycmetrostay_db_operation_duration_seconds", labels, time.Since(start))
+	labels := prometheus.Labels{"operation": operation, "status": status}
+	metrics.DBOperationsTotal.With(labels).Inc()
+	metrics.DBOperationDuration.With(labels).Observe(time.Since(start).Seconds())
 }
 
 func requestIDFromContext(ctx context.Context) string {
@@ -886,80 +869,4 @@ func writeDBLog(entry dbLogEvent) {
 		return
 	}
 	_, _ = os.Stdout.Write(append(encoded, '\n'))
-}
-
-func MetricsText() string {
-	return dbMetrics.render("nycmetrostay_db_operations_total", "SQLite operation counts by operation and status") +
-		dbMetrics.renderDuration("nycmetrostay_db_operation_duration_seconds", "SQLite operation latency in seconds")
-}
-
-func (r *dbMetricRegistry) observeCounter(name string, labels map[string]string) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	r.counts[metricKey(name, labels)]++
-}
-
-func (r *dbMetricRegistry) observeDuration(name string, labels map[string]string, duration time.Duration) {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	key := metricKey(name, labels)
-	r.durationCnts[key]++
-	r.durationSums[key] += duration.Seconds()
-}
-
-func (r *dbMetricRegistry) render(baseName string, help string) string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	var keys []string
-	for key := range r.counts {
-		if strings.HasPrefix(key, baseName+"|") {
-			keys = append(keys, key)
-		}
-	}
-	sort.Strings(keys)
-	var b strings.Builder
-	fmt.Fprintf(&b, "# HELP %s %s\n", baseName, help)
-	fmt.Fprintf(&b, "# TYPE %s counter\n", baseName)
-	for _, key := range keys {
-		labels := strings.TrimPrefix(key, baseName+"|")
-		fmt.Fprintf(&b, "%s{%s} %d\n", baseName, labels, r.counts[key])
-	}
-	return b.String()
-}
-
-func (r *dbMetricRegistry) renderDuration(baseName string, help string) string {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-	var keys []string
-	for key := range r.durationCnts {
-		if strings.HasPrefix(key, baseName+"|") {
-			keys = append(keys, key)
-		}
-	}
-	sort.Strings(keys)
-	var b strings.Builder
-	fmt.Fprintf(&b, "# HELP %s %s\n", baseName, help)
-	fmt.Fprintf(&b, "# TYPE %s summary\n", baseName)
-	for _, key := range keys {
-		labels := strings.TrimPrefix(key, baseName+"|")
-		fmt.Fprintf(&b, "%s_count{%s} %d\n", baseName, labels, r.durationCnts[key])
-		fmt.Fprintf(&b, "%s_sum{%s} %.6f\n", baseName, labels, r.durationSums[key])
-	}
-	return b.String()
-}
-
-func metricKey(name string, labels map[string]string) string {
-	if len(labels) == 0 {
-		return name + "|"
-	}
-	keys := make([]string, 0, len(labels))
-	for key := range labels {
-		keys = append(keys, key)
-	}
-	sort.Strings(keys)
-	parts := make([]string, 0, len(keys))
-	for _, key := range keys {
-		parts = append(parts, fmt.Sprintf("%s=%q", key, labels[key]))
-	}
-	return name + "|" + strings.Join(parts, ",")
 }
