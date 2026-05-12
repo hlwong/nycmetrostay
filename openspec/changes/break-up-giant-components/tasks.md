@@ -1,0 +1,59 @@
+## 1. Shared Utilities Extraction
+
+- [ ] 1.1 Create `src/lib/formatting.ts` with `formatRent`, `formatBedrooms`, `extractBorough` (extract from existing file-local definitions in MapViewport.tsx)
+- [ ] 1.2 Create `src/lib/poi-constants.ts` with `POI_COLORS`, `CATEGORY_LABELS`, `POI_ICONS`, `getPOIColor` (extract from MapViewport.tsx)
+- [ ] 1.3 Update all 5 components to import from shared modules instead of file-local definitions: MapViewport.tsx, apartment-data-table.tsx, AddApartmentSheet.tsx, ApartmentDetailsDialog.tsx, App.tsx
+- [ ] 1.4 Remove file-local duplicates of `formatRent`, `formatBedrooms`, `extractBorough`, POI constants after imports are wired
+
+## 2. Break Up MapViewport (1103 lines → <250 per file)
+
+- [ ] 2.1 Extract `MapCenterController` (lines 328-347) to `src/components/map/MapCenterController.tsx`
+- [ ] 2.2 Extract `MapComparisonFitEffect` (lines 348-388) to `src/components/map/MapComparisonFitEffect.tsx`
+- [ ] 2.3 Extract `MapSelectionSync` (lines 389-438) to `src/components/map/MapSelectionSync.tsx`
+- [ ] 2.4 Extract `MapZoomTracker` (lines 84-103) to `src/components/map/MapZoomTracker.tsx`
+- [ ] 2.5 Extract `POICircleMarker` (lines 222-327) to `src/components/map/POICircleMarker.tsx`
+- [ ] 2.6 Extract `MapEmptySpaceHandler` (lines 62-83) to `src/components/map/MapEmptySpaceHandler.tsx`
+- [ ] 2.7 Update `MapViewport.tsx` imports to reference extracted components; verify MapViewport is <250 lines
+
+## 3. Break Up AddApartmentSheet (894 lines → <250 per file)
+
+- [ ] 3.1 Extract `ApartmentViewForm` (lines 149-354) to `src/components/workspace/ApartmentViewForm.tsx`
+- [ ] 3.2 Extract `ApartmentEditorForm` (lines 355-850) to `src/components/workspace/ApartmentEditorForm.tsx`
+- [ ] 3.3 Move helper types `ApartmentDraft`, `draftFromApartment`, `blankDraft` to `src/components/workspace/apartment-form-utils.ts`
+- [ ] 3.4 Update `AddApartmentSheet.tsx` imports; verify is <250 lines
+
+## 4. Break Up App.tsx (728 lines → <250 in App, handlers extracted)
+
+- [ ] 4.1 Extract `LoadingBanner` (lines 43-56) to `src/components/LoadingBanner.tsx`
+- [ ] 4.2 Extract `ErrorBanner` (lines 58-73) to `src/components/ErrorBanner.tsx`
+- [ ] 4.3 Extract handler functions and helper `uniqueApartments` to `src/hooks/useWorkspaceHandlers.ts`
+- [ ] 4.4 Consolidate `selectedId` + `compareSelectedIds` + `compareOpen` into a `selectionReducer` in `App.tsx`
+- [ ] 4.5 Consolidate `apartmentSheetOpen` + `apartmentSheetMode` + `apartmentSheetTarget` into a `sheetReducer`
+- [ ] 4.6 Update imports; verify `App()` component is <250 lines
+
+## 5. Break Up apartment-data-table (611 lines → <200 per file)
+
+- [ ] 5.1 Extract `SortHeader` (lines 99-137) to `src/components/data-table/SortHeader.tsx`
+- [ ] 5.2 Extract column definitions to `src/components/data-table/table-columns.tsx`
+- [ ] 5.3 Update `apartment-data-table.tsx` imports; verify is <200 lines
+
+## 6. Break Up ApartmentDetailsDialog (508 lines → <200 per file)
+
+- [ ] 6.1 Extract scoring display section to `src/components/workspace/ApartmentScoringSection.tsx`
+- [ ] 6.2 Extract transit info section to `src/components/workspace/ApartmentTransitSection.tsx`
+- [ ] 6.3 Update `ApartmentDetailsDialog.tsx` imports; verify is <200 lines
+
+## 7. ScoringConfigPanel Cleanup (353 lines — no split, just warning fixes)
+
+- [ ] 7.1 Replace `useState(loading)` with `useRef` (loading is set but never read in JSX)
+- [ ] 7.2 Replace `config` + `applying` useState cascade with `useReducer` for config lifecycle
+- [ ] 7.3 Verify no react-doctor warnings on ScoringConfigPanel after changes
+
+## 8. Validation
+
+- [ ] 8.1 `tsc --noEmit` — no type errors
+- [ ] 8.2 `npx vitest run` — all tests pass (import paths may need updating)
+- [ ] 8.3 `npx biome check src/` — no lint errors
+- [ ] 8.4 `openspec validate --all` — all specs pass
+- [ ] 8.5 `npx react-doctor@latest . --verbose --diff` — score ≥ 87, giant component warnings resolved
+- [ ] 8.6 Manual smoke test: map renders, table renders, add/edit apartment, scoring config works
