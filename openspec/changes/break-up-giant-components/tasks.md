@@ -18,12 +18,12 @@
 
 ## 3. Break Up AddApartmentSheet (894 lines → <250 per file)
 
-- [ ] 3.1 Extract `ApartmentViewForm` (lines 149-354) to `src/components/workspace/ApartmentViewForm.tsx`
-- [ ] 3.2 Extract `ApartmentEditorForm` to `src/components/workspace/ApartmentEditorForm.tsx` (lines 355-850)
+- [x] 3.1 Extract `ApartmentViewForm` (lines 149-354) to `src/components/workspace/ApartmentViewForm.tsx`
+- [x] 3.2 Extract `ApartmentEditorForm` to `src/components/workspace/ApartmentEditorForm.tsx` (lines 355-850)
 - [ ] 3.2a Extract refresh polling logic from EditorForm into `src/hooks/useApartmentRefresh.ts` hook (pollForCompletion, AbortSignal management, optimistic state)
 - [ ] 3.2b Extract form fields section (address, bedrooms, bathrooms, sqft, rent, listing URL) from EditorForm into `ApartmentFormFields.tsx`
-- [ ] 3.3 Move helper types `ApartmentDraft`, `draftFromApartment`, `blankDraft` to `src/components/workspace/apartment-form-utils.ts`
-- [ ] 3.4 Update `AddApartmentSheet.tsx` imports; verify is <250 lines
+- [x] 3.3 Move helper types `ApartmentDraft`, `draftFromApartment`, `blankDraft` to `src/components/workspace/apartment-form-utils.ts`
+- [x] 3.4 Update `AddApartmentSheet.tsx` imports; verify is <250 lines
 
 ## 4. Break Up App.tsx (728 lines → <250 in App, handlers extracted)
 
