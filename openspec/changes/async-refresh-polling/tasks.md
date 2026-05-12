@@ -51,23 +51,33 @@
 - [x] 6.5 Show warning toast on timeout with message: "Refresh taking longer than expected — data will update when ready"
 - [x] 6.6 Trigger `workspace.actions.refresh()` on successful completion only (replaces local pending state with server data)
 
-## 7. Backend Tests
+## 7. Backend: Test Infrastructure (prerequisites for 7.x tests)
+
+- [ ] 7a.1 Add 6 base URL fields (`googleMapsBaseURL`, `overpassBaseURL`, `openRouteBaseURL`, `osrmBaseURL`, `nominatimBaseURL`, `rentCastBaseURL`) to the `Clients` struct in `providers.go`
+- [ ] 7a.2 Extend `NewClientsWithVendorPolicy` constructor with trailing variadic `baseURLs ...string` param; `NewClients` passes through unchanged
+- [ ] 7a.3 Replace all 8 hardcoded API URLs in `providers.go` with the configurable base URL fields (empty → production default)
+- [ ] 7a.4 Create `backend/internal/app/testdata/fixtures/` directory with canned JSON response files (geocode, directions, overpass, walking, osrm, rentcast, nominatim, findplace)
+- [ ] 7a.5 Create `newStubServer(t)` test helper in `server_test.go` with path-based routing, `?fail=1` for 500s, and `/delay?s=N` for controlled sleeps
+- [ ] 7a.6 Extend `newTestServer` to accept optional `baseURLs ...string` and pass them to `NewClients`
+
+## 8. Backend Tests
 
 - [x] 7.1 Test WAL mode is enabled after `Open()`
 - [x] 7.2 Test column migration adds `refresh_status` and sets NULL existing rows to `idle`
 - [x] 7.3 Test refresh returns 202 immediately with `{ data: { accepted: true } }`
-- [ ] 7.4 Test status transitions: idle → pending → completed after goroutine finishes
+- [ ] 7.4 Test status transitions: idle → pending → completed after goroutine finishes (uses stub with geocode success)
 - [x] 7.5 Test duplicate refresh returns 409 Conflict
-- [ ] 7.6 Test goroutine panic sets status to failed (via recover)
-- [ ] 7.7 Test detached context: goroutine completes even after handler returns
+- [ ] 7.6 Test goroutine panic sets status to failed (deferred — manual smoke, see 8.6)
+- [ ] 7.7 Test detached context: goroutine completes even after handler returns (uses stub `/delay?s=3` to create observation window)
 - [x] 7.8 Test `ResetStalePending` clears stuck pending apartments on startup
-- [ ] 7.9 Test partial refresh: POI fails but commute succeeds → status `completed`
+- [ ] 7.9 Test partial refresh: POI fails but commute succeeds → status `completed` (stub: geocode success, POI `?fail=1`)
 - [x] 7.10 Test `/api/apartments/{id}/status` returns lightweight `{ id, refresh_status }` payload
 
-## 8. Docker Rebuild & Smoke Test
+## 9. Docker Rebuild & Smoke Test
 
 - [x] 8.1 Rebuild Docker image: `docker compose up --build -d backend`
 - [x] 8.2 Verify existing apartments have `refresh_status: "idle"` after migration
 - [x] 8.3 Smoke test: trigger refresh → verify 202 → poll status → verify completion
 - [ ] 8.4 Smoke test: kill backend mid-refresh → restart → verify pending cleared to idle
 - [x] 8.5 Smoke test: trigger refresh on two apartments → verify both complete independently
+- [ ] 8.6 Smoke test: trigger goroutine panic → verify status set to `failed` (manual, see 7.6)

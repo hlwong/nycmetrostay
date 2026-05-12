@@ -101,7 +101,7 @@ Plus `db.SetMaxOpenConns(1)` — single writer, concurrent readers, prevents WAL
 
 **Chosen: Make external API base URLs configurable on `Clients`, with `httptest.NewServer` stubs for integration tests.**
 
-Four new fields on `Clients`:
+Six new fields on `Clients` — one per external domain the providers call:
 
 ```go
 type Clients struct {
@@ -109,15 +109,39 @@ type Clients struct {
     googleMapsBaseURL  string  // default: https://maps.googleapis.com
     overpassBaseURL    string  // default: https://overpass-api.de
     openRouteBaseURL   string  // default: https://api.openrouteservice.org
+    osrmBaseURL        string  // default: https://router.project-osrm.org
+    nominatimBaseURL   string  // default: https://nominatim.openstreetmap.org
     rentCastBaseURL    string  // default: https://api.rentcast.io
 }
 ```
 
-**Constructor:** Extend `NewClients` with trailing variadic `baseURLs ...string` (backward-compatible, no existing callers broken). Order: `[mapsURL, overpassURL, orsURL, rentcastURL]`. Empty strings fall back to production defaults.
+Google Maps is a single base URL but serves 3 distinct endpoints (FindPlace, Geocode, Directions) — handled naturally by path-based routing in the stub, no additional fields needed.
 
-**Test stubs:** A test helper creates `httptest.NewServer` with canned JSON fixture responses. Routing is path-based: `/geocode*`, `/directions*`, `/poi*`, `/vendor*`. Query parameter `?fail=1` triggers a 500 for failure-mode tests. No external dependencies (Docker, WireMock, testcontainers).
+**Constructor:** Extend `NewClientsWithVendorPolicy` with trailing variadic `baseURLs ...string`. Order: `[mapsURL, overpassURL, orsURL, osrmURL, nominatimURL, rentcastURL]`. Empty strings fall back to production defaults. `NewClients` passes through to `NewClientsWithVendorPolicy` — no signature change needed for `NewClients` itself. Backward-compatible; existing callers pass zero baseURLs and get production defaults.
+
+**Test helper:** `newTestServer(t, baseURLs ...string)` passes stub URLs through to `NewClients`. A separate function `newStubServer(t)` creates `httptest.NewServer` with a handler routing by URL path. The handler supports:
+
+| Path pattern | Returns | Query params |
+|-------------|---------|-------------|
+| `/maps/api/place/findplacefromtext*` | `findplace-response.json` | `?fail=1` → 500 |
+| `/maps/api/geocode*` | `geocode-response.json` | `?fail=1` → 500 |
+| `/maps/api/directions*` | `directions-response.json` | `?fail=1` → 500 |
+| `/api/interpreter*` (POST) | `overpass-response.json` | `?fail=1` → 500 |
+| `/v2/directions/foot-walking*` | `walking-response.json` | `?fail=1` → 500 |
+| `/route/v1/foot/*` | `osrm-response.json` | `?fail=1` → 500 |
+| `/v1/properties*` | `rentcast-response.json` | `?fail=1` → 500 |
+| `/search*` | `nominatim-response.json` | `?fail=1` → 500 |
+| `/delay*` | waits N seconds then 200 | `?s=N` (test 7.7) |
+
+**Fixture content:** JSON fixture files live under `backend/internal/app/testdata/fixtures/`. Each must contain the minimum fields that `Clients.Refresh()` unmarshals. Recommended approach: capture a real API response once (via curl or an integration test run with real keys), trim to required fields, and save as the fixture. See `providers.go` struct tags for exact field names.
+
+**Fallback routing:** When a primary provider fails (e.g., ORS → OSRM fallback for walking, Google geocode → Nominatim fallback), both URLs MUST route to the stub. Tests configure all six base URLs to the same stub server. The stub handles path-based routing naturally — no additional infrastructure needed.
 
 **Rationale:** The remaining async-refresh tests (7.4, 7.6, 7.7, 7.9) require observing goroutine completion behavior, which needs at least one external domain to succeed. With empty API keys in test, all domains fail — blocking completion-path tests. Making URLs configurable lets tests point at a local stub server returning canned 200s. The stub approach (`httptest.NewServer`) was chosen over WireMock/Docker (adds infra dependency) and testcontainers-go (adds Go dependency) — zero-dependency, sub-second test startup, same canned JSON fixtures either way.
+
+**Task 7.6 (goroutine panic) exception:** Stubs return well-formed JSON and can't trigger internal panics. This test is deferred to a manual smoke test (see 8.6).
+
+**Task 7.7 (detached context) strategy:** The stub's `/delay?s=N` path introduces a controlled sleep, giving the test a 2-3 second window to assert that the handler returned 202 and status is `pending` (proving the goroutine outlived the HTTP request). On completion, status transitions to `completed`.
 
 _Alternatives:_
 

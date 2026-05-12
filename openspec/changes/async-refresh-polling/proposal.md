@@ -31,9 +31,10 @@ Apartment refresh (POST /api/apartments/{id}/refresh) currently blocks for up to
 
 ## Impact
 
-- Backend: server.go (handleRefreshApartment, handleRefreshBatch, new GET /status endpoint), store.go (WAL mode, migration, ResetStalePending), models.go (RefreshStatus type)
+- Backend: server.go (handleRefreshApartment, handleRefreshBatch, new GET /status endpoint), store.go (WAL mode, migration, ResetStalePending), models.go (RefreshStatus type), providers.go (6 base URL fields, constructor changes)
 - Frontend: api/client.ts (refreshApartment, refreshBatch, new pollForCompletion), AddApartmentSheet.tsx
 - API: New `GET /api/apartments/{id}/status` lightweight polling endpoint
 - Database: SQLite WAL mode + busy_timeout; ALTER TABLE ADD COLUMN refresh_status with migration
 - Types: `refresh_status` on Apartment model (frontend + backend), Go `RefreshStatus` typed constants
-- No new external dependencies
+- Tests: `server_test.go` (stub server helper, newTestServer URL wiring), `backend/internal/app/testdata/fixtures/` (canned JSON responses)
+- No new Go or npm package dependencies
