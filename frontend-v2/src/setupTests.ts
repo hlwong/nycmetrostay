@@ -24,15 +24,22 @@ afterEach(() => {
     }
 })
 
-// --- MSW / Telemetry mock ---
+// --- jsdom crypto polyfill (crypto.randomUUID not in jsdom) ---
 
-vi.mock("@/api/client", async () => {
-    const actual = await vi.importActual("@/api/client")
-    return {
-        ...actual,
-        sendTelemetry: vi.fn(() => Promise.resolve())
+Object.defineProperty(globalThis, "crypto", {
+    writable: true,
+    value: {
+        ...globalThis.crypto,
+        randomUUID: () => "00000000-0000-4000-8000-000000000000"
     }
 })
+
+// --- Faro / Telemetry mock ---
+
+vi.mock("@/observability/faro.context", () => ({
+    FaroProvider: ({ children }: { children: React.ReactNode }) => children,
+    useFaro: () => undefined
+}))
 
 // --- Leaflet & react-leaflet mocks ---
 

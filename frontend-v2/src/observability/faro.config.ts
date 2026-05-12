@@ -1,4 +1,5 @@
 import { ReactIntegration } from "@grafana/faro-react"
+import type { Faro } from "@grafana/faro-web-sdk"
 import {
     ConsoleInstrumentation,
     ErrorsInstrumentation,
@@ -11,13 +12,20 @@ import {
 const COLLECTOR_URL =
     import.meta.env.VITE_FARO_COLLECTOR_URL ?? "http://localhost:12346/collect"
 
-export function initFaro(): void {
+/** The Faro SDK instance, or undefined when gated or initialization fails. */
+export type FaroInstance = Faro | undefined
+
+/**
+ * Initializes the Grafana Faro Web SDK.
+ * Returns the Faro instance for pushEvent use, or undefined when gated.
+ */
+export function initFaro(): FaroInstance {
     if (import.meta.env.VITE_FARO_ENABLED === "false") {
-        return
+        return undefined
     }
 
     try {
-        initializeFaro({
+        return initializeFaro({
             url: COLLECTOR_URL,
             app: {
                 name: "nycmetrostay-frontend",
@@ -34,5 +42,6 @@ export function initFaro(): void {
         })
     } catch {
         // Faro initialization failure must not block app render
+        return undefined
     }
 }

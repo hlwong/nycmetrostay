@@ -100,8 +100,9 @@ export function MapViewport({
     useEffect(() => {
         let cancelled = false
         fetchMapData()
-            .then(items => {
+            .then(result => {
                 if (cancelled) return
+                const items = result.data
                 if (!items || !Array.isArray(items)) return
                 setMapDataByApartment(prev => {
                     const map = new Map(prev)
@@ -137,8 +138,9 @@ export function MapViewport({
 
         let cancelled = false
         fetchMapData()
-            .then(items => {
+            .then(result => {
                 if (cancelled) return
+                const items = result.data
                 if (!items || !Array.isArray(items)) return
                 setMapDataByApartment(prev => {
                     const map = new Map(prev)

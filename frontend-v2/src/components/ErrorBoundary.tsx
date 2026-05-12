@@ -1,9 +1,11 @@
 import { Component, type ErrorInfo, type ReactNode } from "react"
-import { sendTelemetry } from "@/api/client"
+import { generateRequestId } from "@/api/request-id"
 import { Button } from "@/components/ui/button"
+import type { FaroInstance } from "@/observability/faro.config"
 
 interface Props {
     children: ReactNode
+    faro?: FaroInstance
 }
 
 interface State {
@@ -22,14 +24,17 @@ export class ErrorBoundary extends Component<Props, State> {
     }
 
     componentDidCatch(error: Error, info: ErrorInfo) {
-        sendTelemetry({
-            flow_name: "runtime_error",
-            outcome: "error",
-            error_message: error.message,
-            component_stack: info.componentStack?.slice(0, 1000)
-        }).catch(() => {
+        try {
+            this.props.faro?.api.pushEvent("flow_event", {
+                flow_name: "runtime_error",
+                outcome: "error",
+                error_message: error.message,
+                component_stack: info.componentStack?.slice(0, 1000) ?? "",
+                request_id: generateRequestId()
+            })
+        } catch {
             // fire-and-forget — don't re-throw telemetry failures
-        })
+        }
     }
 
     handleRetry = () => {

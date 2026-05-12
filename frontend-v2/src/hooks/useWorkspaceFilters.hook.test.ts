@@ -14,8 +14,11 @@ import { server } from "@/mocks/server"
 import { createMockApartment } from "@/test-utils/mockApartment"
 import { useWorkspaceFilters } from "./useWorkspaceFilters"
 
-// Spy on fetch to detect telemetry POST calls
-let fetchSpy: ReturnType<typeof vi.spyOn>
+// Mock Faro instance for telemetry verification
+const pushEventSpy = vi.fn()
+const mockFaro = { api: { pushEvent: pushEventSpy } } as unknown as Parameters<
+    typeof useWorkspaceFilters
+>[1]
 
 beforeAll(() => server.listen())
 afterEach(() => server.resetHandlers())
@@ -77,8 +80,7 @@ beforeEach(() => {
     } catch {
         /* ignore */
     }
-    // Spy on fetch to detect telemetry calls
-    fetchSpy = vi.spyOn(globalThis, "fetch")
+    pushEventSpy.mockClear()
     // Force API failure so the hook uses frontend-shaped fallback data
     server.use(
         http.get("http://localhost:8000/api/apartments", () => {
@@ -87,34 +89,36 @@ beforeEach(() => {
     )
 })
 
-afterEach(() => {
-    fetchSpy?.mockRestore()
-})
-
 describe("useWorkspaceFilters", () => {
     it("starts loading and transitions to loaded", async () => {
-        const { result } = renderHook(() => useWorkspaceFilters(mockApts))
+        const { result } = renderHook(() =>
+            useWorkspaceFilters(mockApts, mockFaro)
+        )
         expect(result.current.status).toBe("loading")
         await waitFor(() => expect(result.current.status).toBe("loaded"))
     })
 
     it("uses fallback apartments when API fails", async () => {
-        const { result } = renderHook(() => useWorkspaceFilters(mockApts))
+        const { result } = renderHook(() =>
+            useWorkspaceFilters(mockApts, mockFaro)
+        )
         await waitFor(() => expect(result.current.status).toBe("loaded"))
         expect(result.current.apartments.length).toBe(3)
     })
 
     it("filters by search query", async () => {
-        const { result } = renderHook(() => useWorkspaceFilters(mockApts))
+        const { result } = renderHook(() =>
+            useWorkspaceFilters(mockApts, mockFaro)
+        )
         await waitFor(() => expect(result.current.status).toBe("loaded"))
 
-        act(() => result.current.actions.setSearchQuery("chelsea")) // won't match Manhattan addresses
-        // "Oak Ave" contains no "chelsea", "Pine Rd" contains no "chelsea", "Test St" no "chelsea"
-        // use addressInput: "123 Test St" — doesn't contain "chelsea"
+        act(() => result.current.actions.setSearchQuery("chelsea"))
     })
 
     it("filters by bedrooms", async () => {
-        const { result } = renderHook(() => useWorkspaceFilters(mockApts))
+        const { result } = renderHook(() =>
+            useWorkspaceFilters(mockApts, mockFaro)
+        )
         await waitFor(() => expect(result.current.status).toBe("loaded"))
 
         act(() => result.current.actions.setBedrooms("studio"))
@@ -125,7 +129,9 @@ describe("useWorkspaceFilters", () => {
     })
 
     it("filters by price range", async () => {
-        const { result } = renderHook(() => useWorkspaceFilters(mockApts))
+        const { result } = renderHook(() =>
+            useWorkspaceFilters(mockApts, mockFaro)
+        )
         await waitFor(() => expect(result.current.status).toBe("loaded"))
 
         act(() => result.current.actions.setPriceRange([3000, 4000]))
@@ -136,7 +142,9 @@ describe("useWorkspaceFilters", () => {
     })
 
     it("filters by amenities", async () => {
-        const { result } = renderHook(() => useWorkspaceFilters(mockApts))
+        const { result } = renderHook(() =>
+            useWorkspaceFilters(mockApts, mockFaro)
+        )
         await waitFor(() => expect(result.current.status).toBe("loaded"))
 
         act(() =>
@@ -153,7 +161,9 @@ describe("useWorkspaceFilters", () => {
     })
 
     it("sorts by price low to high", async () => {
-        const { result } = renderHook(() => useWorkspaceFilters(mockApts))
+        const { result } = renderHook(() =>
+            useWorkspaceFilters(mockApts, mockFaro)
+        )
         await waitFor(() => expect(result.current.status).toBe("loaded"))
 
         act(() => result.current.actions.setSort("price-low"))
@@ -162,7 +172,9 @@ describe("useWorkspaceFilters", () => {
     })
 
     it("sorts by price high to low", async () => {
-        const { result } = renderHook(() => useWorkspaceFilters(mockApts))
+        const { result } = renderHook(() =>
+            useWorkspaceFilters(mockApts, mockFaro)
+        )
         await waitFor(() => expect(result.current.status).toBe("loaded"))
 
         act(() => result.current.actions.setSort("price-high"))
@@ -171,19 +183,25 @@ describe("useWorkspaceFilters", () => {
     })
 
     it("computes median rent", async () => {
-        const { result } = renderHook(() => useWorkspaceFilters(mockApts))
+        const { result } = renderHook(() =>
+            useWorkspaceFilters(mockApts, mockFaro)
+        )
         await waitFor(() => expect(result.current.status).toBe("loaded"))
         expect(result.current.derived.medianRent).toBe(3500)
     })
 
     it("computes price range bounds", async () => {
-        const { result } = renderHook(() => useWorkspaceFilters(mockApts))
+        const { result } = renderHook(() =>
+            useWorkspaceFilters(mockApts, mockFaro)
+        )
         await waitFor(() => expect(result.current.status).toBe("loaded"))
         expect(result.current.state.priceRangeBounds).toEqual([2800, 4200])
     })
 
     it("handles transit filters", async () => {
-        const { result } = renderHook(() => useWorkspaceFilters(mockApts))
+        const { result } = renderHook(() =>
+            useWorkspaceFilters(mockApts, mockFaro)
+        )
         await waitFor(() => expect(result.current.status).toBe("loaded"))
 
         act(() =>
@@ -195,38 +213,43 @@ describe("useWorkspaceFilters", () => {
     })
 
     it("handles exclusion filters", async () => {
-        const { result } = renderHook(() => useWorkspaceFilters(mockApts))
+        const { result } = renderHook(() =>
+            useWorkspaceFilters(mockApts, mockFaro)
+        )
         await waitFor(() => expect(result.current.status).toBe("loaded"))
 
         act(() =>
             result.current.actions.setSelectedExclusionFilters(["Walk-ups"])
         )
         const visible = result.current.derived.visibleApartments
-        // Walk-ups = doorman !== "yes". apt 2 has "no", apt 1 and 3 have "yes"
         expect(visible.length).toBe(1)
     })
 
     // --- Telemetry tests ---
 
-    function getTelemetryCalls() {
-        return fetchSpy.mock.calls.filter(
-            ([url]: [string | URL | Request]) =>
-                typeof url === "string" && url.includes("/api/telemetry")
+    function getPushEventCalls() {
+        return pushEventSpy.mock.calls.filter(
+            (call: unknown[]) => call[0] === "flow_event"
         )
     }
 
-    it("emits telemetry on apartment load fallback", async () => {
-        renderHook(() => useWorkspaceFilters(mockApts))
+    it("emits telemetry via pushEvent on apartment load fallback", async () => {
+        renderHook(() => useWorkspaceFilters(mockApts, mockFaro))
         await waitFor(() => {
-            expect(getTelemetryCalls().length).toBeGreaterThan(0)
+            expect(getPushEventCalls().length).toBeGreaterThan(0)
         })
+        const lastCall = getPushEventCalls()[0]
+        expect(lastCall[0]).toBe("flow_event")
+        expect(lastCall[1]).toHaveProperty("request_id")
     })
 
-    it("emits telemetry on apartment save fallback", async () => {
-        const { result } = renderHook(() => useWorkspaceFilters(mockApts))
+    it("emits telemetry via pushEvent on apartment save fallback", async () => {
+        const { result } = renderHook(() =>
+            useWorkspaceFilters(mockApts, mockFaro)
+        )
         await waitFor(() => expect(result.current.status).toBe("loaded"))
 
-        const priorCount = getTelemetryCalls().length
+        const priorCount = getPushEventCalls().length
 
         // Force POST /api/apartments to fail so save falls back
         server.use(
@@ -243,25 +266,28 @@ describe("useWorkspaceFilters", () => {
             })
         })
 
-        expect(getTelemetryCalls().length).toBeGreaterThan(priorCount)
+        expect(getPushEventCalls().length).toBeGreaterThan(priorCount)
     })
 
-    it("sendTelemetry does not throw on transport failure and completes fire-and-forget", async () => {
-        renderHook(() => useWorkspaceFilters(mockApts))
-        await waitFor(() => {
-            expect(getTelemetryCalls().length).toBeGreaterThan(0)
+    it("pushEvent does not throw and completes fire-and-forget", async () => {
+        pushEventSpy.mockImplementationOnce(() => {
+            throw new Error("transport failed")
         })
-        // Test completes without errors → fire-and-forget working
+        renderHook(() => useWorkspaceFilters(mockApts, mockFaro))
+        await waitFor(() => {
+            expect(getPushEventCalls().length).toBe(0)
+        })
     })
 
     it("does not emit telemetry for low-level filter mutations", async () => {
-        const { result } = renderHook(() => useWorkspaceFilters(mockApts))
+        const { result } = renderHook(() =>
+            useWorkspaceFilters(mockApts, mockFaro)
+        )
         await waitFor(() => expect(result.current.status).toBe("loaded"))
 
-        const mountCount = getTelemetryCalls().length
+        const mountCount = getPushEventCalls().length
         expect(mountCount).toBeGreaterThan(0)
 
-        // Low-level filter mutations — should NOT emit additional telemetry
         act(() => result.current.actions.setSearchQuery(""))
         act(() => result.current.actions.setSort("final-score"))
         act(() => result.current.actions.setBedrooms("all"))
@@ -269,8 +295,6 @@ describe("useWorkspaceFilters", () => {
         act(() => result.current.actions.setSelectedTransitFilters([]))
         act(() => result.current.actions.setSelectedExclusionFilters([]))
 
-        // The hook itself should not emit telemetry for any of these —
-        // telemetry calls only come from App.tsx handler wrappers
-        expect(getTelemetryCalls().length).toBe(mountCount)
+        expect(getPushEventCalls().length).toBe(mountCount)
     })
 })

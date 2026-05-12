@@ -5,7 +5,7 @@ import { ErrorBoundary } from "./ErrorBoundary"
 describe("ErrorBoundary", () => {
     it("renders children when no error", () => {
         render(
-            <ErrorBoundary>
+            <ErrorBoundary faro={undefined}>
                 <p>No errors here</p>
             </ErrorBoundary>
         )
@@ -14,6 +14,6 @@ describe("ErrorBoundary", () => {
 
     // Note: Full ErrorBoundary error-catching tests require careful
     // React 18+ error boundary setup in jsdom. The operational telemetry
-    // from ErrorBoundary (sendTelemetry on componentDidCatch) is verified
+    // from ErrorBoundary (pushEvent on componentDidCatch) is verified
     // through the hook integration tests and the telemetry smoke tests.
 })

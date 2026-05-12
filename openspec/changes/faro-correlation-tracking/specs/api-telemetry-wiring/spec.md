@@ -40,13 +40,13 @@ When `saveApartment` fails (API error), the application SHALL send a telemetry e
 
 ### Requirement: Unhandled React errors SHALL report telemetry
 
-A React error boundary SHALL catch unhandled rendering errors and send a telemetry event via `faro.api.pushEvent("flow_event", { ... })` with `flow_name: "runtime_error"` and `outcome: "failure"`.
+A React error boundary SHALL catch unhandled rendering errors and send a telemetry event via `faro.api.pushEvent("flow_event", { ... })` preserving the existing payload shape: `flow_name: "runtime_error"`, `outcome: "error"`, `error_message`, and `component_stack`.
 
 #### Scenario: Unhandled render error sends telemetry
 
 - **WHEN** a React component throws an unhandled error during rendering
 - **THEN** the error boundary catches the error
-- **THEN** `faro.api.pushEvent` is called with `{ event_name: "runtime_error", flow_name: "runtime_error", outcome: "failure", context: error.stack, request_id: <correlationId> }`
+- **THEN** `faro.api.pushEvent` is called with `{ flow_name: "runtime_error", outcome: "error", error_message: error.message, component_stack: info.componentStack?.slice(0, 1000), request_id: <correlationId> }`
 - **THEN** the error boundary displays a fallback UI
 
 ### Requirement: Telemetry send failures SHALL be silent

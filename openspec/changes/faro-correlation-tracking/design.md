@@ -1,6 +1,6 @@
 ## Context
 
-Phase 1 (`add-faro-frontend-observability`, archived 2026-05-12) installed Grafana Faro Web SDK v2.6.3 in the frontend-v2 as an additive observability path. Faro captures browser-native signals (Web Vitals, uncaught errors, console breadcrumbs, session metadata, navigation timing) and routes them through Alloy's `faro.receiver` → Loki. 
+Phase 1 (`add-faro-frontend-observability`, archived 2026-05-12) installed Grafana Faro Web SDK v2.6.3 in the frontend-v2 as an additive observability path. Faro captures browser-native signals (Web Vitals, uncaught errors, console breadcrumbs, session metadata, navigation timing) and routes them through Alloy's `faro.receiver` → Loki.
 
 Phase 1 explicitly left the existing flow-level telemetry path untouched: `POST /api/telemetry` with ~12 `sendTelemetry()` calls across `App.tsx`, `ErrorBoundary.tsx`, and `useWorkspaceFilters.ts`. These two paths are **completely disconnected** — a Faro error event in Loki has no way to be correlated with the API call that triggered it, and a `sendTelemetry` event in Loki carries no browser session context.
 
@@ -21,9 +21,9 @@ The frontend ignores the response header and never passes an ID on requests. The
 
 **Current telemetry split:**
 
-| Path | What It Captures | Transport | Destination |
-|---|---|---|---|
-| Faro SDK | Web Vitals, errors, console, sessions, nav timing | `POST /collect` (Alloy) | Loki |
+| Path          | What It Captures                                  | Transport                          | Destination                      |
+| ------------- | ------------------------------------------------- | ---------------------------------- | -------------------------------- |
+| Faro SDK      | Web Vitals, errors, console, sessions, nav timing | `POST /collect` (Alloy)            | Loki                             |
 | sendTelemetry | Flow events (load, save, refresh, error boundary) | `POST /api/telemetry` (Go backend) | Backend logs → (eventually) Loki |
 
 These two paths never share an ID. An error boundary telemetry event can't be correlated with the Faro error that preceded it.
@@ -83,13 +83,14 @@ These two paths never share an ID. An error boundary telemetry event can't be co
 ### Decision 4: pushEvent schema for flow telemetry
 
 **Choice:** `pushEvent` calls use a consistent schema:
+
 ```typescript
 faro.api.pushEvent("flow_event", {
     event_name: "apartment_load_failed",
     flow_name: "apartment_load",
     outcome: "fallback",
     request_id: correlationId, // Matches X-Request-Id header
-    ...rest
+    ...rest,
 })
 ```
 
@@ -101,13 +102,21 @@ faro.api.pushEvent("flow_event", {
 
 **Rationale:** Most flow telemetry events are tied to a single API call (save succeeded, load failed). The rare multi-request flows (polling, batch refresh) get separate IDs per request — this is simpler than building an explicit span/root-span model and matches the existing granularity of `sendTelemetry` calls.
 
-### Decision 6: /api/telemetry deprecation strategy
+### Decision 6: UI-only events generate their own correlation IDs
+
+**Choice:** Telemetry events for pure UI interactions with no associated API call (viewport_search, apartment_focus_changed, compare_set_changed, compare_mode_entered/exited, compare_set_removed — all 9 App.tsx call sites) SHALL generate a fresh correlation ID via `generateRequestId()` at the call site and pass it to `pushEvent`.
+
+**Rationale:** These events are triggered by user actions (typing, clicking, toggling) with no `fetchJSON` call. Per Decision 2, correlation IDs are generated in `fetchJSON` — but these sites never call `fetchJSON`. Generating a fresh ID at the call site keeps the pattern consistent (every event has a `request_id`) without over-engineering a shared context.
+
+**Note on `pushEvent` attribute types:** Faro's `EventAttributes = Record<string, string>` — all attribute values MUST be strings. Existing `sendTelemetry` call sites already use string values (`outcome: "success"`, `context: "search: ..."`), so this is compatible. Any future numeric or boolean attributes must be stringified.
+
+### Decision 7: /api/telemetry deprecation strategy
 
 **Choice:** Keep the endpoint functional. Mark it as deprecated with a comment. `sendTelemetry()` becomes a no-op wrapper with a console warning in development. Remove after one release cycle if no issues.
 
 **Rationale:** The backend handles `POST /api/telemetry` via `handleTelemetry` — it's a simple request-id-bearing logger. Keeping it costs nothing. Removing it immediately risks undetected callers (though audit shows all callers are in-repo). Conservative approach: deprecate, observe, remove.
 
-### Decision 7: Backend X-Request-Id middleware change
+### Decision 8: Backend X-Request-Id middleware change
 
 **Choice:** In `withLogging`, change the UUID generation from unconditional to conditional:
 

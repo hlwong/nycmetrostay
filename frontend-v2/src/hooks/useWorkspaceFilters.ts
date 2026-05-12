@@ -3,9 +3,10 @@ import { toast } from "sonner"
 import {
     loadApartments,
     pollForCompletion,
-    saveApartmentWithResult,
-    sendTelemetry
+    saveApartmentWithResult
 } from "@/api/client"
+import { generateRequestId } from "@/api/request-id"
+import type { FaroInstance } from "@/observability/faro.config"
 import type {
     Apartment,
     ApartmentCreateRequest,
@@ -264,7 +265,10 @@ function saveWorkspaceFilters(filters: SavedWorkspaceFilters) {
 
 // --- Main hook ---
 
-export function useWorkspaceFilters(allApartments?: Apartment[]) {
+export function useWorkspaceFilters(
+    allApartments?: Apartment[],
+    faro?: FaroInstance
+) {
     const fallbackData: Apartment[] = allApartments ?? []
 
     // Internal apartment CRUD state (moved from App.tsx useState)
@@ -317,12 +321,13 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
                     setApartments(result.apartments)
                 } else {
                     // API returned demo data — use provided fallback
-                    sendTelemetry({
+                    faro?.api.pushEvent("flow_event", {
                         event_name: "apartment_load_fallback",
                         flow_name: "fallback_demo",
                         outcome: "fallback",
-                        context: "Loaded apartments from demo data"
-                    }).catch(() => {})
+                        context: "Loaded apartments from demo data",
+                        request_id: result.requestId
+                    })
                     if (apartments.length === 0 && allApartments?.length) {
                         setApartments(allApartments)
                     }
@@ -337,12 +342,13 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
                 } else if (apartments.length === 0) {
                     setError("Failed to load apartments.")
                 }
-                sendTelemetry({
+                faro?.api.pushEvent("flow_event", {
                     event_name: "apartment_load_failed",
                     flow_name: "apartment_load",
                     outcome: "failure",
-                    context: "Network unreachable — using cached data"
-                }).catch(() => {})
+                    context: "Network unreachable — using cached data",
+                    request_id: generateRequestId()
+                })
                 setStatus("loaded")
             })
 
@@ -390,8 +396,9 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
 
     // Background-poll: wait for geo data to populate, then refresh list + notify
     const pollForGeoData = useCallback((apartmentId: number) => {
+        const requestId = generateRequestId()
         const loadingId = toast.loading("Refreshing location data…")
-        pollForCompletion(apartmentId, 120000).then(pollResult => {
+        pollForCompletion(apartmentId, requestId, 120000).then(pollResult => {
             toast.dismiss(loadingId)
             if (pollResult.status === "completed") {
                 loadApartments().then(reload => {
@@ -494,30 +501,32 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
                 }
 
                 // API returned demo data (backend unreachable) — keep optimistic update
-                sendTelemetry({
+                faro?.api.pushEvent("flow_event", {
                     event_name: "apartment_save_fallback",
                     flow_name: "apartment_save",
                     outcome: "fallback",
                     context: isNew
                         ? "Create fell back to demo"
-                        : "Update fell back to demo"
-                }).catch(() => {})
+                        : "Update fell back to demo",
+                    request_id: result.requestId
+                })
                 return { success: true }
             } catch (err) {
                 // Rollback on failure — revert to snapshot
                 const message =
                     err instanceof Error ? err.message : "Save failed"
                 setApartments(apartmentsSnapshotRef.current)
-                sendTelemetry({
+                faro?.api.pushEvent("flow_event", {
                     event_name: "apartment_save_failed",
                     flow_name: "apartment_save",
                     outcome: "failure",
-                    context: message
-                }).catch(() => {})
+                    context: message,
+                    request_id: generateRequestId()
+                })
                 return { success: false, error: message }
             }
         },
-        [apartments, pollForGeoData]
+        [apartments, pollForGeoData, faro]
     )
 
     const openAddApartment = useCallback(() => {

@@ -6,7 +6,7 @@ Phase 1 added Faro for browser-native signals (Web Vitals, errors, console), but
 
 - Frontend API client (`fetchJSON`) generates a UUID per logical operation via `crypto.randomUUID()` and sends it as `X-Request-Id` on every request
 - Faro `initFaro()` returns the Faro SDK instance so callers can use `faro.api.pushEvent()` for flow-level events
-- All existing `sendTelemetry()` call sites (~12) are migrated to `faro.api.pushEvent()` with correlation IDs
+- All existing `sendTelemetry()` call sites (14 across App.tsx, ErrorBoundary.tsx, and useWorkspaceFilters.ts) are migrated to `faro.api.pushEvent()` with correlation IDs
 - Backend `withLogging` middleware reads `X-Request-Id` from request header first, falls back to generating one if absent (no behavioral change — already returns the header)
 - `POST /api/telemetry` endpoint remains temporarily for backward compat but is marked deprecated
 - `sendTelemetry()` client function becomes a no-op wrapper that emits a deprecation warning
@@ -25,7 +25,7 @@ Phase 1 added Faro for browser-native signals (Web Vitals, errors, console), but
 
 ## Impact
 
-- Frontend: `src/api/client.ts` (add UUID generation, X-Request-Id header), `src/observability/faro.config.ts` (return instance), ~12 `sendTelemetry()` call sites across `App.tsx`, `ErrorBoundary.tsx`, `useWorkspaceFilters.ts`
+- Frontend: `src/api/client.ts` (add UUID generation, X-Request-Id header), `src/observability/faro.config.ts` (return instance), 14 `sendTelemetry()` call sites across `App.tsx` (9 sites), `ErrorBoundary.tsx` (1 site), `useWorkspaceFilters.ts` (4 sites)
 - Backend: `server.go` `withLogging` (read header first instead of always generating — minimal change)
 - Tests: `client.test.ts` (verify X-Request-Id), `faro.config` tests, affected hook/component tests
 - API: `POST /api/telemetry` remains but is no longer the primary path

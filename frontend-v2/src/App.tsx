@@ -7,7 +7,7 @@ import {
     useState
 } from "react"
 import { toast } from "sonner"
-import { sendTelemetry } from "@/api/client"
+import { generateRequestId } from "@/api/request-id"
 import { ApartmentDataTable } from "@/components/apartment-data-table"
 import { AppSidebar } from "@/components/app-sidebar"
 import { ErrorBanner } from "@/components/ErrorBanner"
@@ -23,6 +23,7 @@ import { ApartmentDetailsDialog } from "@/components/workspace/ApartmentDetailsD
 import { CompareSheet } from "@/components/workspace/CompareSheet"
 import { useWorkspaceFilters } from "@/hooks/useWorkspaceFilters"
 import { formatRent } from "@/lib/formatting"
+import { useFaro } from "@/observability/faro.context"
 import type { Apartment, ApartmentInput, SortFilter } from "@/types"
 
 import { limitCompareSelection } from "@/utils/compare"
@@ -34,8 +35,10 @@ function uniqueApartments(apartments: Apartment[]) {
 // --- Loading state UI ---
 
 function App() {
+    const faro = useFaro()
+
     // T5.1: Direct hook invocation — no pre-loaded argument (hook fetches itself)
-    const workspace = useWorkspaceFilters([])
+    const workspace = useWorkspaceFilters([], faro)
 
     const [selectedId, setSelectedId] = useState<number | null>(null)
     const [compareOpen, setCompareOpen] = useState(false)
@@ -127,38 +130,50 @@ function App() {
 
     // --- UI handler wrappers (dispatch + map focus mode) ---
 
+    /** Emit a flow-level telemetry event through Faro. Silently no-ops when Faro is gated. */
+    function pushFlowEvent(payload: Record<string, string>) {
+        try {
+            faro?.api.pushEvent("flow_event", payload)
+        } catch {
+            // fire-and-forget — don't let telemetry failures affect the app
+        }
+    }
+
     function handleSearchQueryChange(value: string) {
         workspace.actions.setSearchQuery(value)
         if (value.trim()) {
-            sendTelemetry({
+            pushFlowEvent({
                 event_name: "viewport_search",
                 flow_name: "workspace_interaction",
                 outcome: "success",
-                context: `search: ${value.slice(0, 80)}`
-            }).catch(() => {})
+                context: `search: ${value.slice(0, 80)}`,
+                request_id: generateRequestId()
+            })
         }
     }
 
     function handleBedroomsChange(value: "all" | "studio" | "1br" | "2br") {
         workspace.actions.setBedrooms(value)
         if (value !== "all") {
-            sendTelemetry({
+            pushFlowEvent({
                 event_name: "viewport_search",
                 flow_name: "workspace_interaction",
                 outcome: "success",
-                context: `bedrooms: ${value}`
-            }).catch(() => {})
+                context: `bedrooms: ${value}`,
+                request_id: generateRequestId()
+            })
         }
     }
 
     function handlePriceRangeChange(value: [number, number]) {
         workspace.actions.setPriceRange(value)
-        sendTelemetry({
+        pushFlowEvent({
             event_name: "viewport_search",
             flow_name: "workspace_interaction",
             outcome: "success",
-            context: `price: $${value[0]}-$${value[1]}`
-        }).catch(() => {})
+            context: `price: $${value[0]}-$${value[1]}`,
+            request_id: generateRequestId()
+        })
     }
 
     function handleSortChange(value: string) {
@@ -204,12 +219,13 @@ function App() {
     function handleSelectApartment(id: number | null) {
         setSelectedId(id)
         if (id !== null) {
-            sendTelemetry({
+            pushFlowEvent({
                 event_name: "apartment_focus_changed",
                 flow_name: "workspace_interaction",
                 outcome: "success",
-                context: `selected apartment ${id}`
-            }).catch(() => {})
+                context: `selected apartment ${id}`,
+                request_id: generateRequestId()
+            })
         }
     }
 
@@ -220,23 +236,25 @@ function App() {
             ids.length !== previous.length ||
             ids.some((id, i) => id !== previous[i])
         ) {
-            sendTelemetry({
+            pushFlowEvent({
                 event_name: "compare_set_changed",
                 flow_name: "workspace_interaction",
                 outcome: "success",
-                context: `compare_count: ${Math.min(ids.length, 3)}`
-            }).catch(() => {})
+                context: `compare_count: ${Math.min(ids.length, 3)}`,
+                request_id: generateRequestId()
+            })
         }
     }
 
     function handleCompareOpenChange(open: boolean) {
         setCompareOpen(open)
-        sendTelemetry({
+        pushFlowEvent({
             event_name: open ? "compare_mode_entered" : "compare_mode_exited",
             flow_name: "workspace_interaction",
             outcome: "success",
-            context: `compare_count: ${normalizedCompareSelectedIds.length}`
-        }).catch(() => {})
+            context: `compare_count: ${normalizedCompareSelectedIds.length}`,
+            request_id: generateRequestId()
+        })
     }
 
     // --- Apartment CRUD handlers (T4.1: now using hook's saveApartment) ---
@@ -317,7 +335,7 @@ function App() {
         workspace.error !== undefined && workspace.error.length > 0
 
     return (
-        <ErrorBoundary>
+        <ErrorBoundary faro={faro}>
             <SidebarProvider
                 style={
                     {
@@ -530,15 +548,17 @@ function App() {
                                                                       ]
                                                                     : prev
                                                         )
-                                                        sendTelemetry({
+                                                        pushFlowEvent({
                                                             event_name:
                                                                 "compare_set_changed",
                                                             flow_name:
                                                                 "workspace_interaction",
                                                             outcome: "success",
                                                             context:
-                                                                "surface: map_popup"
-                                                        }).catch(() => {})
+                                                                "surface: map_popup",
+                                                            request_id:
+                                                                generateRequestId()
+                                                        })
                                                     }}
                                                     onCompareRemove={id => {
                                                         setCompareSelectedIds(
@@ -548,15 +568,17 @@ function App() {
                                                                         i !== id
                                                                 )
                                                         )
-                                                        sendTelemetry({
+                                                        pushFlowEvent({
                                                             event_name:
                                                                 "compare_set_removed",
                                                             flow_name:
                                                                 "workspace_interaction",
                                                             outcome: "success",
                                                             context:
-                                                                "surface: map_popup"
-                                                        }).catch(() => {})
+                                                                "surface: map_popup",
+                                                            request_id:
+                                                                generateRequestId()
+                                                        })
                                                     }}
                                                     onOpenDetails={openDetails}
                                                     selectedApartmentId={
@@ -585,14 +607,16 @@ function App() {
                                                     }
                                                     onCompare={() => {
                                                         setCompareOpen(true)
-                                                        sendTelemetry({
+                                                        pushFlowEvent({
                                                             event_name:
                                                                 "compare_mode_entered",
                                                             flow_name:
                                                                 "workspace_interaction",
                                                             outcome: "success",
-                                                            context: `compare_count: ${normalizedCompareSelectedIds.length}`
-                                                        }).catch(() => {})
+                                                            context: `compare_count: ${normalizedCompareSelectedIds.length}`,
+                                                            request_id:
+                                                                generateRequestId()
+                                                        })
                                                     }}
                                                     onAddApartment={
                                                         openAddApartment

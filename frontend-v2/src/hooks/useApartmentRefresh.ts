@@ -37,6 +37,7 @@ export function useApartmentRefresh(onRefreshComplete?: () => void) {
 
             const pollResult = await pollForCompletion(
                 apartmentId,
+                result.requestId,
                 60000,
                 controller.signal
             )

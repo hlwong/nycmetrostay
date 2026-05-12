@@ -46,8 +46,10 @@ describe("getDefaultScoring", () => {
 describe("fetchApartments", () => {
     it("returns parsed array via MSW", async () => {
         const result = await fetchApartments()
-        expect(Array.isArray(result)).toBe(true)
-        expect(result[0].addressInput).toBe("201 W 72nd St")
+        expect(Array.isArray(result.data)).toBe(true)
+        expect(result.data[0].addressInput).toBe("201 W 72nd St")
+        expect(typeof result.requestId).toBe("string")
+        expect(result.requestId.length).toBeGreaterThan(0)
     })
 
     it("throws APIError on 500", async () => {
@@ -117,7 +119,7 @@ describe("fetchMapData", () => {
     it("fetches map data via MSW", async () => {
         const result = await fetchMapData()
         expect(result.data).toBeDefined()
-        expect(Array.isArray(result.data)).toBe(true)
+        expect(typeof result.requestId).toBe("string")
     })
 
     it("handles 500 error", async () => {
@@ -169,6 +171,8 @@ describe("refreshApartment", () => {
 
 // --- pollForCompletion ---
 
+const TEST_REQUEST_ID = "test-req-123"
+
 describe("pollForCompletion", () => {
     it("returns completed when status endpoint returns completed", async () => {
         server.use(
@@ -178,7 +182,7 @@ describe("pollForCompletion", () => {
                 })
             })
         )
-        const result = await pollForCompletion(1, 10000)
+        const result = await pollForCompletion(1, TEST_REQUEST_ID, 10000)
         expect(result.status).toBe("completed")
     })
 
@@ -190,7 +194,7 @@ describe("pollForCompletion", () => {
                 })
             })
         )
-        const result = await pollForCompletion(1, 10000)
+        const result = await pollForCompletion(1, TEST_REQUEST_ID, 10000)
         expect(result.status).toBe("failed")
     })
 
@@ -205,7 +209,7 @@ describe("pollForCompletion", () => {
             })
         )
         // Short timeout for test
-        const result = await pollForCompletion(1, 100)
+        const result = await pollForCompletion(1, TEST_REQUEST_ID, 100)
         expect(result.status).toBe("timeout")
         expect(callCount).toBeGreaterThanOrEqual(1)
     })
@@ -213,7 +217,12 @@ describe("pollForCompletion", () => {
     it("returns aborted when signal is already aborted", async () => {
         const controller = new AbortController()
         controller.abort()
-        const result = await pollForCompletion(1, 10000, controller.signal)
+        const result = await pollForCompletion(
+            1,
+            TEST_REQUEST_ID,
+            10000,
+            controller.signal
+        )
         expect(result.status).toBe("aborted")
     })
 })

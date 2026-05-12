@@ -32,25 +32,27 @@ The frontend API client SHALL generate a unique correlation ID for each logical 
 
 ### Requirement: Flow-level telemetry consolidated through Faro pushEvent
 
-The application SHALL emit flow-level telemetry events through Faro's `pushEvent` API instead of the separate `POST /api/telemetry` endpoint, so all observability signals share a single transport path and carry browser session context.
+The application SHALL emit flow-level telemetry events through Faro's `pushEvent` API instead of the separate `POST /api/telemetry` endpoint, so all observability signals share a single transport path and carry browser session context. The exact payload shapes SHALL match the existing `sendTelemetry` call sites — only the transport mechanism changes and the `request_id` field is added.
+
+> **Payload authority:** The `api-telemetry-wiring` MODIFIED spec defines the exact field names per event type. Illustrative examples below show the pattern; refer to `api-telemetry-wiring` for authoritative field shapes.
 
 #### Scenario: Apartment load failure emits through Faro
 
 - **WHEN** `loadApartments` falls back to demo data due to API failure
-- **THEN** the application calls `faro.api.pushEvent("flow_event", { event_name: "apartment_load_failed", flow_name: "apartment_load", outcome: "fallback", request_id: <correlationId>, summary: "API unreachable, using demo data" })`
+- **THEN** the application calls `faro.api.pushEvent("flow_event", { ...existing payload fields..., request_id: <correlationId> })` preserving the current `sendTelemetry` payload shape
 - **AND THEN** Faro transports the event to Alloy with the Faro session ID automatically attached
 - **AND THEN** the event is queryable in Loki alongside browser-native signals
 
 #### Scenario: Apartment save failure emits through Faro
 
 - **WHEN** `saveApartment` fails with an API error
-- **THEN** the application calls `faro.api.pushEvent("flow_event", { event_name: "apartment_save_failed", flow_name: "apartment_save", outcome: "failure", request_id: <correlationId>, summary: <error message> })`
+- **THEN** the application calls `faro.api.pushEvent("flow_event", { ...existing payload fields..., request_id: <correlationId> })` preserving the current `sendTelemetry` payload shape
 - **AND THEN** the event carries the correlation ID matching the failed API request
 
 #### Scenario: Unhandled React error emits through Faro
 
 - **WHEN** the React error boundary catches an unhandled rendering error
-- **THEN** the error boundary calls `faro.api.pushEvent("flow_event", { event_name: "runtime_error", flow_name: "runtime_error", outcome: "failure", request_id: <correlationId>, context: <error stack> })`
+- **THEN** the error boundary calls `faro.api.pushEvent("flow_event", { ...existing payload fields..., request_id: <correlationId> })` preserving the current ErrorBoundary payload shape
 - **AND THEN** the event is linked to the Faro session where the error occurred
 
 #### Scenario: pushEvent failure degrades silently
@@ -78,3 +80,10 @@ Every Faro flow event SHALL carry a `request_id` field matching the `X-Request-I
 - **THEN** Faro automatically attaches the current browser session ID
 - **AND THEN** all flow events from the same browser session share the same session ID
 - **AND THEN** flow events can be filtered by session in Loki to see the full user journey
+
+#### Scenario: UI-only events generate their own correlation ID
+
+- **WHEN** a telemetry event is emitted for a pure UI interaction with no associated API call (e.g., viewport search, compare mode toggle, apartment focus change)
+- **THEN** a fresh correlation ID is generated via `generateRequestId()` at the call site
+- **AND THEN** the generated ID is passed as `request_id` in the `pushEvent` call
+- **AND THEN** the event can still be correlated with Faro session context but not with a specific API request

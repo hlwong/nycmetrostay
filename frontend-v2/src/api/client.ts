@@ -4,6 +4,7 @@
 // Uses native fetch() — zero external dependencies.
 // =============================================================================
 
+import { generateRequestId } from "@/api/request-id"
 import {
     readSavedApartments as _readSaved,
     saveAsDemoData as _saveAsDemo
@@ -41,14 +42,28 @@ function classifyFetchError(response: Response, originalBody?: string): never {
     throw { message, status: response.status } as APIError
 }
 
+// --- Request context wrapper ---
+
+export interface RequestContext<T> {
+    data: T
+    requestId: string
+}
+
 // --- Base fetch helper ---
 
 async function fetchJSON<T>(
     url: string,
     options?: RequestInit & { signal?: AbortSignal }
-): Promise<T> {
+): Promise<RequestContext<T>> {
+    const requestId = generateRequestId()
+    const headers = new Headers(options?.headers)
+    headers.set("X-Request-Id", requestId)
+
     try {
-        const response = await fetch(url, options)
+        const response = await fetch(url, {
+            ...options,
+            headers
+        })
         if (!response.ok) {
             let bodyText: string | undefined
             try {
@@ -61,11 +76,11 @@ async function fetchJSON<T>(
 
         // Unwrap { "data": ... } envelope for non-204 responses
         if (response.status === 204 || response.body === null) {
-            return undefined as unknown as T
+            return { data: undefined as unknown as T, requestId }
         }
 
         const json = (await response.json()) as APIEnvelope<T>
-        return json.data
+        return { data: json.data, requestId }
     } catch (error) {
         // If it's already an APIError, rethrow unchanged
         if (error && typeof error === "object" && "message" in error) {
@@ -97,7 +112,7 @@ interface APIEnvelope<T> {
 /** Fetch all apartments from the backend. */
 export async function fetchApartments(
     signal?: AbortSignal
-): Promise<Apartment[]> {
+): Promise<RequestContext<Apartment[]>> {
     return fetchJSON<Apartment[]>(`${BASE_URL}/api/apartments`, { signal })
 }
 
@@ -105,7 +120,7 @@ export async function fetchApartments(
 export async function getApartment(
     id: number,
     signal?: AbortSignal
-): Promise<Apartment> {
+): Promise<RequestContext<Apartment>> {
     return fetchJSON<Apartment>(`${BASE_URL}/api/apartments/${id}`, { signal })
 }
 
@@ -115,7 +130,7 @@ export async function saveApartment(
     isNew = false,
     id?: number,
     signal?: AbortSignal
-): Promise<Apartment> {
+): Promise<RequestContext<Apartment>> {
     if (isNew) {
         return fetchJSON<Apartment>(`${BASE_URL}/api/apartments`, {
             method: "POST",
@@ -138,7 +153,7 @@ export async function reviewApartment(
     id: number,
     body: ReviewUpdateRequest,
     signal?: AbortSignal
-): Promise<Apartment> {
+): Promise<RequestContext<Apartment>> {
     return fetchJSON<Apartment>(`${BASE_URL}/api/apartments/${id}/review`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
@@ -153,17 +168,21 @@ export async function refreshApartment(
     domains: RefreshRequest["domains"],
     signal?: AbortSignal,
     force?: boolean
-): Promise<{ accepted: boolean; conflict?: boolean }> {
+): Promise<{ accepted: boolean; conflict?: boolean; requestId: string }> {
+    const requestId = generateRequestId()
     const url = `${BASE_URL}/api/apartments/${id}/refresh`
     const response = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+            "Content-Type": "application/json",
+            "X-Request-Id": requestId
+        },
         body: JSON.stringify({ domains, force }),
         signal
     })
 
     if (response.status === 409) {
-        return { accepted: false, conflict: true }
+        return { accepted: false, conflict: true, requestId }
     }
 
     if (!response.ok) {
@@ -176,7 +195,7 @@ export async function refreshApartment(
         classifyFetchError(response, bodyText)
     }
 
-    return { accepted: true }
+    return { accepted: true, requestId }
 }
 
 /** Refresh derived data for multiple apartments in batch. */
@@ -184,10 +203,14 @@ export async function refreshBatch(
     ids: number[],
     domains: RefreshRequest["domains"],
     signal?: AbortSignal
-): Promise<{ accepted: boolean }> {
+): Promise<{ accepted: boolean; requestId: string }> {
+    const requestId = generateRequestId()
     const response = await fetch(`${BASE_URL}/api/apartments/refresh`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+            "Content-Type": "application/json",
+            "X-Request-Id": requestId
+        },
         body: JSON.stringify({ apartmentIds: ids, domains }),
         signal
     })
@@ -202,7 +225,7 @@ export async function refreshBatch(
         classifyFetchError(response, bodyText)
     }
 
-    return { accepted: true }
+    return { accepted: true, requestId }
 }
 
 const POLL_INTERVAL_MS = 2000
@@ -214,9 +237,11 @@ export interface PollResult {
 /**
  * Poll GET /api/apartments/{id}/status every 2s until refresh is no longer pending.
  * Accepts an AbortSignal for component lifecycle cleanup.
+ * Reuses the provided requestId from the initiating refresh call.
  */
 export async function pollForCompletion(
     apartmentId: number,
+    requestId: string,
     timeoutMs = 60000,
     signal?: AbortSignal
 ): Promise<PollResult> {
@@ -231,12 +256,15 @@ export async function pollForCompletion(
             const data = await fetchJSON<{
                 id: number
                 refresh_status: string
-            }>(`${BASE_URL}/api/apartments/${apartmentId}/status`, { signal })
+            }>(`${BASE_URL}/api/apartments/${apartmentId}/status`, {
+                signal,
+                headers: { "X-Request-Id": requestId }
+            })
 
-            if (data.refresh_status === "completed") {
+            if (data.data.refresh_status === "completed") {
                 return { status: "completed" }
             }
-            if (data.refresh_status === "failed") {
+            if (data.data.refresh_status === "failed") {
                 return { status: "failed" }
             }
         } catch (error) {
@@ -254,9 +282,12 @@ export async function pollForCompletion(
         const data = await fetchJSON<{
             id: number
             refresh_status: string
-        }>(`${BASE_URL}/api/apartments/${apartmentId}/status`, { signal })
+        }>(`${BASE_URL}/api/apartments/${apartmentId}/status`, {
+            signal,
+            headers: { "X-Request-Id": requestId }
+        })
 
-        if (data.refresh_status === "failed") {
+        if (data.data.refresh_status === "failed") {
             return { status: "failed" }
         }
     } catch {
@@ -271,7 +302,7 @@ export { POLL_INTERVAL_MS }
 /** Fetch map viewport data (POI points + route polylines for visible apartments). */
 export async function fetchMapData(
     signal?: AbortSignal
-): Promise<MapDataResponse> {
+): Promise<RequestContext<MapDataResponse>> {
     return fetchJSON<MapDataResponse>(`${BASE_URL}/api/map-data`, { signal })
 }
 
@@ -280,7 +311,9 @@ export async function fetchMapData(
 // =============================================================================
 
 /** Load saved scoring config from the backend. */
-export async function loadScoring(signal?: AbortSignal): Promise<Scoring> {
+export async function loadScoring(
+    signal?: AbortSignal
+): Promise<RequestContext<Scoring>> {
     return fetchJSON<Scoring>(`${BASE_URL}/api/scoring`, {
         method: "GET",
         signal
@@ -304,11 +337,21 @@ export async function saveScoring(
 // Telemetry endpoint
 // =============================================================================
 
-/** Send a telemetry event to the backend. */
+/**
+ * Send a telemetry event to the backend.
+ * @deprecated Use `faro.api.pushEvent("flow_event", { ... })` instead.
+ * This function will be removed in a future release.
+ */
 export async function sendTelemetry(
     event: Record<string, unknown>,
     signal?: AbortSignal
 ): Promise<void> {
+    if (import.meta.env.DEV) {
+        // biome-ignore lint/suspicious/noConsole: intentional deprecation warning
+        console.warn(
+            "sendTelemetry is deprecated. Use faro.api.pushEvent('flow_event', { ... }) instead."
+        )
+    }
     await fetchJSON<unknown>(`${BASE_URL}/api/telemetry`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -322,12 +365,13 @@ export async function softDeleteApartment(
     id: number,
     signal?: AbortSignal
 ): Promise<Apartment> {
-    return saveApartment(
+    const result = await saveApartment(
         { workflowStatus: "deleted" as WorkflowStatus },
         false,
         id,
         signal
     )
+    return result.data
 }
 
 // =============================================================================
@@ -335,20 +379,29 @@ export async function softDeleteApartment(
 // =============================================================================
 
 /** Load apartments from API; fall back to localStorage demo data on failure. */
-export async function loadApartments(
-    signal?: AbortSignal
-): Promise<{ apartments: Apartment[]; source: "api" | "demo" }> {
+export async function loadApartments(signal?: AbortSignal): Promise<{
+    apartments: Apartment[]
+    source: "api" | "demo"
+    requestId: string
+}> {
     try {
-        const data = await fetchApartments(signal)
+        const result = await fetchApartments(signal)
         // Secondary cache: persist API response to localStorage for offline use
-        _saveAsDemo(data as unknown[] as Parameters<typeof _saveAsDemo>[0])
-        return { apartments: data, source: "api" }
+        _saveAsDemo(
+            result.data as unknown[] as Parameters<typeof _saveAsDemo>[0]
+        )
+        return {
+            apartments: result.data,
+            source: "api",
+            requestId: result.requestId
+        }
     } catch {
         // Fallback to demo data from localStorage
         const fallback = _readSaved()
         return {
             apartments: fallback as unknown as Apartment[],
-            source: "demo"
+            source: "demo",
+            requestId: generateRequestId()
         }
     }
 }
@@ -358,26 +411,38 @@ export async function loadScoringWithFallback(
     signal?: AbortSignal
 ): Promise<{ scoring: Scoring; source: "api" | "local" }> {
     try {
-        const scoring = await loadScoring(signal)
-        return { scoring, source: "api" }
+        const result = await loadScoring(signal)
+        return { scoring: result.data, source: "api" }
     } catch {
         return { scoring: getDefaultScoring(), source: "local" }
     }
 }
 
-/** Save apartment mutation with rollback support. Returns { apartment, source }. */
+/** Save apartment mutation with rollback support. Returns { apartment, source, requestId }. */
 export async function saveApartmentWithResult(
     body: ApartmentCreateRequest | ApartmentUpdateRequest,
     isNew = false,
     id?: number,
     signal?: AbortSignal
-): Promise<{ apartment: Apartment; source: "api" | "demo" }> {
+): Promise<{
+    apartment: Apartment
+    source: "api" | "demo"
+    requestId: string
+}> {
     try {
         const result = await saveApartment(body, isNew, id, signal)
-        return { apartment: result, source: "api" }
+        return {
+            apartment: result.data,
+            source: "api",
+            requestId: result.requestId
+        }
     } catch {
         // Return the optimistic copy for caller to decide rollback
-        return { apartment: body as unknown as Apartment, source: "demo" }
+        return {
+            apartment: body as unknown as Apartment,
+            source: "demo",
+            requestId: generateRequestId()
+        }
     }
 }
 
