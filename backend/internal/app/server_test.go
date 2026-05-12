@@ -6,7 +6,9 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -491,7 +493,7 @@ func TestGeocodePayloadJSONAlwaysEmptyAfterCreate(t *testing.T) {
 	// Column exists in model (not dropped), just always empty
 }
 
-func newTestServer(t *testing.T) *Server {
+func newTestServer(t *testing.T, baseURLs ...string) *Server {
 	t.Helper()
 	store, err := data.Open(filepath.Join(t.TempDir(), "app.db"))
 	if err != nil {
@@ -500,8 +502,74 @@ func newTestServer(t *testing.T) *Server {
 	return &Server{
 		config:  Config{FrontendOrigin: "http://localhost:5173"},
 		store:   store,
-		clients: integrations.NewClients("", "", ""),
+		clients: integrations.NewClients("", "", "", baseURLs...),
 	}
+}
+
+// newStubServer creates an httptest server that serves canned JSON fixtures
+// for external API endpoints. Supports ?fail=1 for 500 errors and /delay?s=N
+// for controlled sleeps.
+func newStubServer(t *testing.T) *httptest.Server {
+	t.Helper()
+
+	loadFixture := func(name string) []byte {
+		data, err := os.ReadFile(filepath.Join("testdata", "fixtures", name))
+		if err != nil {
+			t.Fatalf("read fixture %s: %v", name, err)
+		}
+		return data
+	}
+
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Handle /delay?s=N path
+		if strings.Contains(r.URL.Path, "/delay") {
+			secs := r.URL.Query().Get("s")
+			n, _ := strconv.Atoi(secs)
+			if n > 0 {
+				time.Sleep(time.Duration(n) * time.Second)
+			}
+			w.WriteHeader(http.StatusOK)
+			w.Write([]byte(`{}`))
+			return
+		}
+
+		// Check for failure query param
+		if r.URL.Query().Get("fail") == "1" {
+			w.WriteHeader(http.StatusInternalServerError)
+			w.Write([]byte(`{"error":"simulated failure"}`))
+			return
+		}
+
+		// Path-based routing
+		switch {
+		case strings.Contains(r.URL.Path, "/maps/api/place/findplacefromtext"):
+			w.Header().Set("Content-Type", "application/json")
+			w.Write(loadFixture("findplace-response.json"))
+		case strings.Contains(r.URL.Path, "/maps/api/geocode"):
+			w.Header().Set("Content-Type", "application/json")
+			w.Write(loadFixture("geocode-response.json"))
+		case strings.Contains(r.URL.Path, "/maps/api/directions"):
+			w.Header().Set("Content-Type", "application/json")
+			w.Write(loadFixture("directions-response.json"))
+		case strings.Contains(r.URL.Path, "/api/interpreter"):
+			w.Header().Set("Content-Type", "application/json")
+			w.Write(loadFixture("overpass-response.json"))
+		case strings.Contains(r.URL.Path, "/v2/directions/foot-walking"):
+			w.Header().Set("Content-Type", "application/json")
+			w.Write(loadFixture("walking-response.json"))
+		case strings.Contains(r.URL.Path, "/route/v1/foot"):
+			w.Header().Set("Content-Type", "application/json")
+			w.Write(loadFixture("osrm-response.json"))
+		case strings.Contains(r.URL.Path, "/v1/properties"):
+			w.Header().Set("Content-Type", "application/json")
+			w.Write(loadFixture("rentcast-response.json"))
+		case strings.Contains(r.URL.Path, "/search"):
+			w.Header().Set("Content-Type", "application/json")
+			w.Write(loadFixture("nominatim-response.json"))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
 }
 
 func mustJSONServer(v any) string {
@@ -677,5 +745,210 @@ func TestBatchRefreshReturns202Accepted(t *testing.T) {
 	}
 	if !resp.Data["accepted"] {
 		t.Fatal("expected accepted: true")
+	}
+}
+
+// ── Async Refresh with Stub Tests ──
+
+func TestRefreshStatusTransitions(t *testing.T) {
+	stub := newStubServer(t)
+	defer stub.Close()
+
+	server := newTestServer(t, stub.URL, stub.URL, stub.URL, stub.URL, stub.URL, stub.URL)
+
+	// Create an apartment
+	createBody := bytes.NewBufferString(`{"addressInput":"123 Test St, Brooklyn, NY"}`)
+	createReq := httptest.NewRequest(http.MethodPost, "/api/apartments", createBody)
+	createRec := httptest.NewRecorder()
+	server.handleCreateApartment(createRec, createReq)
+	if createRec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d", createRec.Code)
+	}
+	var createResp struct {
+		Data models.Apartment `json:"data"`
+	}
+	if err := json.Unmarshal(createRec.Body.Bytes(), &createResp); err != nil {
+		t.Fatalf("decode create: %v", err)
+	}
+	id := createResp.Data.ID
+
+	// Trigger refresh with geocode domain
+	reqBody := bytes.NewBufferString(`{"domains":["geocode"]}`)
+	req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/apartments/%d/refresh", id), reqBody)
+	req.SetPathValue("id", fmt.Sprintf("%d", id))
+	rec := httptest.NewRecorder()
+	server.handleRefreshApartment(rec, req)
+
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("expected 202, got %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// Verify status is pending immediately after 202
+	apt, err := server.store.GetApartment(t.Context(), id)
+	if err != nil {
+		t.Fatalf("get apartment: %v", err)
+	}
+	if apt.RefreshStatus != models.RefreshPending {
+		t.Fatalf("expected RefreshStatus=pending, got %q", apt.RefreshStatus)
+	}
+
+	// Poll until completed or timeout
+	deadline := time.After(15 * time.Second)
+	ticker := time.NewTicker(200 * time.Millisecond)
+	defer ticker.Stop()
+
+	var finalStatus models.RefreshStatus
+loop:
+	for {
+		select {
+		case <-deadline:
+			t.Fatalf("timeout waiting for completed, last status=%q", finalStatus)
+		case <-ticker.C:
+			apt, err := server.store.GetApartment(t.Context(), id)
+			if err != nil {
+				t.Fatalf("poll get apartment: %v", err)
+			}
+			finalStatus = apt.RefreshStatus
+			if finalStatus != models.RefreshPending {
+				break loop
+			}
+		}
+	}
+
+	if finalStatus != models.RefreshCompleted {
+		t.Fatalf("expected RefreshStatus=completed, got %q", finalStatus)
+	}
+}
+
+func TestRefreshDetachedContext(t *testing.T) {
+	stub := newStubServer(t)
+	defer stub.Close()
+
+	server := newTestServer(t, stub.URL, stub.URL, stub.URL, stub.URL, stub.URL, stub.URL)
+
+	// Create an apartment
+	createBody := bytes.NewBufferString(`{"addressInput":"456 Test Ave, Queens, NY"}`)
+	createReq := httptest.NewRequest(http.MethodPost, "/api/apartments", createBody)
+	createRec := httptest.NewRecorder()
+	server.handleCreateApartment(createRec, createReq)
+	if createRec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d", createRec.Code)
+	}
+	var createResp struct {
+		Data models.Apartment `json:"data"`
+	}
+	if err := json.Unmarshal(createRec.Body.Bytes(), &createResp); err != nil {
+		t.Fatalf("decode create: %v", err)
+	}
+	id := createResp.Data.ID
+
+	// Trigger refresh — handler will return 202, goroutine should continue
+	reqBody := bytes.NewBufferString(`{"domains":["geocode"]}`)
+	req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/apartments/%d/refresh", id), reqBody)
+	req.SetPathValue("id", fmt.Sprintf("%d", id))
+	rec := httptest.NewRecorder()
+	server.handleRefreshApartment(rec, req)
+
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("expected 202, got %d", rec.Code)
+	}
+
+	// Handler returned — goroutine is still running. Poll to prove it completes.
+	deadline := time.After(15 * time.Second)
+	ticker := time.NewTicker(200 * time.Millisecond)
+	defer ticker.Stop()
+
+	var finalStatus models.RefreshStatus
+loop:
+	for {
+		select {
+		case <-deadline:
+			t.Fatalf("timeout waiting for goroutine completion, last status=%q", finalStatus)
+		case <-ticker.C:
+			apt, err := server.store.GetApartment(t.Context(), id)
+			if err != nil {
+				t.Fatalf("poll get apartment: %v", err)
+			}
+			finalStatus = apt.RefreshStatus
+			if finalStatus != models.RefreshPending {
+				break loop
+			}
+		}
+	}
+
+	// Goroutine completed after handler returned → detached context works
+	if finalStatus != models.RefreshCompleted {
+		t.Fatalf("expected RefreshStatus=completed from goroutine, got %q", finalStatus)
+	}
+}
+
+func TestRefreshPartialSuccess(t *testing.T) {
+	stub := newStubServer(t)
+	defer stub.Close()
+
+	server := newTestServer(t, stub.URL, stub.URL, stub.URL, stub.URL, stub.URL, stub.URL)
+
+	// Create an apartment
+	createBody := bytes.NewBufferString(`{"addressInput":"789 Test Blvd, Bronx, NY"}`)
+	createReq := httptest.NewRequest(http.MethodPost, "/api/apartments", createBody)
+	createRec := httptest.NewRecorder()
+	server.handleCreateApartment(createRec, createReq)
+	if createRec.Code != http.StatusCreated {
+		t.Fatalf("expected 201, got %d", createRec.Code)
+	}
+	var createResp struct {
+		Data models.Apartment `json:"data"`
+	}
+	if err := json.Unmarshal(createRec.Body.Bytes(), &createResp); err != nil {
+		t.Fatalf("decode create: %v", err)
+	}
+	id := createResp.Data.ID
+
+	// Refresh with geocode+vendor: geocode succeeds (stub), vendor fails (no API key)
+	reqBody := bytes.NewBufferString(`{"domains":["geocode","vendor"]}`)
+	req := httptest.NewRequest(http.MethodPost, fmt.Sprintf("/api/apartments/%d/refresh", id), reqBody)
+	req.SetPathValue("id", fmt.Sprintf("%d", id))
+	rec := httptest.NewRecorder()
+	server.handleRefreshApartment(rec, req)
+
+	if rec.Code != http.StatusAccepted {
+		t.Fatalf("expected 202, got %d", rec.Code)
+	}
+
+	// Verify pending after accept
+	apt, err := server.store.GetApartment(t.Context(), id)
+	if err != nil {
+		t.Fatalf("get apartment: %v", err)
+	}
+	if apt.RefreshStatus != models.RefreshPending {
+		t.Fatalf("expected pending, got %q", apt.RefreshStatus)
+	}
+
+	// Poll for completion: partial success means completed, not failed
+	deadline := time.After(15 * time.Second)
+	ticker := time.NewTicker(200 * time.Millisecond)
+	defer ticker.Stop()
+
+	var finalStatus models.RefreshStatus
+loop:
+	for {
+		select {
+		case <-deadline:
+			t.Fatalf("timeout waiting for completion, last status=%q", finalStatus)
+		case <-ticker.C:
+			apt, err := server.store.GetApartment(t.Context(), id)
+			if err != nil {
+				t.Fatalf("poll get apartment: %v", err)
+			}
+			finalStatus = apt.RefreshStatus
+			if finalStatus != models.RefreshPending {
+				break loop
+			}
+		}
+	}
+
+	// Partial success: one domain succeeded → completed, not failed
+	if finalStatus != models.RefreshCompleted {
+		t.Fatalf("expected RefreshStatus=completed (partial success), got %q", finalStatus)
 	}
 }

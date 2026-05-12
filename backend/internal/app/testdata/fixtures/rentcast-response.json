@@ -1,0 +1,10 @@
+[
+    {
+        "id": "abc123",
+        "rent": 3500,
+        "bedrooms": 1,
+        "bathrooms": 1,
+        "squareFootage": 700,
+        "unitNumber": "4B"
+    }
+]

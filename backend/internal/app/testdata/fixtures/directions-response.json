@@ -1,0 +1,22 @@
+{
+    "routes": [
+        {
+            "overview_polyline": {
+                "points": "abc123"
+            },
+            "legs": [
+                {
+                    "duration": {
+                        "value": 1800,
+                        "text": "30 mins"
+                    },
+                    "distance": {
+                        "value": 5280,
+                        "text": "1.0 mi"
+                    },
+                    "steps": [{}]
+                }
+            ]
+        }
+    ]
+}

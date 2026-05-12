@@ -1,0 +1,26 @@
+{
+    "version": 0.6,
+    "elements": [
+        {
+            "type": "node",
+            "id": 1,
+            "lat": 40.748817,
+            "lon": -73.985428,
+            "tags": {
+                "name": "Test Station",
+                "public_transport": "station",
+                "railway": "station"
+            }
+        },
+        {
+            "type": "node",
+            "id": 2,
+            "lat": 40.75,
+            "lon": -73.987,
+            "tags": {
+                "amenity": "restaurant",
+                "name": "Test Restaurant"
+            }
+        }
+    ]
+}

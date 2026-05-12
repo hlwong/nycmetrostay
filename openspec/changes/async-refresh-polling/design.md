@@ -121,17 +121,17 @@ Google Maps is a single base URL but serves 3 distinct endpoints (FindPlace, Geo
 
 **Test helper:** `newTestServer(t, baseURLs ...string)` passes stub URLs through to `NewClients`. A separate function `newStubServer(t)` creates `httptest.NewServer` with a handler routing by URL path. The handler supports:
 
-| Path pattern | Returns | Query params |
-|-------------|---------|-------------|
-| `/maps/api/place/findplacefromtext*` | `findplace-response.json` | `?fail=1` → 500 |
-| `/maps/api/geocode*` | `geocode-response.json` | `?fail=1` → 500 |
-| `/maps/api/directions*` | `directions-response.json` | `?fail=1` → 500 |
-| `/api/interpreter*` (POST) | `overpass-response.json` | `?fail=1` → 500 |
-| `/v2/directions/foot-walking*` | `walking-response.json` | `?fail=1` → 500 |
-| `/route/v1/foot/*` | `osrm-response.json` | `?fail=1` → 500 |
-| `/v1/properties*` | `rentcast-response.json` | `?fail=1` → 500 |
-| `/search*` | `nominatim-response.json` | `?fail=1` → 500 |
-| `/delay*` | waits N seconds then 200 | `?s=N` (test 7.7) |
+| Path pattern                         | Returns                    | Query params      |
+| ------------------------------------ | -------------------------- | ----------------- |
+| `/maps/api/place/findplacefromtext*` | `findplace-response.json`  | `?fail=1` → 500   |
+| `/maps/api/geocode*`                 | `geocode-response.json`    | `?fail=1` → 500   |
+| `/maps/api/directions*`              | `directions-response.json` | `?fail=1` → 500   |
+| `/api/interpreter*` (POST)           | `overpass-response.json`   | `?fail=1` → 500   |
+| `/v2/directions/foot-walking*`       | `walking-response.json`    | `?fail=1` → 500   |
+| `/route/v1/foot/*`                   | `osrm-response.json`       | `?fail=1` → 500   |
+| `/v1/properties*`                    | `rentcast-response.json`   | `?fail=1` → 500   |
+| `/search*`                           | `nominatim-response.json`  | `?fail=1` → 500   |
+| `/delay*`                            | waits N seconds then 200   | `?s=N` (test 7.7) |
 
 **Fixture content:** JSON fixture files live under `backend/internal/app/testdata/fixtures/`. Each must contain the minimum fields that `Clients.Refresh()` unmarshals. Recommended approach: capture a real API response once (via curl or an integration test run with real keys), trim to required fields, and save as the fixture. See `providers.go` struct tags for exact field names.
 

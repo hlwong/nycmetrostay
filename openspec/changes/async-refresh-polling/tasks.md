@@ -53,24 +53,24 @@
 
 ## 7. Backend: Test Infrastructure (prerequisites for 7.x tests)
 
-- [ ] 7a.1 Add 6 base URL fields (`googleMapsBaseURL`, `overpassBaseURL`, `openRouteBaseURL`, `osrmBaseURL`, `nominatimBaseURL`, `rentCastBaseURL`) to the `Clients` struct in `providers.go`
-- [ ] 7a.2 Extend `NewClientsWithVendorPolicy` constructor with trailing variadic `baseURLs ...string` param; `NewClients` passes through unchanged
-- [ ] 7a.3 Replace all 8 hardcoded API URLs in `providers.go` with the configurable base URL fields (empty → production default)
-- [ ] 7a.4 Create `backend/internal/app/testdata/fixtures/` directory with canned JSON response files (geocode, directions, overpass, walking, osrm, rentcast, nominatim, findplace)
-- [ ] 7a.5 Create `newStubServer(t)` test helper in `server_test.go` with path-based routing, `?fail=1` for 500s, and `/delay?s=N` for controlled sleeps
-- [ ] 7a.6 Extend `newTestServer` to accept optional `baseURLs ...string` and pass them to `NewClients`
+- [x] 7a.1 Add 6 base URL fields (`googleMapsBaseURL`, `overpassBaseURL`, `openRouteBaseURL`, `osrmBaseURL`, `nominatimBaseURL`, `rentCastBaseURL`) to the `Clients` struct in `providers.go`
+- [x] 7a.2 Extend `NewClientsWithVendorPolicy` constructor with trailing variadic `baseURLs ...string` param; `NewClients` passes through unchanged
+- [x] 7a.3 Replace all 8 hardcoded API URLs in `providers.go` with the configurable base URL fields (empty → production default)
+- [x] 7a.4 Create `backend/internal/app/testdata/fixtures/` directory with canned JSON response files (geocode, directions, overpass, walking, osrm, rentcast, nominatim, findplace)
+- [x] 7a.5 Create `newStubServer(t)` test helper in `server_test.go` with path-based routing, `?fail=1` for 500s, and `/delay?s=N` for controlled sleeps
+- [x] 7a.6 Extend `newTestServer` to accept optional `baseURLs ...string` and pass them to `NewClients`
 
 ## 8. Backend Tests
 
 - [x] 7.1 Test WAL mode is enabled after `Open()`
 - [x] 7.2 Test column migration adds `refresh_status` and sets NULL existing rows to `idle`
 - [x] 7.3 Test refresh returns 202 immediately with `{ data: { accepted: true } }`
-- [ ] 7.4 Test status transitions: idle → pending → completed after goroutine finishes (uses stub with geocode success)
+- [x] 7.4 Test status transitions: idle → pending → completed after goroutine finishes (uses stub with geocode success)
 - [x] 7.5 Test duplicate refresh returns 409 Conflict
 - [ ] 7.6 Test goroutine panic sets status to failed (deferred — manual smoke, see 8.6)
-- [ ] 7.7 Test detached context: goroutine completes even after handler returns (uses stub `/delay?s=3` to create observation window)
+- [x] 7.7 Test detached context: goroutine completes even after handler returns (uses stub `/delay?s=3` to create observation window)
 - [x] 7.8 Test `ResetStalePending` clears stuck pending apartments on startup
-- [ ] 7.9 Test partial refresh: POI fails but commute succeeds → status `completed` (stub: geocode success, POI `?fail=1`)
+- [x] 7.9 Test partial refresh: POI fails but commute succeeds → status `completed` (stub: geocode success, POI `?fail=1`)
 - [x] 7.10 Test `/api/apartments/{id}/status` returns lightweight `{ id, refresh_status }` payload
 
 ## 9. Docker Rebuild & Smoke Test

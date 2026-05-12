@@ -34,6 +34,19 @@ type Clients struct {
 	rentCastEnabled     bool
 	overpassCache       *providerCache
 	geocodeCache        *providerCache
+	googleMapsBaseURL   string
+	overpassBaseURL     string
+	openRouteBaseURL    string
+	osrmBaseURL         string
+	nominatimBaseURL    string
+	rentCastBaseURL     string
+}
+
+func defaultString(val, fallback string) string {
+	if val == "" {
+		return fallback
+	}
+	return val
 }
 
 // --- In-memory cache with TTL ---
@@ -88,17 +101,18 @@ const (
 	retainedPOICategoryLimit     = 10
 )
 
-func NewClients(googleMapsKey, openRouteServiceKey, rentCastKey string) *Clients {
+func NewClients(googleMapsKey, openRouteServiceKey, rentCastKey string, baseURLs ...string) *Clients {
 	return NewClientsWithVendorPolicy(
 		googleMapsKey,
 		openRouteServiceKey,
 		rentCastKey,
 		rentCastEnrichmentEnabledFromEnv(),
+		baseURLs...,
 	)
 }
 
-func NewClientsWithVendorPolicy(googleMapsKey, openRouteServiceKey, rentCastKey string, rentCastEnabled bool) *Clients {
-	return &Clients{
+func NewClientsWithVendorPolicy(googleMapsKey, openRouteServiceKey, rentCastKey string, rentCastEnabled bool, baseURLs ...string) *Clients {
+	c := &Clients{
 		httpClient: &http.Client{
 			Timeout: 20 * time.Second,
 			Transport: &http.Transport{
@@ -115,6 +129,25 @@ func NewClientsWithVendorPolicy(googleMapsKey, openRouteServiceKey, rentCastKey 
 		overpassCache:       newProviderCache(),
 		geocodeCache:        newProviderCache(),
 	}
+	if len(baseURLs) > 0 {
+		c.googleMapsBaseURL = baseURLs[0]
+	}
+	if len(baseURLs) > 1 {
+		c.overpassBaseURL = baseURLs[1]
+	}
+	if len(baseURLs) > 2 {
+		c.openRouteBaseURL = baseURLs[2]
+	}
+	if len(baseURLs) > 3 {
+		c.osrmBaseURL = baseURLs[3]
+	}
+	if len(baseURLs) > 4 {
+		c.nominatimBaseURL = baseURLs[4]
+	}
+	if len(baseURLs) > 5 {
+		c.rentCastBaseURL = baseURLs[5]
+	}
+	return c
 }
 
 func (c *Clients) Refresh(ctx context.Context, store *data.Store, apartment *models.Apartment, prefs models.Scoring, domains []models.RefreshDomain) (error, []string) {
@@ -273,7 +306,7 @@ func (c *Clients) fetchRentCast(ctx context.Context, address string) (models.Ven
 		err = fmt.Errorf("rentcast unavailable")
 		return models.VendorResult{}, err
 	}
-	endpoint := "https://api.rentcast.io/v1/properties"
+	endpoint := defaultString(c.rentCastBaseURL, "https://api.rentcast.io") + "/v1/properties"
 	query := url.Values{}
 	query.Set("address", address)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint+"?"+query.Encode(), nil)
@@ -324,7 +357,7 @@ func (c *Clients) resolvePlaceID(ctx context.Context, name string, lat, lon floa
 	query.Set("locationbias", fmt.Sprintf("circle:500@%f,%f", lat, lon))
 	query.Set("fields", "place_id")
 	query.Set("key", c.googleMapsKey)
-	endpoint := "https://maps.googleapis.com/maps/api/place/findplacefromtext/json?" + query.Encode()
+	endpoint := defaultString(c.googleMapsBaseURL, "https://maps.googleapis.com") + "/maps/api/place/findplacefromtext/json?" + query.Encode()
 	resp, reqErr := c.httpClient.Get(endpoint)
 	if reqErr != nil {
 		err = reqErr
@@ -367,7 +400,7 @@ func (c *Clients) geocode(ctx context.Context, address string) (models.GeocodeRe
 		query := url.Values{}
 		query.Set("address", address)
 		query.Set("key", c.googleMapsKey)
-		endpoint := "https://maps.googleapis.com/maps/api/geocode/json?" + query.Encode()
+		endpoint := defaultString(c.googleMapsBaseURL, "https://maps.googleapis.com") + "/maps/api/geocode/json?" + query.Encode()
 		resp, reqErr := c.httpClient.Get(endpoint)
 		if reqErr == nil && resp.StatusCode < 300 {
 			defer resp.Body.Close()
@@ -408,7 +441,7 @@ func (c *Clients) geocode(ctx context.Context, address string) (models.GeocodeRe
 	query.Set("q", address)
 	query.Set("format", "jsonv2")
 	query.Set("limit", "1")
-	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, "https://nominatim.openstreetmap.org/search?"+query.Encode(), nil)
+	req, _ := http.NewRequestWithContext(ctx, http.MethodGet, defaultString(c.nominatimBaseURL, "https://nominatim.openstreetmap.org")+"/search?"+query.Encode(), nil)
 	req.Header.Set("User-Agent", "NYCMetroStay/0.1")
 	resp, reqErr := c.httpClient.Do(req)
 	if reqErr != nil {
@@ -475,7 +508,7 @@ func (c *Clients) commute(ctx context.Context, store *data.Store, apartment *mod
 	query.Set("mode", "transit")
 	query.Set("arrival_time", fmt.Sprintf("%d", depart.Unix()))
 	query.Set("key", c.googleMapsKey)
-	resp, err := c.httpClient.Get("https://maps.googleapis.com/maps/api/directions/json?" + query.Encode())
+	resp, err := c.httpClient.Get(defaultString(c.googleMapsBaseURL, "https://maps.googleapis.com") + "/maps/api/directions/json?" + query.Encode())
 	if err != nil {
 		clearRoute()
 		return models.CommuteResult{}, err
@@ -793,7 +826,7 @@ func (c *Clients) overpass(ctx context.Context, query string, ttl time.Duration)
 	defer func() { observeProvider(ctx, "overpass", "query", start, err) }()
 
 	requestBody := "data=" + url.QueryEscape(query)
-	req, reqErr := http.NewRequestWithContext(ctx, http.MethodPost, "https://overpass-api.de/api/interpreter", bytes.NewBufferString(requestBody))
+	req, reqErr := http.NewRequestWithContext(ctx, http.MethodPost, defaultString(c.overpassBaseURL, "https://overpass-api.de")+"/api/interpreter", bytes.NewBufferString(requestBody))
 	if reqErr != nil {
 		err = reqErr
 		return nil, err
@@ -1037,7 +1070,7 @@ func (c *Clients) routeWalkingMinutes(ctx context.Context, originLat, originLon,
 	if c.openRouteServiceKey != "" {
 		body := map[string]any{"coordinates": [][]float64{{originLon, originLat}, {destinationLon, destinationLat}}}
 		encoded, _ := json.Marshal(body)
-		req, reqErr := http.NewRequestWithContext(ctx, http.MethodPost, "https://api.openrouteservice.org/v2/directions/foot-walking/json", bytes.NewReader(encoded))
+		req, reqErr := http.NewRequestWithContext(ctx, http.MethodPost, defaultString(c.openRouteBaseURL, "https://api.openrouteservice.org")+"/v2/directions/foot-walking/json", bytes.NewReader(encoded))
 		if reqErr == nil {
 			req.Header.Set("Authorization", c.openRouteServiceKey)
 			req.Header.Set("Content-Type", "application/json")
@@ -1060,7 +1093,7 @@ func (c *Clients) routeWalkingMinutes(ctx context.Context, originLat, originLon,
 			}
 		}
 	}
-	query := fmt.Sprintf("https://router.project-osrm.org/route/v1/foot/%f,%f;%f,%f?overview=false", originLon, originLat, destinationLon, destinationLat)
+	query := fmt.Sprintf(defaultString(c.osrmBaseURL, "https://router.project-osrm.org")+"/route/v1/foot/%f,%f;%f,%f?overview=false", originLon, originLat, destinationLon, destinationLat)
 	req, reqErr := http.NewRequestWithContext(ctx, http.MethodGet, query, nil)
 	if reqErr != nil {
 		err = reqErr

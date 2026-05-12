@@ -1,0 +1,15 @@
+{
+    "results": [
+        {
+            "formatted_address": "350 5th Ave, New York, NY 10118, USA",
+            "place_id": "ChIJhRwB-yFawokR3qpCqEqUhlw",
+            "geometry": {
+                "location": {
+                    "lat": 40.748817,
+                    "lng": -73.985428
+                }
+            }
+        }
+    ],
+    "status": "OK"
+}
