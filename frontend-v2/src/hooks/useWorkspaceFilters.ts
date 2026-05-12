@@ -302,14 +302,13 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
     >(savedFilters.selectedExclusionFilters)
 
     // Lifecycle state (idle → loading → loaded + optional error)
-    const [status, setStatus] = useState<HookStatus>("idle")
+    const [status, setStatus] = useState<HookStatus>("loading")
     const [error, setError] = useState<string>()
 
     // API loading — attempt real data on mount, fall back to provided mock data
     // biome-ignore lint/correctness/useExhaustiveDependencies: mount-only effect
     useEffect(() => {
         let cancelled = false
-        setStatus("loading")
 
         loadApartments()
             .then(result => {
@@ -352,14 +351,12 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
         }
     }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
-    // Show apartments during loading if we already have seed data (avoids flash of empty state)
-    const effectiveApartments =
-        status === "loaded" || apartments.length > 0 ? apartments : []
-
     // Return empty arrays during idle/loading; real data only in loaded state
     const filteredApartments = useMemo(() => {
         if (status === "idle" || status === "loading") return [] as Apartment[]
-        return effectiveApartments.filter(
+        const source =
+            status === "loaded" || apartments.length > 0 ? apartments : []
+        return source.filter(
             apartment =>
                 matchesSearch(apartment, searchQuery) &&
                 matchesBedrooms(apartment, bedrooms) &&
@@ -371,7 +368,7 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
                 matchesExclusionFilters(apartment, selectedExclusionFilters)
         )
     }, [
-        effectiveApartments,
+        apartments,
         bedrooms,
         priceRange,
         searchQuery,
@@ -526,7 +523,7 @@ export function useWorkspaceFilters(allApartments?: Apartment[]) {
     const openAddApartment = useCallback(() => {
         /* dispatched via App.tsx */
     }, [])
-    const openEditApartment = useCallback((_trigger?: HTMLElement) => {
+    const openEditApartment = useCallback(() => {
         /* dispatched via App.tsx */
     }, [])
 

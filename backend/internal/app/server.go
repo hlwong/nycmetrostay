@@ -189,12 +189,12 @@ func (s *Server) handleMetrics(w http.ResponseWriter, _ *http.Request) {
 }
 
 func (s *Server) handleGetMapData(w http.ResponseWriter, r *http.Request) {
-	data, err := s.store.GetMapData(r.Context())
+	mapData, err := s.store.GetMapData(r.Context())
 	if err != nil {
 		internalError(w, err)
 		return
 	}
-	jsonResponse(w, http.StatusOK, data)
+	jsonResponse(w, http.StatusOK, mapData)
 }
 
 func (s *Server) handleCreateApartment(w http.ResponseWriter, r *http.Request) {
@@ -409,7 +409,14 @@ func (s *Server) refreshInBackground(apartmentID int64, domains []models.Refresh
 					Operation: "goroutine_panic",
 					Error:     fmt.Sprintf("apartment %d panic: %v", apartmentID, rec),
 				})
-				_ = s.store.SetRefreshStatus(context.Background(), apartmentID, models.RefreshFailed)
+				if err := s.store.SetRefreshStatus(context.Background(), apartmentID, models.RefreshFailed); err != nil {
+					writeJSONLog(logEvent{
+						Level:     "error",
+						Component: "refresh",
+						Operation: "goroutine_set_status_failed",
+						Error:     fmt.Sprintf("apartment %d: %v", apartmentID, err),
+					})
+				}
 			}
 		}()
 
@@ -421,7 +428,7 @@ func (s *Server) refreshInBackground(apartmentID int64, domains []models.Refresh
 				Operation: "goroutine_lookup_failed",
 				Error:     fmt.Sprintf("apartment %d: %v", apartmentID, lookupErr),
 			})
-			_ = s.store.SetRefreshStatus(context.Background(), apartmentID, models.RefreshFailed)
+			s.setRefreshFailed(apartmentID)
 			return
 		}
 
@@ -433,7 +440,7 @@ func (s *Server) refreshInBackground(apartmentID int64, domains []models.Refresh
 				Operation: "goroutine_scoring_failed",
 				Error:     fmt.Sprintf("apartment %d: %v", apartmentID, prefsErr),
 			})
-			_ = s.store.SetRefreshStatus(context.Background(), apartmentID, models.RefreshFailed)
+			s.setRefreshFailed(apartmentID)
 			return
 		}
 
@@ -447,12 +454,12 @@ func (s *Server) refreshInBackground(apartmentID int64, domains []models.Refresh
 				Operation: "goroutine_save_failed",
 				Error:     fmt.Sprintf("apartment %d: %v", apartmentID, saveErr),
 			})
-			_ = s.store.SetRefreshStatus(context.Background(), apartmentID, models.RefreshFailed)
+			s.setRefreshFailed(apartmentID)
 			return
 		}
 
 		if len(domains) > 0 && len(failedDomains) == len(domains) {
-			_ = s.store.SetRefreshStatus(context.Background(), apartmentID, models.RefreshFailed)
+			s.setRefreshFailed(apartmentID)
 			writeJSONLog(logEvent{
 				Level:     "warn",
 				Component: "refresh",
@@ -460,7 +467,15 @@ func (s *Server) refreshInBackground(apartmentID int64, domains []models.Refresh
 				Error:     fmt.Sprintf("apartment %d: all domains failed", apartmentID),
 			})
 		} else {
-			_ = s.store.SetRefreshStatus(context.Background(), apartmentID, models.RefreshCompleted)
+			if err := s.store.SetRefreshStatus(context.Background(), apartmentID, models.RefreshCompleted); err != nil {
+				writeJSONLog(logEvent{
+					Level:     "error",
+					Component: "refresh",
+					Operation: "goroutine_set_status_failed",
+					Error:     fmt.Sprintf("apartment %d: %v", apartmentID, err),
+				})
+				return
+			}
 			writeJSONLog(logEvent{
 				Level:     "info",
 				Component: "refresh",
@@ -469,6 +484,17 @@ func (s *Server) refreshInBackground(apartmentID int64, domains []models.Refresh
 			})
 		}
 	}()
+}
+
+func (s *Server) setRefreshFailed(apartmentID int64) {
+	if err := s.store.SetRefreshStatus(context.Background(), apartmentID, models.RefreshFailed); err != nil {
+		writeJSONLog(logEvent{
+			Level:     "error",
+			Component: "refresh",
+			Operation: "goroutine_set_status_failed",
+			Error:     fmt.Sprintf("apartment %d: %v", apartmentID, err),
+		})
+	}
 }
 
 func (s *Server) handleRefreshApartment(w http.ResponseWriter, r *http.Request) {
@@ -534,7 +560,14 @@ func (s *Server) handleRefreshBatch(w http.ResponseWriter, r *http.Request) {
 
 	// Set all to pending
 	for _, id := range req.ApartmentIDs {
-		_ = s.store.SetRefreshStatus(r.Context(), id, models.RefreshPending)
+		if err := s.store.SetRefreshStatus(r.Context(), id, models.RefreshPending); err != nil {
+			writeJSONLog(logEvent{
+				Level:     "error",
+				Component: "refresh",
+				Operation: "batch_set_pending_failed",
+				Error:     fmt.Sprintf("apartment %d: %v", id, err),
+			})
+		}
 	}
 
 	jsonResponse(w, http.StatusAccepted, map[string]bool{"accepted": true})

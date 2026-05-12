@@ -160,7 +160,7 @@ function ApartmentViewForm(
             if (entry.id === apartment.id) return false
             return entry.address.toLowerCase() === normalized
         })
-    }, [apartment?.id, existingAddresses, apartment?.addressInput, apartment])
+    }, [existingAddresses, apartment])
 
     if (!apartment) return null
 
