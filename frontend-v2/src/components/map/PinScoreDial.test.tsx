@@ -31,7 +31,7 @@ describe("PinScoreDial", () => {
     })
 
     it("hides plus indicator at low zoom", () => {
-        render(<PinScoreDial score={85} plusIndicatorVisible zoom={12} />)
+        render(<PinScoreDial score={85} zoom={12} />)
         expect(screen.queryByRole("button")).not.toBeInTheDocument()
     })
 

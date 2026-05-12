@@ -113,7 +113,9 @@ describe("ApartmentDataTable", () => {
     })
 
     it("renders one row per apartment", () => {
-        const { container } = renderTable()
+        const { container } = renderTable({
+            pagination: { pageIndex: 0, pageSize: 2 }
+        })
         const rows = container.querySelectorAll("tbody tr")
         expect(rows.length).toBe(2)
     })

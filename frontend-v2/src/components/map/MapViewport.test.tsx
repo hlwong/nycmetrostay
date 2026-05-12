@@ -132,11 +132,15 @@ describe("MapViewport", () => {
     })
     it("renders Recenter button when apartment selected", () => {
         renderViewport({ apartment: createApartment() as Apartment })
-        expect(screen.getByText("Recenter")).toBeInTheDocument()
+        expect(
+            screen.getByLabelText("Recenter on selected apartment")
+        ).toBeInTheDocument()
     })
     it("renders Recenter button", () => {
         renderViewport({ pinsVisible: true })
-        expect(screen.getByText("Recenter")).toBeInTheDocument()
+        expect(
+            screen.getByLabelText("Recenter on selected apartment")
+        ).toBeInTheDocument()
     })
 
     it("does not render Hide pins/Show pins button", () => {
