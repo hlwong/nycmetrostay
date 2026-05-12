@@ -37,11 +37,11 @@ import {
 } from "@/components/ui/dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
-import { PropertyStatsBar } from "@/components/workspace/PropertyStatsBar"
 import {
     RatingBadge,
     TagList
 } from "@/components/workspace/ApartmentDetailSections"
+import { PropertyStatsBar } from "@/components/workspace/PropertyStatsBar"
 import { extractBorough, formatRent } from "@/lib/formatting"
 import { getStatusBadgeVariant } from "@/lib/status-utils"
 import type { Apartment } from "@/types"

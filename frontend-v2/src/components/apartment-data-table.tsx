@@ -3,7 +3,6 @@ import {
     PencilSimpleIcon,
     PlusIcon
 } from "@phosphor-icons/react"
-import { SortHeader } from "@/components/data-table/SortHeader"
 import {
     type ColumnDef,
     flexRender,
@@ -18,6 +17,7 @@ import {
 } from "@tanstack/react-table"
 import { Columns } from "lucide-react"
 import { useMemo, useState } from "react"
+import { SortHeader } from "@/components/data-table/SortHeader"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import { ButtonGroup } from "@/components/ui/button-group"
