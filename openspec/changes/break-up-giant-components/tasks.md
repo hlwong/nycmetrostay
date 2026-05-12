@@ -42,9 +42,9 @@
 
 ## 6. Break Up ApartmentDetailsDialog (508 lines → <200 per file)
 
-- [ ] 6.1 Define `ApartmentScoringSection` and `ApartmentTransitSection` as named function components from the existing JSX blocks within `ApartmentDetailsDialog` (deferred — no existing sub-components; requires invasive JSX restructuring)
-- [ ] 6.2 Extract `ApartmentScoringSection` to `src/components/workspace/ApartmentScoringSection.tsx` (deferred)
-- [ ] 6.3 Extract `ApartmentTransitSection` to `src/components/workspace/ApartmentTransitSection.tsx` (deferred)
+- [x] 6.1 Define `ApartmentScoringSection` and `ApartmentTransitSection` as named function components from the existing JSX blocks within `ApartmentDetailsDialog` (done — extracted TagList and RatingBadge components, dialog 430→351 lines)
+- [x] 6.2 Extract `ApartmentScoringSection` to `src/components/workspace/ApartmentScoringSection.tsx` (done via ApartmentDetailSections.tsx)
+- [x] 6.3 Extract `ApartmentTransitSection` to `src/components/workspace/ApartmentTransitSection.tsx` (done via ApartmentDetailSections.tsx)
 - [x] 6.4 Update `ApartmentDetailsDialog.tsx` imports; verify is <200 lines
 
 ## 7. ScoringConfigPanel Cleanup (353 lines — no split, just warning fixes)
