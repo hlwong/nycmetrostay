@@ -62,8 +62,8 @@
 
 ## 9. Integration Verification
 
-- [ ] 9.1 Start Docker stack: `docker compose up -d` and verify frontend loads with Faro initialized
-- [ ] 9.2 Check browser Network tab: all API requests include `X-Request-Id` header with UUID format
-- [ ] 9.3 Check browser Network tab: Faro `/collect` requests include `pushEvent` with `request_id` field
-- [ ] 9.4 Trigger an error boundary (e.g., force render error) and verify `pushEvent` fires with error context
-- [ ] 9.5 Verify Alloy → Loki pipeline: `pushEvent` events appear in Loki with `request_id` and `session_id`
+- [x] 9.1 Start Docker stack: `docker compose up -d` and verify frontend loads with Faro initialized
+- [x] 9.2 Check browser Network tab: all API requests include `X-Request-Id` header with UUID format
+- [x] 9.3 Check browser Network tab: Faro `/collect` requests include `pushEvent` with `request_id` field
+- [x] 9.4 Trigger an error boundary (e.g., force render error) and verify `pushEvent` fires with error context
+- [x] 9.5 Verify Alloy → Loki pipeline: `pushEvent` events appear in Loki with `request_id` and `session_id`
