@@ -17,9 +17,11 @@ The current frontend observability path relies entirely on ad-hoc telemetry even
 ## Capabilities
 
 ### New Capabilities
+
 - `faro-web-sdk-integration`: Grafana Faro Web SDK initialization in the frontend, capturing Web Vitals, errors, console logs, and navigation timing automatically, exported to Alloy via Faro-native format
 
 ### Modified Capabilities
+
 <!-- No existing spec requirements change. Faro adds a parallel observability path. -->
 
 ## Impact

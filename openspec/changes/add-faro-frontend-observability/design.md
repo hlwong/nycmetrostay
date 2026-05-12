@@ -9,6 +9,7 @@ This change adds Faro as a **parallel, additive** observability path. The existi
 ## Goals / Non-Goals
 
 **Goals:**
+
 - Capture Web Vitals (LCP, FCP, CLS, INP, TTFB) from real browser sessions as structured log measurements in Loki
 - Capture uncaught errors and unhandled promise rejections with full stack traces, routed to Loki
 - Capture console breadcrumbs as error context, routed to Loki
@@ -17,8 +18,10 @@ This change adds Faro as a **parallel, additive** observability path. The existi
 - Gracefully degrade when Alloy is unreachable (local dev mode without Docker)
 
 **Non-Goals:**
+
 - Distributed tracing (no Tempo in stack; traces can be added later)
-- Replacing the existing `/api/telemetry` path — Faro is additive
+- Replacing the existing `/api/telemetry` path — Faro is additive in Phase 1
+- Consolidating flow-level telemetry (`sendTelemetry` calls) into Faro's `pushEvent` — deferred to a follow-up change (Phase 2)
 - Grafana Cloud Frontend Observability (stays local-first)
 - Session replay or user behavior analytics
 - Custom metrics beyond what Faro captures automatically (can be added later via Faro's `faro.api.pushMeasurement`)
@@ -32,6 +35,7 @@ This change adds Faro as a **parallel, additive** observability path. The existi
 **Rationale**: `otelcol.receiver.faro` is marked EXPERIMENTAL and requires `stability.level = experimental` in Alloy config. `faro.receiver` is the mature, documented path used in official Faro quick-starts. It accepts Faro-format telemetry at an HTTP endpoint and forwards logs directly to Loki. If Grafana eventually deprecates `faro.receiver`, migration to `otelcol.receiver.faro` is a config-only change.
 
 **Alternatives considered**:
+
 - `otelcol.receiver.faro` — rejected due to experimental status; adds risk of breaking changes
 - `otelcol.receiver.faro` with metrics output — Web Vitals as Prometheus metrics requires experimental component AND `--web.enable-remote-write-receiver` on Prometheus; adds infrastructure complexity for marginal gain over Loki-based charting
 
@@ -42,6 +46,7 @@ This change adds Faro as a **parallel, additive** observability path. The existi
 **Rationale**: Alloy's existing port 12345 is for the internal HTTP server (`--server.http.listen-addr`). Adding Faro reception on the same port would require path-based routing complexity. A separate port is cleaner and follows the pattern in Grafana's quick-start docs. The frontend configures `faro.url` to `http://alloy:12346/collect` in Docker mode.
 
 **Alternatives considered**:
+
 - Reuse port 12345 with path prefix — mixing internal server and Faro receiver on the same port is fragile; Alloy's HTTP server and component listeners are separate concerns
 - Use port 4318 (standard OTLP) — Faro doesn't speak native OTLP; it speaks Faro format
 
@@ -58,6 +63,7 @@ This change adds Faro as a **parallel, additive** observability path. The existi
 **Rationale**: This matches the existing telemetry pattern (telemetry send failures are silent). Faro's internal retry/backoff handles temporary Alloy unavailability. In local dev mode without Docker, Alloy simply isn't there — Faro will attempt connection, fail, and stop trying. No console spam beyond an initial connection warning.
 
 **Alternatives considered**:
+
 - Conditionally disable Faro based on environment — partially adopted: `VITE_FARO_ENABLED` gives an explicit off switch for test environments, but production and dev leave it enabled and rely on Faro's graceful degradation
 
 ### Decision 5: Faro instrumentations to enable
@@ -83,3 +89,19 @@ This change adds Faro as a **parallel, additive** observability path. The existi
 - **[Bundle size]** Faro core + React package adds roughly 55–60KB gzipped to the frontend bundle → Mitigation: Faro is loaded once at app root; tree-shaking removes unused instrumentations
 - **[Local dev noise]** In local Vite dev without Docker, Faro will log a connection failure on startup → Mitigation: This is a single console warning, not spam; Faro's backoff prevents retry storms
 - **[Error domain overlap concern]** Rendering errors caught by the existing React error boundary flow through `/api/telemetry`; uncaught browser errors (not in React tree) flow through Faro → Loki. These cover different error domains and do not double-count. The stack trace and browser context from Faro complement the flow-level telemetry from the API path.
+
+## Phase 2 direction (for follow-up change)
+
+The following design decisions are documented here to guide a future change that consolidates flow-level telemetry into Faro. They are NOT implemented in this change.
+
+### Decision 8: Correlation ID ownership — frontend generates, backend accepts (Phase 2)
+
+**Choice**: When flow telemetry moves to Faro in Phase 2, the frontend SHALL generate a UUID per logical operation using `crypto.randomUUID()`, send it as `X-Request-Id` on API requests, and attach it to Faro events via `faro.api.pushEvent()`. The backend SHALL read `X-Request-Id` from the request header if present, falling back to generating one if absent (backward compat).
+
+**Rationale**: The current pattern (backend generates `X-Request-Id` on the response, frontend captures it after the fact) only works because telemetry is sent after the API response. When flow telemetry moves to Faro, events need the correlation ID before the backend responds — the frontend can't know the backend's ID until after the fetch completes. Flipping ownership to the frontend solves this. `crypto.randomUUID()` is available in all modern browsers and generates RFC 9562 UUIDv4.
+
+**Phase 1 behavior (this change)**: Backend continues generating `X-Request-Id` on responses. Frontend continues capturing it for `/api/telemetry` events. No change to the correlation ID flow.
+
+**Alternatives considered**:
+- W3C `traceparent` header via `@grafana/faro-web-tracing` — requires the tracing package and a trace backend; overkill for flow-level correlation where a simple UUID suffices
+- Continue backend-generated IDs — doesn't work when telemetry is emitted before the API response arrives
