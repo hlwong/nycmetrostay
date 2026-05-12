@@ -117,7 +117,7 @@ type Clients struct {
 
 Google Maps is a single base URL but serves 3 distinct endpoints (FindPlace, Geocode, Directions) — handled naturally by path-based routing in the stub, no additional fields needed.
 
-**Constructor:** Extend `NewClientsWithVendorPolicy` with trailing variadic `baseURLs ...string`. Order: `[mapsURL, overpassURL, orsURL, osrmURL, nominatimURL, rentcastURL]`. Empty strings fall back to production defaults. `NewClients` passes through to `NewClientsWithVendorPolicy` — no signature change needed for `NewClients` itself. Backward-compatible; existing callers pass zero baseURLs and get production defaults.
+**Constructor:** Extend `NewClientsWithVendorPolicy` with trailing variadic `baseURLs ...string`. Order: `[mapsURL, overpassURL, orsURL, osrmURL, nominatimURL, rentcastURL]`. Empty strings fall back to production defaults. `NewClients` also accepts the same trailing variadic and passes through to `NewClientsWithVendorPolicy`. Backward-compatible; existing callers pass zero baseURLs and get production defaults.
 
 **Test helper:** `newTestServer(t, baseURLs ...string)` passes stub URLs through to `NewClients`. A separate function `newStubServer(t)` creates `httptest.NewServer` with a handler routing by URL path. The handler supports:
 

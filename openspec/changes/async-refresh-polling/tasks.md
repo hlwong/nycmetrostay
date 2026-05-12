@@ -80,4 +80,4 @@
 - [x] 8.3 Smoke test: trigger refresh → verify 202 → poll status → verify completion
 - [ ] 8.4 Smoke test: kill backend mid-refresh → restart → verify pending cleared to idle
 - [x] 8.5 Smoke test: trigger refresh on two apartments → verify both complete independently
-- [ ] 8.6 Smoke test: trigger goroutine panic → verify status set to `failed` (manual, see 7.6)
+- [ ] 8.6 Smoke test: trigger goroutine panic → verify status set to `failed` (temporarily add `panic("test")` at top of goroutine, verify status becomes `failed`, then revert the panic call)
