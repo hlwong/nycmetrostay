@@ -1,6 +1,6 @@
 ## Context
 
-Six React components exceed 350 lines, with the largest (`MapViewport`) at 1,103 lines. react-doctor flags them as "giant components" alongside cascading warnings: no-cascading-set-state (3), no-effect-event-handler (3), prefer-useReducer (2), no-derived-useState, no-derived-state-effect, and more. Additionally, `formatRent`, `formatBedrooms`, and `extractBorough` are copy-pasted across 5 components, and POI color/icon constants are file-local in `MapViewport`.
+Six React components exceed 350 lines, with the largest (`MapViewport`) at 1,103 lines. react-doctor flags them as "giant components" alongside cascading warnings: no-cascading-set-state (3), no-effect-event-handler (3), prefer-useReducer (2), no-derived-useState, no-derived-state-effect, and more. Additionally, `formatRent` (5 files), `formatBedrooms` (3 files), and `extractBorough` (4 files) are copy-pasted across components, and POI color/icon constants are file-local in `MapViewport`.
 
 The root cause is **component scope**, not symptom-level fixes. Breaking components into focused units naturally removes the cascade — effects and state move to leaves where they belong. Extracting shared utilities eliminates duplication.
 
@@ -43,10 +43,10 @@ _Alternatives:_
 | Parent                             | New files                                                                                             | Lines each |
 | ---------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------- |
 | `MapViewport.tsx` (1103)           | `MapCenterController.tsx`, `MapComparisonFitEffect.tsx`, `MapSelectionSync.tsx`, `MapZoomTracker.tsx` | 50-100     |
-| `AddApartmentSheet.tsx` (894)      | `ApartmentViewForm.tsx`, `ApartmentEditorForm.tsx` (refactor from existing internal components)       | 150-250    |
+| `AddApartmentSheet.tsx` (894)      | `ApartmentViewForm.tsx`, `ApartmentEditorForm.tsx` (then sub-split EditorForm: extract refresh hook + form fields)                                     | 150-250    |
 | `App.tsx` (728)                    | `useWorkspaceHandlers.ts`, move `LoadingBanner`, `ErrorBanner` to own files                           | 50-100     |
 | `apartment-data-table.tsx` (611)   | `table-columns.tsx`, `SortHeader.tsx`                                                                 | 100-150    |
-| `ApartmentDetailsDialog.tsx` (508) | `ApartmentScoringSection.tsx`, `ApartmentTransitSection.tsx`                                          | 80-120     |
+| `ApartmentDetailsDialog.tsx` (508) | First define `ApartmentScoringSection` and `ApartmentTransitSection` as named function components from existing JSX blocks, then extract to files | 80-120     |
 
 The existing internal helper components (`MapEmptySpaceHandler`, `MapZoomTracker`, `POICircleMarker`, `MapCenterController`, `MapComparisonFitEffect`, `MapSelectionSync`, `ApartmentViewForm`, `ApartmentEditorForm`, `LoadingBanner`, `ErrorBanner`, `SortHeader`) are already individually defined — extraction is primarily a file move with export addition.
 

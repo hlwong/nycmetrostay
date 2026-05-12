@@ -19,7 +19,7 @@ The project SHALL provide `src/lib/formatting.ts` exporting `formatRent`, `forma
 #### Scenario: formatBedrooms is available
 
 - **WHEN** any component imports `formatBedrooms` from `@/lib/formatting`
-- **THEN** the function returns "Studio" for 0 bedrooms, "1BR" for 1, "2BR" for 2, "3BR+" for 3+
+- **THEN** the function returns "Studio" for 0 bedrooms, "1BR" for 1, "NBR" for N≥2 (e.g., "2BR", "3BR")
 
 #### Scenario: extractBorough is available
 

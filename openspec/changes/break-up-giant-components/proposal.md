@@ -26,10 +26,10 @@ None. This is a pure refactoring — no requirement changes, no behavioral chang
 ## Impact
 
 - Extract to `src/lib/`: `formatting.ts` (formatRent, formatBedrooms, extractBorough), `poi-constants.ts` (POI_COLORS, CATEGORY_LABELS, POI_ICONS, getPOIColor)
-- Break into `src/components/map/`: `MapContainer.tsx`, `MapCenterController.tsx`, `MapComparisonFitEffect.tsx`, `MapSelectionSync.tsx`, `POIClusterLayer.tsx`, `MapZoomTracker.tsx`
-- Break into `src/components/workspace/`: `ApartmentViewForm.tsx`, `ApartmentEditorForm.tsx` (refactor from AddApartmentSheet)
+- Break into `src/components/map/`: `MapCenterController.tsx`, `MapComparisonFitEffect.tsx`, `MapSelectionSync.tsx`, `POICircleMarker.tsx`, `MapZoomTracker.tsx`, `MapEmptySpaceHandler.tsx`
+- Break into `src/components/workspace/`: `ApartmentViewForm.tsx`, `ApartmentEditorForm.tsx` (refactor from AddApartmentSheet, then sub-split EditorForm: address validation + refresh polling + form sections)
 - Refactor `App.tsx` → extract `useWorkspaceHandlers.ts`, `LoadingBanner.tsx`, `ErrorBanner.tsx` to separate files
 - Refactor `apartment-data-table.tsx` → extract `table-columns.tsx`, `SortHeader.tsx`
-- Refactor `ApartmentDetailsDialog.tsx` → extract `ApartmentScoringSection.tsx`, `ApartmentTransitSection.tsx`
+- Refactor `ApartmentDetailsDialog.tsx` → first extract JSX blocks into named function components inline, then extract those to files as `ApartmentScoringSection.tsx`, `ApartmentTransitSection.tsx`
 - Minor: `ScoringConfigPanel.tsx` — useState→useRef for loading, useEffect→useReducer for setState cascade
 - No new npm dependencies, no API changes, no backend changes

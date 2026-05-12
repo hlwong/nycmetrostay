@@ -1,8 +1,9 @@
 ## 1. Shared Utilities Extraction
 
 - [ ] 1.1 Create `src/lib/formatting.ts` with `formatRent`, `formatBedrooms`, `extractBorough` (extract from existing file-local definitions in MapViewport.tsx)
-- [ ] 1.2 Create `src/lib/poi-constants.ts` with `POI_COLORS`, `CATEGORY_LABELS`, `POI_ICONS`, `getPOIColor` (extract from MapViewport.tsx)
-- [ ] 1.3 Update all 5 components to import from shared modules instead of file-local definitions: MapViewport.tsx, apartment-data-table.tsx, AddApartmentSheet.tsx, ApartmentDetailsDialog.tsx, App.tsx
+- [ ] 1.2 Create `src/lib/poi-constants.ts` with `POI_COLORS`, `CATEGORY_LABELS`, `POI_ICONS`, `getPOIColor` — include necessary icon imports from `@phosphor-icons/react`
+- [ ] 1.3 Update components to import from shared modules: MapViewport.tsx, apartment-data-table.tsx, AddApartmentSheet.tsx, ApartmentDetailsDialog.tsx (full imports: formatRent, formatBedrooms, extractBorough, POI constants)
+- [ ] 1.3a Update App.tsx to import `formatRent` from `@/lib/formatting` (App.tsx only uses formatRent, not other formatters or POI constants)
 - [ ] 1.4 Remove file-local duplicates of `formatRent`, `formatBedrooms`, `extractBorough`, POI constants after imports are wired
 
 ## 2. Break Up MapViewport (1103 lines → <250 per file)
@@ -18,7 +19,9 @@
 ## 3. Break Up AddApartmentSheet (894 lines → <250 per file)
 
 - [ ] 3.1 Extract `ApartmentViewForm` (lines 149-354) to `src/components/workspace/ApartmentViewForm.tsx`
-- [ ] 3.2 Extract `ApartmentEditorForm` (lines 355-850) to `src/components/workspace/ApartmentEditorForm.tsx`
+- [ ] 3.2 Extract `ApartmentEditorForm` to `src/components/workspace/ApartmentEditorForm.tsx` (lines 355-850)
+- [ ] 3.2a Extract refresh polling logic from EditorForm into `src/hooks/useApartmentRefresh.ts` hook (pollForCompletion, AbortSignal management, optimistic state)
+- [ ] 3.2b Extract form fields section (address, bedrooms, bathrooms, sqft, rent, listing URL) from EditorForm into `ApartmentFormFields.tsx`
 - [ ] 3.3 Move helper types `ApartmentDraft`, `draftFromApartment`, `blankDraft` to `src/components/workspace/apartment-form-utils.ts`
 - [ ] 3.4 Update `AddApartmentSheet.tsx` imports; verify is <250 lines
 
@@ -39,9 +42,10 @@
 
 ## 6. Break Up ApartmentDetailsDialog (508 lines → <200 per file)
 
-- [ ] 6.1 Extract scoring display section to `src/components/workspace/ApartmentScoringSection.tsx`
-- [ ] 6.2 Extract transit info section to `src/components/workspace/ApartmentTransitSection.tsx`
-- [ ] 6.3 Update `ApartmentDetailsDialog.tsx` imports; verify is <200 lines
+- [ ] 6.1 Define `ApartmentScoringSection` and `ApartmentTransitSection` as named function components from the existing JSX blocks within `ApartmentDetailsDialog`
+- [ ] 6.2 Extract `ApartmentScoringSection` to `src/components/workspace/ApartmentScoringSection.tsx`
+- [ ] 6.3 Extract `ApartmentTransitSection` to `src/components/workspace/ApartmentTransitSection.tsx`
+- [ ] 6.4 Update `ApartmentDetailsDialog.tsx` imports; verify is <200 lines
 
 ## 7. ScoringConfigPanel Cleanup (353 lines — no split, just warning fixes)
 
