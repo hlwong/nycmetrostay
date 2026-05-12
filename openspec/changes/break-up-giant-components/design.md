@@ -40,12 +40,12 @@ _Alternatives:_
 
 **Chosen: Extract existing internal components to sibling files, then refactor the parent to compose them.** Each file follows a natural boundary already present in the code:
 
-| Parent                             | New files                                                                                             | Lines each |
-| ---------------------------------- | ----------------------------------------------------------------------------------------------------- | ---------- |
-| `MapViewport.tsx` (1103)           | `MapCenterController.tsx`, `MapComparisonFitEffect.tsx`, `MapSelectionSync.tsx`, `MapZoomTracker.tsx` | 50-100     |
-| `AddApartmentSheet.tsx` (894)      | `ApartmentViewForm.tsx`, `ApartmentEditorForm.tsx` (then sub-split EditorForm: extract refresh hook + form fields)                                     | 150-250    |
-| `App.tsx` (728)                    | `useWorkspaceHandlers.ts`, move `LoadingBanner`, `ErrorBanner` to own files                           | 50-100     |
-| `apartment-data-table.tsx` (611)   | `table-columns.tsx`, `SortHeader.tsx`                                                                 | 100-150    |
+| Parent                             | New files                                                                                                                                         | Lines each |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| `MapViewport.tsx` (1103)           | `MapCenterController.tsx`, `MapComparisonFitEffect.tsx`, `MapSelectionSync.tsx`, `MapZoomTracker.tsx`                                             | 50-100     |
+| `AddApartmentSheet.tsx` (894)      | `ApartmentViewForm.tsx`, `ApartmentEditorForm.tsx` (then sub-split EditorForm: extract refresh hook + form fields)                                | 150-250    |
+| `App.tsx` (728)                    | `useWorkspaceHandlers.ts`, move `LoadingBanner`, `ErrorBanner` to own files                                                                       | 50-100     |
+| `apartment-data-table.tsx` (611)   | `table-columns.tsx`, `SortHeader.tsx`                                                                                                             | 100-150    |
 | `ApartmentDetailsDialog.tsx` (508) | First define `ApartmentScoringSection` and `ApartmentTransitSection` as named function components from existing JSX blocks, then extract to files | 80-120     |
 
 The existing internal helper components (`MapEmptySpaceHandler`, `MapZoomTracker`, `POICircleMarker`, `MapCenterController`, `MapComparisonFitEffect`, `MapSelectionSync`, `ApartmentViewForm`, `ApartmentEditorForm`, `LoadingBanner`, `ErrorBanner`, `SortHeader`) are already individually defined — extraction is primarily a file move with export addition.
