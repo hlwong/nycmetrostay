@@ -130,6 +130,10 @@
     .leaflet-container {
         @apply !bg-card !font-[inherit];
     }
+    img.leaflet-tile {
+        outline: 1px solid transparent;
+        outline-offset: -1px;
+    }
     .leaflet-container a {
         @apply !text-inherit;
     }
