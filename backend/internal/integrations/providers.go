@@ -179,10 +179,23 @@ func (c *Clients) Refresh(ctx context.Context, store *data.Store, apartment *mod
 			failedDomains = append(failedDomains, string(models.RefreshVendor))
 		} else if vendor, propertyType, err := c.fetchRentCast(ctx, apartment.AddressInput, apartment.Latitude, apartment.Longitude); err == nil {
 			// Rent Estimate for actual rent data (partial success if this fails)
-			if rent, rentLow, rentHigh, avmErr := c.fetchRentEstimate(ctx, apartment.AddressInput, apartment.Latitude, apartment.Longitude, propertyType, vendor.Bedrooms, vendor.Bathrooms, vendor.SquareFeet); avmErr == nil {
+			if rent, rentLow, rentHigh, subjBeds, subjBaths, subjSqft, subjType, avmErr := c.fetchRentEstimate(ctx, apartment.AddressInput, apartment.Latitude, apartment.Longitude, propertyType, vendor.Bedrooms, vendor.Bathrooms, vendor.SquareFeet); avmErr == nil {
 				vendor.Rent = rent
 				vendor.RentRangeLow = rentLow
 				vendor.RentRangeHigh = rentHigh
+				// Cross-reference: fill gaps from subject property when properties data is zero
+				if vendor.Bedrooms == 0 {
+					vendor.Bedrooms = subjBeds
+				}
+				if vendor.Bathrooms == 0 {
+					vendor.Bathrooms = subjBaths
+				}
+				if vendor.SquareFeet == 0 {
+					vendor.SquareFeet = subjSqft
+				}
+				if propertyType == "" || propertyType == "<nil>" {
+					propertyType = subjType
+				}
 			}
 			apartment.VendorPayloadJSON = mustJSON(vendor)
 			apartment.VendorSuggestion = &vendor
@@ -323,6 +336,7 @@ func (c *Clients) fetchRentCast(ctx context.Context, address string, lat, lon fl
 	endpoint := defaultString(c.rentCastBaseURL, "https://api.rentcast.io") + "/v1/properties"
 	query := url.Values{}
 	query.Set("address", normalized)
+	query.Set("limit", "1")
 	if lat != 0 && lon != 0 {
 		query.Set("latitude", strconv.FormatFloat(lat, 'f', -1, 64))
 		query.Set("longitude", strconv.FormatFloat(lon, 'f', -1, 64))
@@ -368,7 +382,7 @@ func (c *Clients) fetchRentCast(ctx context.Context, address string, lat, lon fl
 	return result, propertyType, nil
 }
 
-func (c *Clients) fetchRentEstimate(ctx context.Context, address string, lat, lon float64, propertyType string, bedrooms, bathrooms, squareFootage float64) (float64, float64, float64, error) {
+func (c *Clients) fetchRentEstimate(ctx context.Context, address string, lat, lon float64, propertyType string, bedrooms, bathrooms, squareFootage float64) (float64, float64, float64, float64, float64, float64, string, error) {
 	start := time.Now()
 	var err error
 	defer func() {
@@ -382,11 +396,12 @@ func (c *Clients) fetchRentEstimate(ctx context.Context, address string, lat, lo
 	normalized := normalizeRentCastAddress(address)
 	if c.rentCastKey == "" || strings.TrimSpace(normalized) == "" {
 		err = fmt.Errorf("rentcast avm unavailable")
-		return 0, 0, 0, err
+		return 0, 0, 0, 0, 0, 0, "", err
 	}
 	endpoint := defaultString(c.rentCastBaseURL, "https://api.rentcast.io") + "/v1/avm/rent/long-term"
 	query := url.Values{}
 	query.Set("address", normalized)
+	query.Set("lookupSubjectAttributes", "true")
 	if lat != 0 && lon != 0 {
 		query.Set("latitude", strconv.FormatFloat(lat, 'f', -1, 64))
 		query.Set("longitude", strconv.FormatFloat(lon, 'f', -1, 64))
@@ -407,29 +422,36 @@ func (c *Clients) fetchRentEstimate(ctx context.Context, address string, lat, lo
 	req, reqErr := http.NewRequestWithContext(ctx, http.MethodGet, endpoint+"?"+query.Encode(), nil)
 	if reqErr != nil {
 		err = reqErr
-		return 0, 0, 0, err
+		return 0, 0, 0, 0, 0, 0, "", err
 	}
 	req.Header.Set("X-Api-Key", c.rentCastKey)
 	resp, respErr := c.httpClient.Do(req)
 	if respErr != nil {
 		err = respErr
-		return 0, 0, 0, err
+		return 0, 0, 0, 0, 0, 0, "", err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
 		err = fmt.Errorf("rentcast avm status %d", resp.StatusCode)
-		return 0, 0, 0, err
+		return 0, 0, 0, 0, 0, 0, "", err
 	}
 	var payload struct {
-		Rent          float64 `json:"rent"`
-		RentRangeLow  float64 `json:"rentRangeLow"`
-		RentRangeHigh float64 `json:"rentRangeHigh"`
+		Rent            float64 `json:"rent"`
+		RentRangeLow    float64 `json:"rentRangeLow"`
+		RentRangeHigh   float64 `json:"rentRangeHigh"`
+		SubjectProperty struct {
+			Bedrooms      float64 `json:"bedrooms"`
+			Bathrooms     float64 `json:"bathrooms"`
+			SquareFootage float64 `json:"squareFootage"`
+			YearBuilt     float64 `json:"yearBuilt"`
+			PropertyType  string  `json:"propertyType"`
+		} `json:"subjectProperty"`
 	}
 	if decodeErr := json.NewDecoder(resp.Body).Decode(&payload); decodeErr != nil {
 		err = decodeErr
-		return 0, 0, 0, err
+		return 0, 0, 0, 0, 0, 0, "", err
 	}
-	return payload.Rent, payload.RentRangeLow, payload.RentRangeHigh, nil
+	return payload.Rent, payload.RentRangeLow, payload.RentRangeHigh, payload.SubjectProperty.Bedrooms, payload.SubjectProperty.Bathrooms, payload.SubjectProperty.SquareFootage, payload.SubjectProperty.PropertyType, nil
 }
 
 func (c *Clients) resolvePlaceID(ctx context.Context, name string, lat, lon float64) (string, error) {

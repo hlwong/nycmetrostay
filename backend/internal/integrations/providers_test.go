@@ -417,7 +417,7 @@ func TestFetchRentEstimateWithAttributes(t *testing.T) {
 		}),
 	}
 
-	rent, rentLow, rentHigh, err := clients.fetchRentEstimate(context.Background(), "123 Main St, NY", 0, 0, "Apartment", 2, 1.5, 950)
+	rent, rentLow, rentHigh, _, _, _, _, err := clients.fetchRentEstimate(context.Background(), "123 Main St, NY", 0, 0, "Apartment", 2, 1.5, 950)
 	if err != nil {
 		t.Fatalf("fetchRentEstimate returned error: %v", err)
 	}
@@ -443,7 +443,7 @@ func TestFetchRentEstimate404PartialSuccess(t *testing.T) {
 		}),
 	}
 
-	_, _, _, err := clients.fetchRentEstimate(context.Background(), "Unknown Address", 0, 0, "", 0, 0, 0)
+	_, _, _, _, _, _, _, err := clients.fetchRentEstimate(context.Background(), "Unknown Address", 0, 0, "", 0, 0, 0)
 	if err == nil {
 		t.Fatal("expected error for 404, got nil")
 	}
@@ -463,7 +463,7 @@ func TestFetchRentEstimateWithoutAttributes(t *testing.T) {
 		}),
 	}
 
-	rent, _, _, err := clients.fetchRentEstimate(context.Background(), "123 Main St", 0, 0, "", 0, 0, 0)
+	rent, _, _, _, _, _, _, err := clients.fetchRentEstimate(context.Background(), "123 Main St", 0, 0, "", 0, 0, 0)
 	if err != nil {
 		t.Fatalf("fetchRentEstimate returned error: %v", err)
 	}
