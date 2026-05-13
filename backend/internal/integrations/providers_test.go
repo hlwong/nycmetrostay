@@ -328,7 +328,7 @@ func TestFetchRentCastExtractsAllFields(t *testing.T) {
 		}),
 	}
 
-	vendor, propertyType, err := clients.fetchRentCast(context.Background(), "123 Test St, New York, NY")
+	vendor, propertyType, err := clients.fetchRentCast(context.Background(), "123 Test St, New York, NY", 0, 0)
 	if err != nil {
 		t.Fatalf("fetchRentCast returned error: %v", err)
 	}
@@ -381,7 +381,7 @@ func TestFetchRentCastMissingOptionalFields(t *testing.T) {
 		}),
 	}
 
-	vendor, propertyType, err := clients.fetchRentCast(context.Background(), "456 Minimal Ave")
+	vendor, propertyType, err := clients.fetchRentCast(context.Background(), "456 Minimal Ave", 0, 0)
 	if err != nil {
 		t.Fatalf("fetchRentCast returned error: %v", err)
 	}
@@ -417,7 +417,7 @@ func TestFetchRentEstimateWithAttributes(t *testing.T) {
 		}),
 	}
 
-	rent, rentLow, rentHigh, err := clients.fetchRentEstimate(context.Background(), "123 Main St, NY", "Apartment", 2, 1.5, 950)
+	rent, rentLow, rentHigh, err := clients.fetchRentEstimate(context.Background(), "123 Main St, NY", 0, 0, "Apartment", 2, 1.5, 950)
 	if err != nil {
 		t.Fatalf("fetchRentEstimate returned error: %v", err)
 	}
@@ -443,7 +443,7 @@ func TestFetchRentEstimate404PartialSuccess(t *testing.T) {
 		}),
 	}
 
-	_, _, _, err := clients.fetchRentEstimate(context.Background(), "Unknown Address", "", 0, 0, 0)
+	_, _, _, err := clients.fetchRentEstimate(context.Background(), "Unknown Address", 0, 0, "", 0, 0, 0)
 	if err == nil {
 		t.Fatal("expected error for 404, got nil")
 	}
@@ -463,7 +463,7 @@ func TestFetchRentEstimateWithoutAttributes(t *testing.T) {
 		}),
 	}
 
-	rent, _, _, err := clients.fetchRentEstimate(context.Background(), "123 Main St", "", 0, 0, 0)
+	rent, _, _, err := clients.fetchRentEstimate(context.Background(), "123 Main St", 0, 0, "", 0, 0, 0)
 	if err != nil {
 		t.Fatalf("fetchRentEstimate returned error: %v", err)
 	}

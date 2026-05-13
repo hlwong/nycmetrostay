@@ -177,9 +177,9 @@ func (c *Clients) Refresh(ctx context.Context, store *data.Store, apartment *mod
 			}
 		} else if !c.rentCastEnabled {
 			failedDomains = append(failedDomains, string(models.RefreshVendor))
-		} else if vendor, propertyType, err := c.fetchRentCast(ctx, apartment.AddressInput); err == nil {
+		} else if vendor, propertyType, err := c.fetchRentCast(ctx, apartment.AddressInput, apartment.Latitude, apartment.Longitude); err == nil {
 			// Rent Estimate for actual rent data (partial success if this fails)
-			if rent, rentLow, rentHigh, avmErr := c.fetchRentEstimate(ctx, apartment.AddressInput, propertyType, vendor.Bedrooms, vendor.Bathrooms, vendor.SquareFeet); avmErr == nil {
+			if rent, rentLow, rentHigh, avmErr := c.fetchRentEstimate(ctx, apartment.AddressInput, apartment.Latitude, apartment.Longitude, propertyType, vendor.Bedrooms, vendor.Bathrooms, vendor.SquareFeet); avmErr == nil {
 				vendor.Rent = rent
 				vendor.RentRangeLow = rentLow
 				vendor.RentRangeHigh = rentHigh
@@ -304,7 +304,7 @@ func rentCastEnrichmentEnabledFromEnv() bool {
 	return enabled
 }
 
-func (c *Clients) fetchRentCast(ctx context.Context, address string) (models.VendorResult, string, error) {
+func (c *Clients) fetchRentCast(ctx context.Context, address string, lat, lon float64) (models.VendorResult, string, error) {
 	start := time.Now()
 	var err error
 	defer func() {
@@ -323,6 +323,11 @@ func (c *Clients) fetchRentCast(ctx context.Context, address string) (models.Ven
 	endpoint := defaultString(c.rentCastBaseURL, "https://api.rentcast.io") + "/v1/properties"
 	query := url.Values{}
 	query.Set("address", normalized)
+	if lat != 0 && lon != 0 {
+		query.Set("latitude", strconv.FormatFloat(lat, 'f', -1, 64))
+		query.Set("longitude", strconv.FormatFloat(lon, 'f', -1, 64))
+		query.Set("radius", "0.01")
+	}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint+"?"+query.Encode(), nil)
 	if err != nil {
 		return models.VendorResult{}, "", err
@@ -363,7 +368,7 @@ func (c *Clients) fetchRentCast(ctx context.Context, address string) (models.Ven
 	return result, propertyType, nil
 }
 
-func (c *Clients) fetchRentEstimate(ctx context.Context, address string, propertyType string, bedrooms, bathrooms, squareFootage float64) (float64, float64, float64, error) {
+func (c *Clients) fetchRentEstimate(ctx context.Context, address string, lat, lon float64, propertyType string, bedrooms, bathrooms, squareFootage float64) (float64, float64, float64, error) {
 	start := time.Now()
 	var err error
 	defer func() {
@@ -382,6 +387,11 @@ func (c *Clients) fetchRentEstimate(ctx context.Context, address string, propert
 	endpoint := defaultString(c.rentCastBaseURL, "https://api.rentcast.io") + "/v1/avm/rent/long-term"
 	query := url.Values{}
 	query.Set("address", normalized)
+	if lat != 0 && lon != 0 {
+		query.Set("latitude", strconv.FormatFloat(lat, 'f', -1, 64))
+		query.Set("longitude", strconv.FormatFloat(lon, 'f', -1, 64))
+		query.Set("maxRadius", "0.01")
+	}
 	if propertyType != "" && propertyType != "<nil>" {
 		query.Set("propertyType", propertyType)
 	}
