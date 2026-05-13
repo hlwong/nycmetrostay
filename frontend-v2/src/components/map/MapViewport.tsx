@@ -709,7 +709,7 @@ export function MapViewport({
                     </Button>
                 </MapControlContainer>
 
-                <MapControlContainer className="absolute bottom-3 left-3 z-20 flex flex-col gap-2">
+                <MapControlContainer className="absolute top-[72px] left-1 z-20">
                     <Button
                         variant="secondary"
                         size="icon-sm"
@@ -724,6 +724,9 @@ export function MapViewport({
                     >
                         {useMetric ? "km" : "mi"}
                     </Button>
+                </MapControlContainer>
+
+                <MapControlContainer className="absolute bottom-3 left-3 z-20">
                     <POILegend />
                 </MapControlContainer>
             </div>

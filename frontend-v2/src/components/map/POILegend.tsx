@@ -3,6 +3,7 @@ import {
     BasketIcon,
     BookOpenIcon,
     BusIcon,
+    CaretDownIcon,
     CoffeeIcon,
     ForkKnifeIcon,
     HeartbeatIcon,
@@ -14,6 +15,12 @@ import {
     TreeEvergreenIcon
 } from "@phosphor-icons/react"
 import type React from "react"
+import { useState } from "react"
+import {
+    Collapsible,
+    CollapsibleContent,
+    CollapsibleTrigger
+} from "@/components/ui/collapsible"
 
 const POI_COLORS: Record<string, string> = {
     subway: "#3b82f6",
@@ -130,20 +137,48 @@ const LEGEND_ITEMS: LegendItem[] = [
 ]
 
 export function POILegend() {
+    const [open, setOpen] = useState(false)
+
     return (
-        <div className="flex flex-col gap-1 rounded-md bg-popover/90 p-2 text-sm shadow-sm backdrop-blur-sm">
-            {LEGEND_ITEMS.map(item => (
-                <div key={item.key} className="flex items-center gap-1.5">
-                    <item.Icon
-                        className="size-5 shrink-0"
-                        style={{ color: item.color }}
-                        weight="fill"
-                    />
-                    <span className="text-foreground/70 leading-none">
-                        {item.label}
-                    </span>
-                </div>
-            ))}
-        </div>
+        <Collapsible open={open} onOpenChange={setOpen}>
+            <div className="flex flex-col gap-1">
+                <CollapsibleTrigger asChild>
+                    <button
+                        type="button"
+                        className="flex items-center gap-1 rounded-md bg-popover/90 px-2 py-1 text-xs shadow-sm backdrop-blur-sm transition-colors hover:bg-popover"
+                        aria-label={open ? "Collapse legend" : "Expand legend"}
+                    >
+                        <span className="text-foreground/70">Legend</span>
+                        <CaretDownIcon
+                            className="size-3 text-muted-foreground transition-transform duration-200"
+                            style={{
+                                transform: open
+                                    ? "rotate(180deg)"
+                                    : "rotate(0deg)"
+                            }}
+                        />
+                    </button>
+                </CollapsibleTrigger>
+                <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
+                    <div className="flex flex-col gap-1 rounded-md bg-popover/90 p-2 text-sm shadow-sm backdrop-blur-sm">
+                        {LEGEND_ITEMS.map(item => (
+                            <div
+                                key={item.key}
+                                className="flex items-center gap-1.5"
+                            >
+                                <item.Icon
+                                    className="size-5 shrink-0"
+                                    style={{ color: item.color }}
+                                    weight="fill"
+                                />
+                                <span className="text-foreground/70 leading-none">
+                                    {item.label}
+                                </span>
+                            </div>
+                        ))}
+                    </div>
+                </CollapsibleContent>
+            </div>
+        </Collapsible>
     )
 }
