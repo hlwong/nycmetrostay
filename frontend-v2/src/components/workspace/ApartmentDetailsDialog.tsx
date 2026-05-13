@@ -37,6 +37,7 @@ import {
 } from "@/components/ui/dialog"
 import { ScrollArea } from "@/components/ui/scroll-area"
 import { Separator } from "@/components/ui/separator"
+import { VendorDataCard } from "@/components/VendorDataCard"
 import {
     RatingBadge,
     TagList
@@ -348,6 +349,11 @@ export function ApartmentDetailsDialog({
                                         </div>
                                     </CardFooter>
                                 </Card>
+                                {apartment.vendorSuggestion && (
+                                    <VendorDataCard
+                                        vendor={apartment.vendorSuggestion}
+                                    />
+                                )}
                             </div>
                         </ScrollArea>
                     </div>

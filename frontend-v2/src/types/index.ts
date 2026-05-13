@@ -165,6 +165,11 @@ export interface VendorResult {
     description: string
     listingStatus: string
     confidence: Confidence
+    rentRangeLow: number
+    rentRangeHigh: number
+    yearBuilt: number
+    lastSalePrice: number
+    featuresJson: string
 }
 
 // --- Commute / Subway Results ---
