@@ -69,11 +69,7 @@ function isEditableTarget(target: EventTarget | null) {
     const editableParent = target.closest(
         "input, textarea, select, [contenteditable='true']"
     )
-    if (editableParent) {
-        return true
-    }
-
-    return false
+    return !!editableParent
 }
 
 export function ThemeProvider({

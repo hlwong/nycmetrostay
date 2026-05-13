@@ -16,6 +16,7 @@ import {
     useReactTable
 } from "@tanstack/react-table"
 import { Columns } from "lucide-react"
+import type React from "react"
 import { useMemo, useState } from "react"
 import { SortHeader } from "@/components/data-table/SortHeader"
 import { Badge } from "@/components/ui/badge"
@@ -348,7 +349,7 @@ export function ApartmentDataTable({
                                             key={column.id}
                                             checked={column.getIsVisible()}
                                             onCheckedChange={value =>
-                                                column.toggleVisibility(!!value)
+                                                column.toggleVisibility(value)
                                             }
                                         >
                                             {typeof column.columnDef.header ===

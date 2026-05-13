@@ -4,6 +4,7 @@ import {
     MapPinIcon,
     TrashIcon
 } from "@phosphor-icons/react"
+import type React from "react"
 import { useState } from "react"
 import { toast } from "sonner"
 import { softDeleteApartment } from "@/api/client"

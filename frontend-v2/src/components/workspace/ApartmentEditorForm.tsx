@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise, XIcon } from "@phosphor-icons/react"
+import { ArrowCounterClockwiseIcon, XIcon } from "@phosphor-icons/react"
 import { useMemo, useState } from "react"
 import {
     AlertDialog,
@@ -377,7 +377,7 @@ export function ApartmentEditorForm(props: AddApartmentSheetProps) {
                             className="gap-1"
                             onClick={() => doRefresh(apartment?.id)}
                         >
-                            <ArrowCounterClockwise
+                            <ArrowCounterClockwiseIcon
                                 className={cn(
                                     "size-4",
                                     refreshing && "animate-spin"
@@ -393,7 +393,7 @@ export function ApartmentEditorForm(props: AddApartmentSheetProps) {
                                     disabled={refreshing}
                                     className="gap-1"
                                 >
-                                    <ArrowCounterClockwise
+                                    <ArrowCounterClockwiseIcon
                                         className={cn(
                                             "size-4",
                                             refreshing && "animate-spin"

@@ -149,7 +149,7 @@ function matchesTransitFilters(
             case "Under 10 min to subway":
                 return (
                     apartment.computed?.nearestSubwayMinutes <= 10 ||
-                    apartment.computed?.withinTenMinSubway === true
+                    apartment.computed?.withinTenMinSubway
                 )
             default:
                 return true // unknown filter → no-op

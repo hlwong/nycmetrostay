@@ -51,7 +51,7 @@ export function AppSidebar({ onApplyScoring, ...props }: AppSidebarProps) {
                                     </SheetTrigger>
                                     <SheetContent
                                         side="right"
-                                        className="flex min-w-[400px] flex-col sm:min-w-[480px]"
+                                        className="flex min-w-100 flex-col sm:min-w-120"
                                     >
                                         <SheetHeader className="border-b px-6 py-5">
                                             <SheetTitle>
