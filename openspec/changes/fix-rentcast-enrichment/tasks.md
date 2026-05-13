@@ -62,11 +62,11 @@
 
 ## 9. QA Validation
 
-- [ ] 9.1 Start backend with `RENTCAST_ENRICHMENT_ENABLED=true` and valid API key
-- [ ] 9.2 Add an apartment with a RentCast-covered address (no unit number, e.g. "400 West 113th Street, New York, NY")
-- [ ] 9.3 Trigger vendor refresh and verify rent, beds, baths, sqft, yearBuilt, features populate
-- [ ] 9.4 Verify vendor data card renders in apartment detail with rent + stats + features
-- [ ] 9.5 Verify apartment with unit number address ("400 West 113th Street #710") normalizes correctly and enriches
-- [ ] 9.6 Verify apartment not in RentCast DB shows vendor as unavailable gracefully
-- [ ] 9.7 Verify cached vendor data is served on re-refresh without new API calls
-- [ ] 9.8 Verify old cached vendor payloads (without new fields) deserialize correctly without errors
+- [x] 9.1 Start backend with `RENTCAST_ENRICHMENT_ENABLED=true` and valid API key
+- [x] 9.2 Add an apartment with a RentCast-covered address (no unit number, e.g. "400 West 113th Street, New York, NY")
+- [x] 9.3 Trigger vendor refresh and verify rent, beds, baths, sqft, yearBuilt, features populate
+- [x] 9.4 Verify vendor data card renders in apartment detail with rent + stats + features
+- [x] 9.5 Verify apartment with unit number address ("400 West 113th Street #710") normalizes correctly and enriches
+- [x] 9.6 Verify apartment not in RentCast DB shows vendor as unavailable gracefully
+- [x] 9.7 Verify cached vendor data is served on re-refresh without new API calls
+- [x] 9.8 Verify old cached vendor payloads (without new fields) deserialize correctly without errors
