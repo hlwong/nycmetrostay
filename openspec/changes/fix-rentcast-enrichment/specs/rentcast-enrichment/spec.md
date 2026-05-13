@@ -7,7 +7,7 @@ The system SHALL strip unit number suffixes (text starting with `#` followed by 
 #### Scenario: Address with unit number is stripped
 
 - **WHEN** refreshing vendor data for apartment with `addressInput` = "400 West 113th Street #710"
-- **THEN** the RentCast query uses address "400 West 113th Street, NY"
+- **THEN** the RentCast query uses address "400 West 113th Street"
 - **AND** `apartment.AddressInput` remains "400 West 113th Street #710"
 
 #### Scenario: Address without unit number is unchanged
@@ -18,7 +18,7 @@ The system SHALL strip unit number suffixes (text starting with `#` followed by 
 #### Scenario: Address with multi-character unit suffix
 
 - **WHEN** normalizing address "620 West 153rd Street #6A"
-- **THEN** the result is "620 West 153rd Street, NY"
+- **THEN** the result is "620 West 153rd Street"
 
 #### Scenario: Address already includes state
 
@@ -31,7 +31,7 @@ The system SHALL call RentCast's Property Records endpoint (`GET /v1/properties`
 
 #### Scenario: Successful property records lookup
 
-- **WHEN** RentCast returns property records for normalized address "400 West 113th Street, NY"
+- **WHEN** RentCast returns property records for normalized address "400 West 113th Street"
 - **THEN** `VendorResult.SourceListingID` SHALL be set to the property `id`
 - **AND** `VendorResult.Bedrooms` SHALL be set to the `bedrooms` value
 - **AND** `VendorResult.Bathrooms` SHALL be set to the `bathrooms` value
@@ -52,6 +52,13 @@ The system SHALL call RentCast's Property Records endpoint (`GET /v1/properties`
 - **WHEN** RentCast returns a non-200 status for the property records request
 - **THEN** vendor enrichment SHALL fail with the status code error
 - **AND** the `vendor` domain SHALL be added to `failedDomains`
+
+#### Scenario: Both property records and rent estimate fail
+
+- **WHEN** property records returns a 404
+- **THEN** vendor enrichment SHALL fail immediately without attempting rent estimate
+- **AND** the `vendor` domain SHALL be added to `failedDomains`
+- **AND** no partial `VendorSuggestion` SHALL be set
 
 ### Requirement: Fetch rent estimate from RentCast
 

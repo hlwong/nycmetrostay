@@ -35,17 +35,17 @@ RentCast API schema (cached at `docs/rentcast-openapi.json`):
 
 ### 2. Address normalization: strip unit suffix before query
 
-**Choice**: Strip everything after and including `#` from the address before querying, then append `, NY` if missing state.
+**Choice**: Strip everything after and including `#` from the address before querying. Do not append or modify the state/city portion — let RentCast resolve from the existing address components.
 
 **Implementation**: Helper function `normalizeRentCastAddress(address)` that:
 ```
-"400 West 113th Street #710"  → "400 West 113th Street, NY"
+"400 West 113th Street #710"  → "400 West 113th Street"
 "92 E 7th St, New York, NY"   → "92 E 7th St, New York, NY" (already clean)
-"620 West 153rd Street #6A"   → "620 West 153rd Street, NY"
-"72-01 Queens Boulevard #220" → "72-01 Queens Boulevard, NY"
+"620 West 153rd Street #6A"   → "620 West 153rd Street"
+"72-01 Queens Boulevard #220" → "72-01 Queens Boulevard"
 ```
 
-**Rationale**: Simple regex/string split. The normalized address is used only for the RentCast query — `apartment.AddressInput` stays untouched.
+**Rationale**: Simple string split on `#`. The normalized address preserves existing city/state/zip if present. RentCast can resolve partial addresses.
 
 ### 3. VendorResult model extension
 
@@ -81,9 +81,9 @@ FeaturesJSON  string  `json:"featuresJson"`
 | Risk | Mitigation |
 |---|---|
 | Rent Estimate 404s for addresses not in database | Graceful degradation — if Property Records succeeds but Rent Estimate fails, still return property data with rent left at 0. Mark in `failedDomains` only if both calls fail. |
-| 2x API calls per enrichment doubles rate limit consumption | Developer plan (50 calls/mo) → 25 apartments with full enrichment. Acceptable for v1. Add "RentCast calls today" metric for visibility. |
+| 2x API calls per enrichment doubles rate limit consumption | Developer plan (50 calls/mo) → 25 apartments with full enrichment. Acceptable for v1. Add Prometheus counter `rentcast_api_calls_total` (with `endpoint` label) for cumulative call tracking. |
 | Features JSON could grow large | Property Records response is ~2KB for features — fits easily in SQLite TEXT column via `vendorPayloadJSON`. |
-| Address normalization may over-strip valid `#` in addresses | Accept as edge case. Normalization only affects RentCast query — original address preserved. |
+| Address normalization may not cover all edge cases (e.g., addresses where `#` is part of the street name) | Accept as edge case. Normalization only affects RentCast query — original address preserved. |
 
 ## Open Questions
 

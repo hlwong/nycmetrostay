@@ -39,15 +39,15 @@ When `vendorSuggestion.rent` is non-zero, the system SHALL display the rent valu
 
 ### Requirement: Property features display
 
-When `vendorSuggestion.featuresJson` is non-empty, the system SHALL parse the JSON and display key property features as labeled values. At minimum, the following features SHALL be rendered: `yearBuilt`, `floorCount`, `unitCount`, `cooling`/`heating`, `garage`/`garageSpaces`, `pool`, `fireplace`, `viewType`.
+When `vendorSuggestion.featuresJson` is non-empty, the system SHALL parse the JSON and display key property features as labeled values. At minimum, the following features SHALL be rendered: `floorCount`, `unitCount`, `cooling`/`heating`, `garage`/`garageSpaces`, `pool`, `fireplace`, `viewType`. The `yearBuilt` value SHALL be displayed separately using `VendorResult.yearBuilt`, not from the parsed features JSON.
 
 #### Scenario: Features rendered from JSON
 
-- **WHEN** `featuresJson` contains `{"yearBuilt": 1973, "floorCount": 1, "garage": true, "garageSpaces": 2, "pool": true}`
-- **THEN** the card SHALL display "Year Built: 1973"
-- **AND** "Floors: 1"
-- **AND** "Garage: 2 spaces"
-- **AND** "Pool: Yes"
+- **WHEN** `featuresJson` contains `{"floorCount": 1, "garage": true, "garageSpaces": 2, "pool": true}` and `VendorResult.yearBuilt` = 1973
+- **THEN** the card SHALL display "Year Built: 1973" from the `yearBuilt` field
+- **AND** "Floors: 1" from parsed `featuresJson`
+- **AND** "Garage: 2 spaces" from parsed `featuresJson`
+- **AND** "Pool: Yes" from parsed `featuresJson`
 
 #### Scenario: Empty features handled
 
@@ -55,19 +55,11 @@ When `vendorSuggestion.featuresJson` is non-empty, the system SHALL parse the JS
 - **THEN** the features section SHALL NOT render
 - **AND** no "Features" label or empty list SHALL appear
 
-### Requirement: Listing status badge
+#### Scenario: Malformed features JSON handled
 
-The system SHALL display a colored badge for `vendorSuggestion.listingStatus` when the field is non-empty, following the existing `getStatusBadgeVariant()` pattern from `src/lib/status-utils.ts`.
-
-#### Scenario: Active listing shows green badge
-
-- **WHEN** `vendorSuggestion.listingStatus` = "Active"
-- **THEN** a green badge reading "Active" SHALL be displayed next to the card title
-
-#### Scenario: No status field hides badge
-
-- **WHEN** `vendorSuggestion.listingStatus` is empty or null
-- **THEN** no listing status badge SHALL render
+- **WHEN** `featuresJson` is non-empty but contains invalid JSON
+- **THEN** the features section SHALL NOT render
+- **AND** no error SHALL propagate to the card surface or crash the component
 
 ### Requirement: Source attribution
 

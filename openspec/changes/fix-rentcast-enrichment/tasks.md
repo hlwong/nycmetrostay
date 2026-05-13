@@ -21,7 +21,7 @@
 ## 4. Backend: Rent Estimate Endpoint
 
 - [ ] 4.1 Add `fetchRentEstimate(ctx, address, propertyType string, bedrooms, bathrooms, squareFootage float64)` to `providers.go`
-- [ ] 4.2 Configure new `rentCastAVMBaseURL` defaulting to `https://api.rentcast.io`
+- [ ] 4.2 Use existing `rentCastBaseURL` with path `/v1/avm/rent/long-term` (same base as Property Records)
 - [ ] 4.3 Call Rent Estimate sequentially after successful property records lookup in `Refresh`
 - [ ] 4.4 Extract `rent`, `rentRangeLow`, `rentRangeHigh` from response into `VendorResult`
 - [ ] 4.5 Skip optional property attribute params when values are zero
@@ -33,7 +33,7 @@
 
 - [ ] 5.1 Update `Refresh` vendor domain logic: Property Records failure = failed domain; Rent Estimate failure = partial success (no failed domain)
 - [ ] 5.2 Ensure `vendorPayloadJSON` contains combined result (property + rent estimate data)
-- [ ] 5.3 Add Prometheus counter for RentCast API calls with labels `{endpoint: "properties"|"avm"}`
+- [ ] 5.3 Add Prometheus counter `rentcast_api_calls_total` with `endpoint` label (`"properties"` or `"avm"`) for cumulative call tracking
 - [ ] 5.4 Run `go test ./... -count=1` to verify refresh flow
 
 ## 6. Frontend: Type Updates
@@ -48,10 +48,10 @@
 - [ ] 7.1 Create `src/components/VendorDataCard.tsx` — receives `vendor: VendorResult` prop
 - [ ] 7.2 Implement rent display with range: primary value formatted as USD, range as secondary text
 - [ ] 7.3 Implement property stats grid: beds, baths, square footage, year built, last sale price
-- [ ] 7.4 Implement features section: parse `featuresJson`, render key features with labels
-- [ ] 7.5 Implement listing status badge using `getStatusBadgeVariant()` from `src/lib/status-utils.ts`
+- [ ] 7.4 Implement features section: parse `featuresJson`, render key features with labels (floorCount, garage, pool, cooling, etc.)
+- [ ] 7.5 Implement year built display from `VendorResult.yearBuilt` field (separate from features JSON)
 - [ ] 7.6 Implement source attribution ("Powered by RentCast") in muted styling
-- [ ] 7.7 Add unit tests for VendorDataCard: full data, partial data (no rent), empty features, null input
+- [ ] 7.7 Add unit tests for VendorDataCard: full data, partial data (no rent), empty features, malformed JSON, null input
 
 ## 8. Frontend: Integration into Apartment Detail
 
@@ -69,3 +69,4 @@
 - [ ] 9.5 Verify apartment with unit number address ("400 West 113th Street #710") normalizes correctly and enriches
 - [ ] 9.6 Verify apartment not in RentCast DB shows vendor as unavailable gracefully
 - [ ] 9.7 Verify cached vendor data is served on re-refresh without new API calls
+- [ ] 9.8 Verify old cached vendor payloads (without new fields) deserialize correctly without errors

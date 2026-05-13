@@ -6,11 +6,10 @@ RentCast API integration is wired end-to-end but produces zero usable enrichment
 
 - **Backend**: Call `/v1/avm/rent/long-term` (Rent Estimate) in addition to `/v1/properties` (Property Records) to populate actual rent estimates with range bounds
 - **Backend**: Strip unit number suffixes (`#710`, `#6A`) from addresses before querying RentCast to avoid 404s
-- **Backend**: Extract property features from Property Records response — `yearBuilt`, `elevator`, `laundry` (in-unit vs. building), `doorman`, `dishwasher`, `lastSalePrice`
+- **Backend**: Extract property features from Property Records response — `yearBuilt`, `lastSalePrice`, and raw `features` JSON (cooling, fireplace, garage, pool, etc.)
 - **Backend**: Extract `rentRangeLow`/`rentRangeHigh` from Rent Estimate for confidence range display
-- **Frontend**: Build a vendor data section that renders `vendorSuggestion` fields — rent estimate (with range), beds/baths/sqft, property features, listing status
-- **Model**: Extend `VendorResult` with `yearBuilt`, `rentRangeLow`, `rentRangeHigh`, `lastSalePrice` fields
-- **Model**: Map Property Records `features` object fields to existing `Elevator`, `Laundry`, `Doorman`, `Dishwasher` enum fields
+- **Frontend**: Build a vendor data section that renders `vendorSuggestion` fields — rent estimate (with range), beds/baths/sqft, year built, property features
+- **Model**: Extend `VendorResult` with `yearBuilt`, `rentRangeLow`, `rentRangeHigh`, `lastSalePrice`, `featuresJson` fields
 
 ## Capabilities
 
