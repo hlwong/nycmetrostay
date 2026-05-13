@@ -9,6 +9,7 @@ services:
             GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
             OPENROUTESERVICE_API_KEY: ${OPENROUTESERVICE_API_KEY:-}
             RENTCAST_API_KEY: ${RENTCAST_API_KEY:-}
+            RENTCAST_ENRICHMENT_ENABLED: ${RENTCAST_ENRICHMENT_ENABLED:-}
         ports:
             - "8000:8000"
         volumes:

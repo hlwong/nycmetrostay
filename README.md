@@ -341,14 +341,15 @@ Key targets:
 
 ### Backend
 
-| Variable                   | Default                        | Purpose                       |
-| -------------------------- | ------------------------------ | ----------------------------- |
-| `BACKEND_ADDRESS`          | `:8000`                        | backend bind address          |
-| `FRONTEND_ORIGIN`          | `http://localhost:5173`        | CORS origin                   |
-| `DATABASE_PATH`            | `backend/data/nycmetrostay.db` | SQLite file path              |
-| `GOOGLE_MAPS_API_KEY`      | empty                          | geocoding and commute routing |
-| `OPENROUTESERVICE_API_KEY` | empty                          | walking routing               |
-| `RENTCAST_API_KEY`         | empty                          | listing enrichment            |
+| Variable                      | Default                        | Purpose                               |
+| ----------------------------- | ------------------------------ | ------------------------------------- |
+| `BACKEND_ADDRESS`             | `:8000`                        | backend bind address                  |
+| `FRONTEND_ORIGIN`             | `http://localhost:5173`        | CORS origin                           |
+| `DATABASE_PATH`               | `backend/data/nycmetrostay.db` | SQLite file path                      |
+| `GOOGLE_MAPS_API_KEY`         | empty                          | geocoding and commute routing         |
+| `OPENROUTESERVICE_API_KEY`    | empty                          | walking routing                       |
+| `RENTCAST_API_KEY`            | empty                          | listing enrichment                    |
+| `RENTCAST_ENRICHMENT_ENABLED` | false                          | gate to enable/disable RentCast calls |
 
 ### Frontend
 
@@ -362,6 +363,7 @@ Key targets:
 GOOGLE_MAPS_API_KEY=your_google_maps_key_here
 OPENROUTESERVICE_API_KEY=your_openrouteservice_key_here
 RENTCAST_API_KEY=your_rentcast_key_here
+RENTCAST_ENRICHMENT_ENABLED=true
 ```
 
 You can leave any of them blank if you do not want to use that provider.

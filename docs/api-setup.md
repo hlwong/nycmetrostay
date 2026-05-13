@@ -152,9 +152,20 @@ OSRM's public endpoint has no authentication requirement and works for local dev
 
 For local development and testing, the Developer plan ($0/mo, 50 free calls) covers all reasonable usage — you'll be adding apartments one at a time and won't come close to exhausting 50 calls per month.
 
+### Enabling Enrichment
+
+RentCast enrichment requires setting two environment variables:
+
+```bash
+RENTCAST_API_KEY=your_actual_key_here
+RENTCAST_ENRICHMENT_ENABLED=true
+```
+
+The `RENTCAST_ENRICHMENT_ENABLED` variable acts as a policy gate — even with a valid `RENTCAST_API_KEY`, enrichment is blocked unless this is set to `true`. It defaults to `false`.
+
 ### Fallback Behavior
 
-RentCast is **toggleable and optional**. When disabled (default), vendor enrichment calls are blocked at the policy level. Cached vendor data from previous fetches remains available. If `RENTCAST_API_KEY` is empty or the API returns an error:
+RentCast is **toggleable and optional**. When disabled (default), vendor enrichment calls are blocked at the policy level. Cached vendor data from previous fetches remains available. If `RENTCAST_API_KEY` is empty, `RENTCAST_ENRICHMENT_ENABLED` is false, or the API returns an error:
 
 ```go
 if c.rentCastKey == "" || strings.TrimSpace(address) == "" {
