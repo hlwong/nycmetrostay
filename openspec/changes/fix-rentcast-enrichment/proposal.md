@@ -14,10 +14,12 @@ RentCast API integration is wired end-to-end but produces zero usable enrichment
 ## Capabilities
 
 ### New Capabilities
+
 - `rentcast-enrichment`: Backend enrichment logic — correct RentCast endpoint usage (Property Records + Rent Estimate), address normalization (unit stripping), and rich property data extraction
 - `vendor-data-display`: Frontend display of vendor-enriched property data including rent estimate, property features, and listing status
 
 ### Modified Capabilities
+
 - `vendor-confidence`: Vendor confidence gating logic remains correct but the `Provider` field check now reflects actual RentCast data arriving (previously it was always empty because rent always failed or was 0). No requirement change needed — existing spec already handles the case correctly.
 
 ## Impact
