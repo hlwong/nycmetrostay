@@ -190,6 +190,11 @@ type VendorResult struct {
 	Description     string       `json:"description"`
 	ListingStatus   string       `json:"listingStatus"`
 	Confidence      Confidence   `json:"confidence"`
+	RentRangeLow    float64      `json:"rentRangeLow"`
+	RentRangeHigh   float64      `json:"rentRangeHigh"`
+	YearBuilt       float64      `json:"yearBuilt"`
+	LastSalePrice   float64      `json:"lastSalePrice"`
+	FeaturesJSON    string       `json:"featuresJson"`
 }
 
 type CommuteResult struct {

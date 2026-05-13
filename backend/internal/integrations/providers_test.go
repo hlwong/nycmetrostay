@@ -2,6 +2,7 @@ package integrations
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"reflect"
 	"strings"
@@ -277,5 +278,199 @@ func TestRefreshDefaultDomainsExcludeVendor(t *testing.T) {
 	}
 	if apartment.VendorSuggestion != nil {
 		t.Fatal("expected implicit refresh to leave vendor suggestion untouched")
+	}
+}
+
+func TestNormalizeRentCastAddress(t *testing.T) {
+	tests := []struct {
+		name     string
+		input    string
+		expected string
+	}{
+		{"strips unit number with hash", "400 West 113th Street #710", "400 West 113th Street"},
+		{"strips multi-char unit suffix", "620 West 153rd Street #6A", "620 West 153rd Street"},
+		{"preserves clean address with state", "92 E 7th St, New York, NY", "92 E 7th St, New York, NY"},
+		{"preserves address with state and zip", "350 5th Ave, New York, NY 10001", "350 5th Ave, New York, NY 10001"},
+		{"strips hash with trailing comma", "72-01 Queens Boulevard #220", "72-01 Queens Boulevard"},
+		{"handles whitespace around hash", " 100 Main St # 3B ", "100 Main St"},
+		{"empty string returns empty", "", ""},
+		{"no hash returns same", "123 Broadway, New York, NY", "123 Broadway, New York, NY"},
+		{"trailing comma trimmed", "500 Park Ave, ", "500 Park Ave"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := normalizeRentCastAddress(tt.input)
+			if got != tt.expected {
+				t.Errorf("normalizeRentCastAddress(%q) = %q, want %q", tt.input, got, tt.expected)
+			}
+		})
+	}
+}
+
+func TestFetchRentCastExtractsAllFields(t *testing.T) {
+	clients := NewClientsWithVendorPolicy("", "", "test-key", true)
+	clients.httpClient = &http.Client{
+		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: 200,
+				Header:     http.Header{"Content-Type": []string{"application/json"}},
+				Body: io.NopCloser(strings.NewReader(`[{
+					"id": "prop-456",
+					"bedrooms": 2,
+					"bathrooms": 1.5,
+					"squareFootage": 950,
+					"yearBuilt": 1985,
+					"lastSalePrice": 420000,
+					"propertyType": "Apartment",
+					"features": {"floorCount": 1, "garage": false, "pool": false, "cooling": true}
+				}]`)),
+			}, nil
+		}),
+	}
+
+	vendor, propertyType, err := clients.fetchRentCast(context.Background(), "123 Test St, New York, NY")
+	if err != nil {
+		t.Fatalf("fetchRentCast returned error: %v", err)
+	}
+	if vendor.SourceListingID != "prop-456" {
+		t.Fatalf("expected SourceListingID 'prop-456', got %q", vendor.SourceListingID)
+	}
+	if vendor.Bedrooms != 2 {
+		t.Fatalf("expected Bedrooms 2, got %v", vendor.Bedrooms)
+	}
+	if vendor.Bathrooms != 1.5 {
+		t.Fatalf("expected Bathrooms 1.5, got %v", vendor.Bathrooms)
+	}
+	if vendor.SquareFeet != 950 {
+		t.Fatalf("expected SquareFeet 950, got %v", vendor.SquareFeet)
+	}
+	if vendor.YearBuilt != 1985 {
+		t.Fatalf("expected YearBuilt 1985, got %v", vendor.YearBuilt)
+	}
+	if vendor.LastSalePrice != 420000 {
+		t.Fatalf("expected LastSalePrice 420000, got %v", vendor.LastSalePrice)
+	}
+	if vendor.FeaturesJSON == "" {
+		t.Fatal("expected non-empty FeaturesJSON")
+	}
+	if vendor.Provider != "rentcast" {
+		t.Fatalf("expected Provider 'rentcast', got %q", vendor.Provider)
+	}
+	if vendor.Rent != 0 {
+		t.Fatalf("expected Rent 0 (not populated by Property Records endpoint), got %v", vendor.Rent)
+	}
+	if propertyType != "Apartment" {
+		t.Fatalf("expected propertyType 'Apartment', got %q", propertyType)
+	}
+}
+
+func TestFetchRentCastMissingOptionalFields(t *testing.T) {
+	clients := NewClientsWithVendorPolicy("", "", "test-key", true)
+	clients.httpClient = &http.Client{
+		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: 200,
+				Header:     http.Header{"Content-Type": []string{"application/json"}},
+				Body: io.NopCloser(strings.NewReader(`[{
+					"id": "minimal-789",
+					"bedrooms": 1,
+					"bathrooms": 1,
+					"squareFootage": 500
+				}]`)),
+			}, nil
+		}),
+	}
+
+	vendor, propertyType, err := clients.fetchRentCast(context.Background(), "456 Minimal Ave")
+	if err != nil {
+		t.Fatalf("fetchRentCast returned error: %v", err)
+	}
+	if vendor.SourceListingID != "minimal-789" {
+		t.Fatalf("expected SourceListingID 'minimal-789', got %q", vendor.SourceListingID)
+	}
+	if vendor.Bedrooms != 1 {
+		t.Fatalf("expected Bedrooms 1, got %v", vendor.Bedrooms)
+	}
+	if vendor.YearBuilt != 0 {
+		t.Fatalf("expected YearBuilt 0 (missing), got %v", vendor.YearBuilt)
+	}
+	if vendor.LastSalePrice != 0 {
+		t.Fatalf("expected LastSalePrice 0 (missing), got %v", vendor.LastSalePrice)
+	}
+	if vendor.FeaturesJSON != "" {
+		t.Fatalf("expected empty FeaturesJSON (missing), got %q", vendor.FeaturesJSON)
+	}
+	if propertyType != "" && propertyType != "<nil>" {
+		t.Fatalf("expected empty propertyType (missing), got %q", propertyType)
+	}
+}
+
+func TestFetchRentEstimateWithAttributes(t *testing.T) {
+	clients := NewClientsWithVendorPolicy("", "", "test-key", true)
+	clients.httpClient = &http.Client{
+		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: 200,
+				Header:     http.Header{"Content-Type": []string{"application/json"}},
+				Body:       io.NopCloser(strings.NewReader(`{"rent": 3200, "rentRangeLow": 3100, "rentRangeHigh": 3350}`)),
+			}, nil
+		}),
+	}
+
+	rent, rentLow, rentHigh, err := clients.fetchRentEstimate(context.Background(), "123 Main St, NY", "Apartment", 2, 1.5, 950)
+	if err != nil {
+		t.Fatalf("fetchRentEstimate returned error: %v", err)
+	}
+	if rent != 3200 {
+		t.Fatalf("expected rent 3200, got %v", rent)
+	}
+	if rentLow != 3100 {
+		t.Fatalf("expected rentRangeLow 3100, got %v", rentLow)
+	}
+	if rentHigh != 3350 {
+		t.Fatalf("expected rentRangeHigh 3350, got %v", rentHigh)
+	}
+}
+
+func TestFetchRentEstimate404PartialSuccess(t *testing.T) {
+	clients := NewClientsWithVendorPolicy("", "", "test-key", true)
+	clients.httpClient = &http.Client{
+		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
+			return &http.Response{
+				StatusCode: 404,
+				Body:       io.NopCloser(strings.NewReader(`{"status": 404, "message": "Not found"}`)),
+			}, nil
+		}),
+	}
+
+	_, _, _, err := clients.fetchRentEstimate(context.Background(), "Unknown Address", "", 0, 0, 0)
+	if err == nil {
+		t.Fatal("expected error for 404, got nil")
+	}
+}
+
+func TestFetchRentEstimateWithoutAttributes(t *testing.T) {
+	var receivedURL string
+	clients := NewClientsWithVendorPolicy("", "", "test-key", true)
+	clients.httpClient = &http.Client{
+		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
+			receivedURL = req.URL.String()
+			return &http.Response{
+				StatusCode: 200,
+				Header:     http.Header{"Content-Type": []string{"application/json"}},
+				Body:       io.NopCloser(strings.NewReader(`{"rent": 2800, "rentRangeLow": 0, "rentRangeHigh": 0}`)),
+			}, nil
+		}),
+	}
+
+	rent, _, _, err := clients.fetchRentEstimate(context.Background(), "123 Main St", "", 0, 0, 0)
+	if err != nil {
+		t.Fatalf("fetchRentEstimate returned error: %v", err)
+	}
+	if rent != 2800 {
+		t.Fatalf("expected rent 2800, got %v", rent)
+	}
+	if strings.Contains(receivedURL, "bedrooms") || strings.Contains(receivedURL, "bathrooms") || strings.Contains(receivedURL, "squareFootage") || strings.Contains(receivedURL, "propertyType") {
+		t.Fatalf("expected no property attribute params when zero, got URL: %s", receivedURL)
 	}
 }

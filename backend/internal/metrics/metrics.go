@@ -60,3 +60,12 @@ var (
 		Help: "Frontend telemetry events by flow and outcome.",
 	}, []string{"flow", "outcome"})
 )
+
+// --- RentCast ---
+
+var (
+	RentCastAPICallsTotal = promauto.NewCounterVec(prometheus.CounterOpts{
+		Name: "nycmetrostay_rentcast_api_calls_total",
+		Help: "Cumulative RentCast API calls by endpoint (properties or avm) and status.",
+	}, []string{"endpoint", "status"})
+)

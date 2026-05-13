@@ -177,7 +177,13 @@ func (c *Clients) Refresh(ctx context.Context, store *data.Store, apartment *mod
 			}
 		} else if !c.rentCastEnabled {
 			failedDomains = append(failedDomains, string(models.RefreshVendor))
-		} else if vendor, err := c.fetchRentCast(ctx, apartment.AddressInput); err == nil {
+		} else if vendor, propertyType, err := c.fetchRentCast(ctx, apartment.AddressInput); err == nil {
+			// Rent Estimate for actual rent data (partial success if this fails)
+			if rent, rentLow, rentHigh, avmErr := c.fetchRentEstimate(ctx, apartment.AddressInput, propertyType, vendor.Bedrooms, vendor.Bathrooms, vendor.SquareFeet); avmErr == nil {
+				vendor.Rent = rent
+				vendor.RentRangeLow = rentLow
+				vendor.RentRangeHigh = rentHigh
+			}
 			apartment.VendorPayloadJSON = mustJSON(vendor)
 			apartment.VendorSuggestion = &vendor
 			apartment.VendorRefreshedAt = &now
@@ -298,49 +304,122 @@ func rentCastEnrichmentEnabledFromEnv() bool {
 	return enabled
 }
 
-func (c *Clients) fetchRentCast(ctx context.Context, address string) (models.VendorResult, error) {
+func (c *Clients) fetchRentCast(ctx context.Context, address string) (models.VendorResult, string, error) {
 	start := time.Now()
 	var err error
-	defer func() { observeProvider(ctx, "rentcast", "fetch", start, err) }()
-	if c.rentCastKey == "" || strings.TrimSpace(address) == "" {
+	defer func() {
+		observeProvider(ctx, "rentcast", "fetch", start, err)
+		status := "ok"
+		if err != nil {
+			status = "error"
+		}
+		metrics.RentCastAPICallsTotal.WithLabelValues("properties", status).Inc()
+	}()
+	normalized := normalizeRentCastAddress(address)
+	if c.rentCastKey == "" || strings.TrimSpace(normalized) == "" {
 		err = fmt.Errorf("rentcast unavailable")
-		return models.VendorResult{}, err
+		return models.VendorResult{}, "", err
 	}
 	endpoint := defaultString(c.rentCastBaseURL, "https://api.rentcast.io") + "/v1/properties"
 	query := url.Values{}
-	query.Set("address", address)
+	query.Set("address", normalized)
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint+"?"+query.Encode(), nil)
 	if err != nil {
-		return models.VendorResult{}, err
+		return models.VendorResult{}, "", err
 	}
 	req.Header.Set("X-Api-Key", c.rentCastKey)
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return models.VendorResult{}, err
+		return models.VendorResult{}, "", err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 300 {
 		err = fmt.Errorf("rentcast status %d", resp.StatusCode)
-		return models.VendorResult{}, err
+		return models.VendorResult{}, "", err
 	}
 	var payload []map[string]any
 	if decodeErr := json.NewDecoder(resp.Body).Decode(&payload); decodeErr != nil {
 		err = decodeErr
-		return models.VendorResult{}, err
+		return models.VendorResult{}, "", err
 	}
 	if len(payload) == 0 {
 		err = fmt.Errorf("rentcast empty")
-		return models.VendorResult{}, err
+		return models.VendorResult{}, "", err
 	}
 	item := payload[0]
 	result := models.VendorResult{Provider: "rentcast", SourceName: "RentCast", Confidence: models.ConfidenceMedium}
 	result.SourceListingID = asString(item["id"])
-	result.Rent = asFloat(item["rent"])
 	result.Bedrooms = asFloat(item["bedrooms"])
 	result.Bathrooms = asFloat(item["bathrooms"])
 	result.SquareFeet = asFloat(item["squareFootage"])
-	result.UnitNumber = asString(item["unitNumber"])
-	return result, nil
+	result.YearBuilt = asFloat(item["yearBuilt"])
+	result.LastSalePrice = asFloat(item["lastSalePrice"])
+	if features, ok := item["features"].(map[string]any); ok && len(features) > 0 {
+		if encoded, encErr := json.Marshal(features); encErr == nil {
+			result.FeaturesJSON = string(encoded)
+		}
+	}
+	propertyType := asString(item["propertyType"])
+	return result, propertyType, nil
+}
+
+func (c *Clients) fetchRentEstimate(ctx context.Context, address string, propertyType string, bedrooms, bathrooms, squareFootage float64) (float64, float64, float64, error) {
+	start := time.Now()
+	var err error
+	defer func() {
+		observeProvider(ctx, "rentcast", "avm", start, err)
+		status := "ok"
+		if err != nil {
+			status = "error"
+		}
+		metrics.RentCastAPICallsTotal.WithLabelValues("avm", status).Inc()
+	}()
+	normalized := normalizeRentCastAddress(address)
+	if c.rentCastKey == "" || strings.TrimSpace(normalized) == "" {
+		err = fmt.Errorf("rentcast avm unavailable")
+		return 0, 0, 0, err
+	}
+	endpoint := defaultString(c.rentCastBaseURL, "https://api.rentcast.io") + "/v1/avm/rent/long-term"
+	query := url.Values{}
+	query.Set("address", normalized)
+	if propertyType != "" && propertyType != "<nil>" {
+		query.Set("propertyType", propertyType)
+	}
+	if bedrooms > 0 {
+		query.Set("bedrooms", strconv.FormatFloat(bedrooms, 'f', -1, 64))
+	}
+	if bathrooms > 0 {
+		query.Set("bathrooms", strconv.FormatFloat(bathrooms, 'f', -1, 64))
+	}
+	if squareFootage > 0 {
+		query.Set("squareFootage", strconv.FormatFloat(squareFootage, 'f', -1, 64))
+	}
+	req, reqErr := http.NewRequestWithContext(ctx, http.MethodGet, endpoint+"?"+query.Encode(), nil)
+	if reqErr != nil {
+		err = reqErr
+		return 0, 0, 0, err
+	}
+	req.Header.Set("X-Api-Key", c.rentCastKey)
+	resp, respErr := c.httpClient.Do(req)
+	if respErr != nil {
+		err = respErr
+		return 0, 0, 0, err
+	}
+	defer resp.Body.Close()
+	if resp.StatusCode >= 300 {
+		err = fmt.Errorf("rentcast avm status %d", resp.StatusCode)
+		return 0, 0, 0, err
+	}
+	var payload struct {
+		Rent          float64 `json:"rent"`
+		RentRangeLow  float64 `json:"rentRangeLow"`
+		RentRangeHigh float64 `json:"rentRangeHigh"`
+	}
+	if decodeErr := json.NewDecoder(resp.Body).Decode(&payload); decodeErr != nil {
+		err = decodeErr
+		return 0, 0, 0, err
+	}
+	return payload.Rent, payload.RentRangeLow, payload.RentRangeHigh, nil
 }
 
 func (c *Clients) resolvePlaceID(ctx context.Context, name string, lat, lon float64) (string, error) {
@@ -1228,4 +1307,15 @@ func writeProviderLog(entry providerLogEvent) {
 		return
 	}
 	_, _ = os.Stdout.Write(append(encoded, '\n'))
+}
+
+// normalizeRentCastAddress strips unit number suffixes (everything from "#" onward)
+// to match RentCast's expected "Street, City, State, Zip" address format.
+// Existing city/state/zip components are preserved as-is.
+func normalizeRentCastAddress(address string) string {
+	s := strings.TrimSpace(address)
+	if idx := strings.Index(s, "#"); idx >= 0 {
+		s = strings.TrimSpace(s[:idx])
+	}
+	return strings.TrimRight(s, ", ")
 }
