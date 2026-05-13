@@ -5,12 +5,14 @@ type VendorDataCardProps = {
     vendor: VendorResult
 }
 
+const usdFormatter = new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 0
+})
+
 function formatUSD(value: number): string {
-    return new Intl.NumberFormat("en-US", {
-        style: "currency",
-        currency: "USD",
-        maximumFractionDigits: 0
-    }).format(value)
+    return usdFormatter.format(value)
 }
 
 function parseFeaturesJson(json: string): Record<string, unknown> | null {
@@ -79,7 +81,6 @@ export function VendorDataCard({ vendor }: VendorDataCardProps) {
                         </div>
                     ) : (
                         <CardTitle className="font-semibold text-2xl text-muted-foreground">
-                            — &nbsp;
                             <span className="font-normal text-sm">
                                 no rent estimate
                             </span>
