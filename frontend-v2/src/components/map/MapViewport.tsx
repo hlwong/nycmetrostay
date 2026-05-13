@@ -4,6 +4,7 @@ import {
     CrosshairSimpleIcon,
     MapPinIcon
 } from "@phosphor-icons/react"
+import type React from "react"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { toast } from "sonner"
 import { fetchMapData } from "@/api/client"

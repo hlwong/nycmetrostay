@@ -5,6 +5,7 @@ import {
 } from "@phosphor-icons/react"
 import { TableHead } from "@/components/ui/table"
 import { cn } from "@/lib/utils"
+import type React from "react"
 
 interface SortHeaderProps {
     column: {

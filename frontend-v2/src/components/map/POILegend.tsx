@@ -13,6 +13,7 @@ import {
     TrainSimpleIcon,
     TreeEvergreenIcon
 } from "@phosphor-icons/react"
+import type React from "react"
 
 const POI_COLORS: Record<string, string> = {
     subway: "#3b82f6",
