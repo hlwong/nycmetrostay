@@ -405,6 +405,14 @@ func (s *Store) SetRefreshStatus(ctx context.Context, id int64, status models.Re
 	return err
 }
 
+// ClearVendorFields resets vendor enrichment data on an apartment so a
+// subsequent force-refresh will fetch fresh data from the RentCast API.
+func (s *Store) ClearVendorFields(ctx context.Context, id int64) error {
+	_, err := s.db.ExecContext(ctx,
+		`update apartments set vendor_payload_json = '', vendor_refreshed_at = null where id = ?`, id)
+	return err
+}
+
 func (s *Store) ResetStalePending(ctx context.Context) error {
 	start := time.Now()
 	var err error

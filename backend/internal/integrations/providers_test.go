@@ -62,7 +62,6 @@ func TestClassifyPOISeparatesCoffeeAndBar(t *testing.T) {
 	if got := classifyPOI(map[string]string{"amenity": "restaurant"}); got != "restaurant" {
 		t.Fatalf("expected restaurant to classify as restaurant, got %q", got)
 	}
-	// Transit classification assertions
 	if got := classifyPOI(map[string]string{"railway": "station", "station": "subway"}); got != "subway" {
 		t.Fatalf("expected railway=station + station=subway to classify as subway, got %q", got)
 	}
@@ -193,13 +192,13 @@ func TestRefreshUsesCachedRentCastSuggestionWithoutRefetchWhenVendorPolicyDisabl
 		SubwayRefreshedAt:     nil,
 		POIScoringRefreshedAt: nil,
 	}
-	clients := NewClientsWithVendorPolicy("", "", "test-key", false)
-	clients.httpClient = &http.Client{
+	httpClient := &http.Client{
 		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
 			t.Fatalf("unexpected rentcast request: %s", req.URL.String())
 			return nil, nil
 		}),
 	}
+	clients := NewClientsWithVendorPolicy(httpClient, "", "", "test-key", false)
 
 	err, failedDomains := clients.Refresh(context.Background(), nil, apartment, models.DefaultScoring(), []models.RefreshDomain{models.RefreshVendor})
 	if err != nil {
@@ -220,13 +219,13 @@ func TestRefreshUsesCachedRentCastSuggestionWithoutRefetchWhenVendorPolicyDisabl
 }
 
 func TestRefreshBlocksLiveRentCastWhenVendorPolicyDisabled(t *testing.T) {
-	clients := NewClientsWithVendorPolicy("", "", "test-key", false)
-	clients.httpClient = &http.Client{
+	httpClient := &http.Client{
 		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
 			t.Fatalf("unexpected rentcast request: %s", req.URL.String())
 			return nil, nil
 		}),
 	}
+	clients := NewClientsWithVendorPolicy(httpClient, "", "", "test-key", false)
 	apartment := &models.Apartment{
 		AddressInput: "123 Example St, Brooklyn, NY",
 		Latitude:     40.6840,
@@ -253,13 +252,13 @@ func TestRefreshBlocksLiveRentCastWhenVendorPolicyDisabled(t *testing.T) {
 }
 
 func TestRefreshDefaultDomainsExcludeVendor(t *testing.T) {
-	clients := NewClientsWithVendorPolicy("", "", "test-key", true)
-	clients.httpClient = &http.Client{
+	httpClient := &http.Client{
 		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
 			t.Fatalf("unexpected outbound request: %s", req.URL.String())
 			return nil, nil
 		}),
 	}
+	clients := NewClientsWithVendorPolicy(httpClient, "", "", "test-key", true)
 	apartment := &models.Apartment{}
 
 	err, failedDomains := clients.Refresh(
@@ -308,8 +307,7 @@ func TestNormalizeRentCastAddress(t *testing.T) {
 }
 
 func TestFetchRentCastExtractsAllFields(t *testing.T) {
-	clients := NewClientsWithVendorPolicy("", "", "test-key", true)
-	clients.httpClient = &http.Client{
+	httpClient := &http.Client{
 		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
 			return &http.Response{
 				StatusCode: 200,
@@ -327,10 +325,11 @@ func TestFetchRentCastExtractsAllFields(t *testing.T) {
 			}, nil
 		}),
 	}
+	clients := NewClientsWithVendorPolicy(httpClient, "", "", "test-key", true)
 
-	vendor, propertyType, err := clients.fetchRentCast(context.Background(), "123 Test St, New York, NY", 0, 0)
+	vendor, propertyType, err := clients.rentcast.fetchProperty(context.Background(), "123 Test St, New York, NY", 0, 0)
 	if err != nil {
-		t.Fatalf("fetchRentCast returned error: %v", err)
+		t.Fatalf("fetchProperty returned error: %v", err)
 	}
 	if vendor.SourceListingID != "prop-456" {
 		t.Fatalf("expected SourceListingID 'prop-456', got %q", vendor.SourceListingID)
@@ -365,8 +364,7 @@ func TestFetchRentCastExtractsAllFields(t *testing.T) {
 }
 
 func TestFetchRentCastMissingOptionalFields(t *testing.T) {
-	clients := NewClientsWithVendorPolicy("", "", "test-key", true)
-	clients.httpClient = &http.Client{
+	httpClient := &http.Client{
 		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
 			return &http.Response{
 				StatusCode: 200,
@@ -380,10 +378,11 @@ func TestFetchRentCastMissingOptionalFields(t *testing.T) {
 			}, nil
 		}),
 	}
+	clients := NewClientsWithVendorPolicy(httpClient, "", "", "test-key", true)
 
-	vendor, propertyType, err := clients.fetchRentCast(context.Background(), "456 Minimal Ave", 0, 0)
+	vendor, propertyType, err := clients.rentcast.fetchProperty(context.Background(), "456 Minimal Ave", 0, 0)
 	if err != nil {
-		t.Fatalf("fetchRentCast returned error: %v", err)
+		t.Fatalf("fetchProperty returned error: %v", err)
 	}
 	if vendor.SourceListingID != "minimal-789" {
 		t.Fatalf("expected SourceListingID 'minimal-789', got %q", vendor.SourceListingID)
@@ -406,8 +405,7 @@ func TestFetchRentCastMissingOptionalFields(t *testing.T) {
 }
 
 func TestFetchRentEstimateWithAttributes(t *testing.T) {
-	clients := NewClientsWithVendorPolicy("", "", "test-key", true)
-	clients.httpClient = &http.Client{
+	httpClient := &http.Client{
 		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
 			return &http.Response{
 				StatusCode: 200,
@@ -416,10 +414,11 @@ func TestFetchRentEstimateWithAttributes(t *testing.T) {
 			}, nil
 		}),
 	}
+	clients := NewClientsWithVendorPolicy(httpClient, "", "", "test-key", true)
 
-	rent, rentLow, rentHigh, _, _, _, _, err := clients.fetchRentEstimate(context.Background(), "123 Main St, NY", 0, 0, "Apartment", 2, 1.5, 950)
+	rent, rentLow, rentHigh, _, _, _, _, err := clients.rentcast.fetchEstimate(context.Background(), "123 Main St, NY", 0, 0, "Apartment", 2, 1.5, 950)
 	if err != nil {
-		t.Fatalf("fetchRentEstimate returned error: %v", err)
+		t.Fatalf("fetchEstimate returned error: %v", err)
 	}
 	if rent != 3200 {
 		t.Fatalf("expected rent 3200, got %v", rent)
@@ -433,8 +432,7 @@ func TestFetchRentEstimateWithAttributes(t *testing.T) {
 }
 
 func TestFetchRentEstimate404PartialSuccess(t *testing.T) {
-	clients := NewClientsWithVendorPolicy("", "", "test-key", true)
-	clients.httpClient = &http.Client{
+	httpClient := &http.Client{
 		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
 			return &http.Response{
 				StatusCode: 404,
@@ -442,8 +440,9 @@ func TestFetchRentEstimate404PartialSuccess(t *testing.T) {
 			}, nil
 		}),
 	}
+	clients := NewClientsWithVendorPolicy(httpClient, "", "", "test-key", true)
 
-	_, _, _, _, _, _, _, err := clients.fetchRentEstimate(context.Background(), "Unknown Address", 0, 0, "", 0, 0, 0)
+	_, _, _, _, _, _, _, err := clients.rentcast.fetchEstimate(context.Background(), "Unknown Address", 0, 0, "", 0, 0, 0)
 	if err == nil {
 		t.Fatal("expected error for 404, got nil")
 	}
@@ -451,8 +450,7 @@ func TestFetchRentEstimate404PartialSuccess(t *testing.T) {
 
 func TestFetchRentEstimateWithoutAttributes(t *testing.T) {
 	var receivedURL string
-	clients := NewClientsWithVendorPolicy("", "", "test-key", true)
-	clients.httpClient = &http.Client{
+	httpClient := &http.Client{
 		Transport: roundTripperFunc(func(req *http.Request) (*http.Response, error) {
 			receivedURL = req.URL.String()
 			return &http.Response{
@@ -462,10 +460,11 @@ func TestFetchRentEstimateWithoutAttributes(t *testing.T) {
 			}, nil
 		}),
 	}
+	clients := NewClientsWithVendorPolicy(httpClient, "", "", "test-key", true)
 
-	rent, _, _, _, _, _, _, err := clients.fetchRentEstimate(context.Background(), "123 Main St", 0, 0, "", 0, 0, 0)
+	rent, _, _, _, _, _, _, err := clients.rentcast.fetchEstimate(context.Background(), "123 Main St", 0, 0, "", 0, 0, 0)
 	if err != nil {
-		t.Fatalf("fetchRentEstimate returned error: %v", err)
+		t.Fatalf("fetchEstimate returned error: %v", err)
 	}
 	if rent != 2800 {
 		t.Fatalf("expected rent 2800, got %v", rent)

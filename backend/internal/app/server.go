@@ -37,6 +37,7 @@ func NewServer(cfg Config) (*http.Server, error) {
 		config: cfg,
 		store:  store,
 		clients: integrations.NewClientsWithVendorPolicy(
+			nil,
 			cfg.GoogleMapsAPIKey,
 			cfg.OpenRouteServiceKey,
 			cfg.RentCastAPIKey,
@@ -505,6 +506,11 @@ func (s *Server) handleRefreshApartment(w http.ResponseWriter, r *http.Request) 
 			internalError(w, err)
 			return
 		}
+	}
+
+	// Force-refresh clears vendor cache so RentCast is re-fetched.
+	if req.Force {
+		_ = s.store.ClearVendorFields(r.Context(), apartment.ID)
 	}
 
 	jsonResponse(w, http.StatusAccepted, map[string]bool{"accepted": true})
