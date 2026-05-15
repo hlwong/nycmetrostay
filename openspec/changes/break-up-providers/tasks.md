@@ -28,7 +28,7 @@
 - [x] 2.6 Wire `rentcast` into `Clients` constructor
 - [x] 2.7 Update `Refresh` vendoring section to call `c.rentcast.fetchProperty()` / `c.rentcast.fetchEstimate()`
 - [x] 2.8 Verify `go build ./...` compiles
-- [ ] 2.9 Verify enrichment still works: Docker rebuild + vendor refresh on apartment 9
+- [x] 2.9 Verify enrichment still works: Docker rebuild + vendor refresh on apartment 9
 
 ## 3. Extract geocoder
 
@@ -84,5 +84,5 @@
 - [x] 8.1 Run `gofmt -l .` in backend/ — no unformatted files
 - [x] 8.2 Run `go vet ./...` — no warnings
 - [x] 8.3 Run `go test ./... -count=1` — all tests pass
-- [ ] 8.4 Build Docker: `RENTCAST_ENRICHMENT_ENABLED=true docker compose up -d --force-recreate --build backend`
-- [ ] 8.5 Smoke test: vendor refresh on apartment 9 (force), verify enrichment populates, verify cached data used on non-force refresh
+- [x] 8.4 Build Docker: `RENTCAST_ENRICHMENT_ENABLED=true docker compose up -d --force-recreate --build backend`
+- [x] 8.5 Smoke test: vendor refresh on apartment 9 (force), verify enrichment populates, verify cached data used on non-force refresh
