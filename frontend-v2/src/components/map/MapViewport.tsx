@@ -1,5 +1,5 @@
 import polylineDecoder from "@mapbox/polyline"
-import { Compass, MapPin } from "@phosphor-icons/react"
+import { CompassIcon, MapPinIcon } from "@phosphor-icons/react"
 import { useCallback, useEffect, useMemo, useState } from "react"
 import { useMap, useMapEvents } from "react-leaflet"
 import { toast } from "sonner"
@@ -174,7 +174,7 @@ function POICircleMarker({
                         style={{ backgroundColor: color }}
                     />
                     {showLabel && (
-                        <span className="max-w-[100px] truncate whitespace-nowrap font-medium text-[10px] text-foreground/80">
+                        <span className="max-w-25 truncate whitespace-nowrap font-medium text-[10px] text-foreground/80">
                             {poi.name}
                         </span>
                     )}
@@ -182,7 +182,7 @@ function POICircleMarker({
             }
         >
             <MapPopup>
-                <div className="min-w-[140px] space-y-1.5">
+                <div className="min-w-35 space-y-1.5">
                     <div className="flex items-center gap-1.5">
                         <div
                             className="size-2.5 shrink-0 rounded-full"
@@ -692,7 +692,7 @@ export function MapViewport({
                                                                         )
                                                                 }}
                                                             >
-                                                                <MapPin className="mr-1 size-2.5" />
+                                                                <MapPinIcon className="mr-1 size-2.5" />
                                                                 Maps
                                                             </Button>
                                                         </TooltipTrigger>
@@ -731,7 +731,7 @@ export function MapViewport({
                                                                 )
                                                         }}
                                                     >
-                                                        <Compass className="mr-1 size-2.5" />
+                                                        <CompassIcon className="mr-1 size-2.5" />
                                                         Commute
                                                     </Button>
                                                 </TooltipTrigger>
