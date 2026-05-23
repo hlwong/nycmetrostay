@@ -1,5 +1,19 @@
 ## ADDED Requirements
 
+### Requirement: Dead code and unused symbols detected
+
+The system SHALL detect Go symbols (functions, methods, types, variables) that are defined but never referenced in production code, excluding test helpers and `main.go` entry points.
+
+#### Scenario: Unused exported function detected
+
+- **WHEN** an exported function is defined but never called outside its own test file
+- **THEN** the finding SHALL be recorded with severity `should` and a recommendation to remove or document the symbol
+
+#### Scenario: Test helpers are excluded
+
+- **WHEN** a function is only called from `*_test.go` files
+- **THEN** it SHALL NOT be flagged as dead code if it is a test helper
+
 ### Requirement: Go source files audited for idiomatic patterns
 
 The system SHALL audit every `.go` file in the `backend/` directory (excluding `vendor/` and test fixtures) against a defined checklist of idiomatic Go patterns.
@@ -88,6 +102,48 @@ The system SHALL check that tests use table-driven patterns for multi-case funct
 
 - **WHEN** a test case is independent of other cases
 - **THEN** it SHALL call `t.Parallel()` for faster execution
+
+### Requirement: Logging follows structured logging idioms
+
+The system SHALL verify that logging uses Go's `log/slog` package (or an equivalent structured logger) rather than manual JSON marshaling to stdout.
+
+#### Scenario: slog is used for structured logging
+
+- **WHEN** log output is produced
+- **THEN** it SHALL use `slog.Info()`, `slog.Error()`, or equivalent structured methods, not manual `json.Marshal` + `os.Stdout.Write`
+
+#### Scenario: Log levels are appropriate
+
+- **WHEN** an error condition is logged
+- **THEN** it SHALL use `slog.Error()` or `slog.Warn()` with the error as a key-value attribute, not string interpolation
+
+### Requirement: Graceful shutdown follows Go conventions
+
+The system SHALL verify that the server binary handles OS signals (`SIGINT`, `SIGTERM`) for graceful shutdown with context-based draining of in-flight requests.
+
+#### Scenario: Signal handling is present
+
+- **WHEN** the process receives `SIGINT` or `SIGTERM`
+- **THEN** it SHALL initiate graceful shutdown via `signal.NotifyContext` or equivalent, draining active connections before exiting
+
+#### Scenario: Shutdown has a timeout
+
+- **WHEN** graceful shutdown is initiated
+- **THEN** it SHALL use a bounded timeout (e.g., `context.WithTimeout`) to prevent indefinite hanging
+
+### Requirement: Interface design follows Go consumption-side idiom
+
+The system SHALL check that interfaces are defined at the consumption site (not the implementation site), are small (1-3 methods), and enable testability through mocking.
+
+#### Scenario: Interfaces are defined at consumption site
+
+- **WHEN** an interface is defined
+- **THEN** it SHALL be in the package that uses it, not the package that implements it, following "accept interfaces, return structs"
+
+#### Scenario: Interfaces are small
+
+- **WHEN** an interface has more than 5 methods
+- **THEN** it SHALL be flagged for potential splitting into smaller, role-focused interfaces
 
 ### Requirement: Findings cataloged with severity and references
 

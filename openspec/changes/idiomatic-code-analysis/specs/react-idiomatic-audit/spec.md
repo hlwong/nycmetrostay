@@ -1,5 +1,19 @@
 ## ADDED Requirements
 
+### Requirement: Dead code and unused modules detected
+
+The system SHALL detect TypeScript/React modules, components, and exports that are defined but never imported or rendered in production code.
+
+#### Scenario: Unused component detected
+
+- **WHEN** a React component is defined in its own file but never imported outside its test file
+- **THEN** the finding SHALL be recorded with severity `should` and a recommendation to remove or document the file
+
+#### Scenario: Dead export detected
+
+- **WHEN** an exported function, type, or constant is never imported outside its own module
+- **THEN** the finding SHALL be recorded with severity `could` and a recommendation to remove or unexport the symbol
+
 ### Requirement: React/TypeScript source files audited for idiomatic patterns
 
 The system SHALL audit every `.ts` and `.tsx` file in the `frontend-v2/src/` directory against a defined checklist of idiomatic React 18 and TypeScript patterns.
@@ -21,12 +35,12 @@ The system SHALL check that components follow single-responsibility, avoid god c
 #### Scenario: No god components exceeding size threshold
 
 - **WHEN** a component file exceeds 250 lines
-- **THEN** it SHALL be flagged for potential extraction of sub-components or custom hooks
+- **THEN** it SHOULD be reviewed for potential extraction of sub-components or custom hooks; the threshold is a heuristic signal, not a pass/fail gate
 
 #### Scenario: Business logic is in hooks, not components
 
 - **WHEN** a component contains `useState`, `useEffect`, or business logic exceeding 20 lines
-- **THEN** the logic SHALL be extracted into a named custom hook, unless it is trivially local
+- **THEN** the logic SHOULD be reviewed for extraction into a named custom hook, unless it is trivially local; the 20-line threshold is a heuristic signal
 
 #### Scenario: Components use composition over inheritance
 
@@ -83,7 +97,7 @@ The system SHALL verify use of strict TypeScript features: no `any` types (or do
 #### Scenario: No unsafe any types
 
 - **WHEN** the `any` type is used
-- **THEN** it SHALL be flagged unless accompanied by a `// eslint-disable-next-line @typescript-eslint/no-explicit-any` with documented justification
+- **THEN** it SHALL be flagged unless accompanied by a `// biome-ignore lint/suspicious/noExplicitAny: <reason>` comment with documented justification
 
 #### Scenario: Discriminated unions for variant types
 
@@ -107,7 +121,35 @@ The system SHALL verify that React error boundaries are placed at appropriate co
 #### Scenario: Async errors surface to users
 
 - **WHEN** an async operation (fetch, refresh) fails
-- **THEN** the error SHALL result in a toast notification or inline error message, not a silent failure
+- **THEN** the error SHALL result in a toast notification or inline error message, not a silent failure. Non-critical async operations (e.g., telemetry) MAY deliberately swallow errors, but that decision SHALL be documented with an inline comment.
+
+### Requirement: Context API usage follows React idioms
+
+The system SHALL check that React Context providers memoize their values to prevent cascading re-renders, and that context is used only for truly global state (not as a replacement for prop drilling in shallow trees).
+
+#### Scenario: Context values are memoized
+
+- **WHEN** a context provider passes an object or array as its value
+- **THEN** the value SHALL be wrapped in `useMemo` to maintain referential stability across renders
+
+#### Scenario: Context is not overused
+
+- **WHEN** context holds state consumed by only one or two immediate child components
+- **THEN** it SHALL be flagged for replacement with prop drilling or component composition
+
+### Requirement: Side effect cleanup follows React idioms
+
+The system SHALL verify that `useEffect` hooks with subscriptions, intervals, or event listeners return cleanup functions, and that all `fetch`/async calls pass an `AbortSignal` to cancel in-flight requests on unmount.
+
+#### Scenario: useEffect has cleanup for subscriptions
+
+- **WHEN** a `useEffect` sets up a subscription, interval, or event listener
+- **THEN** it SHALL return a cleanup function that tears down the resource
+
+#### Scenario: Fetch calls pass AbortSignal
+
+- **WHEN** a component makes a `fetch` or API call inside `useEffect`
+- **THEN** the call SHALL pass an `AbortSignal` (or equivalent cancellation token) to abort on unmount
 
 ### Requirement: Accessibility baseline audited
 

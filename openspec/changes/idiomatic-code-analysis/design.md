@@ -6,8 +6,8 @@ The NYCMetroStay codebase has been built iteratively without a systematic idioma
 
 **Goals:**
 
-- Catalog all Go files against Effective Go idioms: error handling (wrapping, sentinels), context propagation, stdlib-only patterns, concurrency safety, package naming/organization, testing (table-driven), config management
-- Catalog all TypeScript/React files against React 18 idioms: component composition, hook extraction, memoization strategy, rendering patterns (keyed lists, reduce vs. map, key stability), TypeScript type safety (no `any`, discriminated unions), error boundaries, accessibility
+- Catalog all Go files against Effective Go idioms: error handling (wrapping, sentinels), context propagation, stdlib-only patterns, concurrency safety, package naming/organization, testing (table-driven), config management, structured logging (slog), graceful shutdown, interface design (consumption-side, small interfaces), dead code detection
+- Catalog all TypeScript/React files against React 18 idioms: component composition, hook extraction, memoization strategy, rendering patterns (keyed lists, reduce vs. map, key stability), TypeScript type safety (no `any`, discriminated unions), error boundaries, accessibility, context API usage (memoized values), side effect cleanup (AbortSignal, useEffect cleanup), dead code detection
 - Produce a structured findings catalog with severity (critical / should / could), file/line references, and concrete fix recommendations
 - Deliver a prioritized, actionably scoped task backlog for phased refactoring
 
@@ -61,3 +61,5 @@ The NYCMetroStay codebase has been built iteratively without a systematic idioma
 - **Subjectivity in "idiomatic" assessment** → Checklists anchor assessment to published community standards (Effective Go, React docs, Airbnb React style guide) rather than personal preference.
 - **Scope creep into architecture redesign** → Non-goal guardrail explicitly excludes architecture restructure; if architectural issues surface, they get noted as seeds for future exploration but not expanded in this change.
 - **Findings may overlap with prior code review** → Prior review findings serve as validation baseline; this audit either confirms them with deeper evidence or refines them with updated context.
+- **golangci-lint may not be installed locally** → Fallback to `go vet ./...` is available but catches far fewer idiomatic patterns; the manual review phase compensates for gaps in automated detection.
+- **Accessibility audit scope is broad** → Split into four sub-tasks (semantic HTML, keyboard navigation, ARIA labels/roles, images/media) to make each independently completable. Still the largest single task group.
