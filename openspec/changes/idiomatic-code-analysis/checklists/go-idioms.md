@@ -1,116 +1,97 @@
-# Go Idiomatic Patterns Checklist
+# Go Idiomatic Audit Checklist
 
-Severity key: **critical** (breaks Go semantics), **should** (community convention), **could** (stylistic improvement)
+Each dimension maps to a spec requirement in `specs/go-idiomatic-audit/spec.md`.
+
+## Severity Legend
+
+- **critical**: Breaks Go semantics or causes runtime panics/data corruption
+- **should**: Violates community conventions (Effective Go, stdlib patterns)
+- **could**: Stylistic improvement, no functional impact
 
 ---
 
 ## 1. Error Handling
 
-| # | Check | Pattern | Sev |
-|---|-------|---------|-----|
-| 1.1 | Error is last return value | Functions returning (value, error) have error last | **critical** |
-| 1.2 | Errors wrapped with `%w` | `fmt.Errorf("...: %w", err)` or `errors.Join` preserves chain | **should** |
-| 1.3 | No silent error discard | Every error handled, assigned to `_` with comment, or returned | **should** |
-| 1.4 | Sentinel errors via `errors.New` / `errors.Is` | Use `errors.Is()` for comparing, not `==` | **should** |
-| 1.5 | Custom error types implement `Unwrap()` | Wrappable custom errors expose `Unwrap() error` | **could** |
-| 1.6 | `defer` for cleanup | Resources (files, connections) closed via `defer` | **critical** |
-| 1.7 | Panic only in truly exceptional cases | `recover()` used in goroutines; panic not used for normal errors | **should** |
+- [ ] **Error as last return value**: Every function returning both value and error has error as LAST return parameter
+- [ ] **Error wrapping with %w**: Error wrappings use `fmt.Errorf("...: %w", err)` or `errors.Join` — NOT `%v` or string interpolation
+- [ ] **No silent discard**: Every error is handled, returned, or explicitly `_` assigned with comment
+- [ ] **Sentinel errors defined**: Package-level `var ErrX = errors.New(...)` for known error conditions, used with `errors.Is`
+- [ ] **Custom error types**: When extra context is needed, custom error types implement the `Error()` interface and expose fields
+- [ ] **No panic for expected errors**: `panic` is only for truly unrecoverable programmer errors, not domain validation
 
-## 2. Concurrency
+## 2. Concurrency Safety (Static Review)
 
-| # | Check | Pattern | Sev |
-|---|-------|---------|-----|
-| 2.1 | Goroutines receive context | Every goroutine accepts `context.Context` for cancellation | **should** |
-| 2.2 | Bounded goroutine lifetime | Unbounded goroutine spawning flagged; semaphore/channel bounds used | **should** |
-| 2.3 | Shared state protected | Mutex/RWMutex/channel guards mutable shared state | **critical** |
-| 2.4 | `sync.WaitGroup` for goroutine coordination | `wg.Add()` before goroutine; `wg.Done()` deferred; `wg.Wait()` after | **should** |
-| 2.5 | Channel ownership clear | Channels created by sender; close responsibility explicit | **could** |
-| 2.6 | `select` with default avoids blocking | Non-blocking channel ops use `select { ... default: }` | **could** |
-| 2.7 | No goroutine leaks | Goroutines exit when context cancelled or work completes | **should** |
+- [ ] **Goroutines receive context**: Every `go func()` receives a `context.Context` for cancellation
+- [ ] **Bounded goroutine creation**: No unbounded goroutine spawns — semaphore or worker pool for batch operations
+- [ ] **Mutex-protected shared state**: Shared mutable state is behind `sync.Mutex` or `sync.RWMutex`
+- [ ] **No data race potential**: No concurrent reads/writes to same memory without synchronization (static analysis)
+- [ ] **Channel usage**: Channels used for communication, not just as mutex substitutes; proper close semantics
+- [ ] **Context propagation through call chain**: Context flows from HTTP handler through service calls to external API calls
 
 ## 3. Package Structure
 
-| # | Check | Pattern | Sev |
-|---|-------|---------|-----|
-| 3.1 | Package names are lowercase single words | No underscores, camelCase, or mixed-case | **should** |
-| 3.2 | No `util` / `common` / `helpers` packages | If found, flag for refactoring into domain packages | **should** |
-| 3.3 | No circular imports | Package dependency graph is acyclic | **critical** |
-| 3.4 | Package cohesion | All symbols in a package serve a single purpose | **should** |
-| 3.5 | Internal packages encapsulate unexported code | `internal/` prevents external import | **could** |
-| 3.6 | Package-level `init()` avoided | No `init()` functions that cause side effects | **should** |
+- [ ] **Descriptive package names**: Single lowercase word, no underscores or camelCase
+- [ ] **No util/common dumping grounds**: No packages named `util`, `common`, `misc`, `helpers`
+- [ ] **Package cohesion**: Functions grouped by domain, not by type
+- [ ] **No circular imports**: All import graph is a DAG
+- [ ] **Internal layout**: `internal/` packages follow `internal/<domain>/` convention
+- [ ] **Test files in same package**: `_test.go` files in same directory as production code
 
-## 4. Testing
+## 4. Config Management
 
-| # | Check | Pattern | Sev |
-|---|-------|---------|-----|
-| 4.1 | Table-driven tests for multi-case functions | Tests use `[]struct{...}` with `t.Run()` | **should** |
-| 4.2 | `t.Parallel()` used where safe | Independent test cases call `t.Parallel()` | **could** |
-| 4.3 | `t.Cleanup()` for resource teardown | Teardown registered via `t.Cleanup()`, not deferred in test | **should** |
-| 4.4 | Meaningful assertion messages | `t.Errorf` / `t.Fatalf` includes expected vs actual | **should** |
-| 4.5 | Subtest naming is descriptive | `t.Run("case-name", ...)` with hyphen-case or snake_case | **could** |
-| 4.6 | Test helpers have `t.Helper()` | Helper functions call `t.Helper()` for accurate stack traces | **should** |
-| 4.7 | Golden file / snapshot tests for complex output | Large expected outputs stored in `testdata/` | **could** |
+- [ ] **Typed config struct**: Configuration stored in a dedicated struct with typed fields
+- [ ] **No global mutable config**: Config passed via dependency injection or context, not package-level var
+- [ ] **Environment variable defaults**: Sensible defaults from env vars or flags, not hardcoded
+- [ ] **Validation at startup**: Invalid config causes immediate error, not later runtime failure
 
-## 5. Configuration
+## 5. Testing Conventions
 
-| # | Check | Pattern | Sev |
-|---|-------|---------|-----|
-| 5.1 | Config is a typed struct | Typed fields, not `map[string]any` | **should** |
-| 5.2 | No global mutable config | Config passed via DI or context, not package-level mutable var | **should** |
-| 5.3 | Environment variable defaults | Config populated from env vars or CLI flags | **should** |
-| 5.4 | Config validation at startup | Invalid config returns error before serving | **should** |
+- [ ] **Table-driven tests**: Multi-case functions tested with table-driven pattern (`[]struct{...}` with `t.Run`)
+- [ ] **t.Parallel() usage**: Independent test cases call `t.Parallel()`
+- [ ] **t.Cleanup() for resources**: Temporary files, connections, etc. cleaned up via `t.Cleanup()`
+- [ ] **Meaningful assertion messages**: Failures include context about what was expected vs actual
+- [ ] **Test helper naming**: Helpers named descriptively, take `*testing.T` as first param
+- [ ] **Test coverage**: Each exported function has at least one test case
 
 ## 6. Types and Modeling
 
-| # | Check | Pattern | Sev |
-|---|-------|---------|-----|
-| 6.1 | Zero-value sentinels used idiomatically | e.g., `float64(0)` = "not set" documented | **could** |
-| 6.2 | JSON tags on exported struct fields | Unexported fields not serialized; `json:"name,omitempty"` as needed | **should** |
-| 6.3 | Composition over embedding | Structs compose behaviour; embedding used only for is-a relationships | **should** |
-| 6.4 | Named return values in exported functions | Named returns documented in godoc; used sparingly | **could** |
-| 6.5 | Custom types for domain primitives | e.g., `type Rating int` instead of bare `int` | **could** |
+- [ ] **Struct composition**: Large structs broken into embedded sub-structs by domain concern
+- [ ] **Sentinel values documented**: `0` meaning "not set" is documented in type definition or constructor
+- [ ] **Proper JSON tags**: All JSON fields have `json:"field_name"` tags; optional fields use `omitempty`
+- [ ] **No naked types**: `string` for IDs → typed `type ApartmentID int64`
+- [ ] **Constructor functions**: Complex types have `NewX(...)` constructors that enforce invariants
 
 ## 7. Documentation
 
-| # | Check | Pattern | Sev |
-|---|-------|---------|-----|
-| 7.1 | Exported symbols have godoc | `// PackageName`, `// FunctionName` comments | **should** |
-| 7.2 | Godoc sentences are complete | Full sentence ending with period | **could** |
-| 7.3 | Deprecated symbols have `// Deprecated:` | `// Deprecated: use X instead` | **should** |
-| 7.4 | Package doc comment at top of file | One file per package has package-level doc | **should** |
+- [ ] **Package doc comments**: Every package has a `// Package foo ...` doc comment
+- [ ] **Exported symbol docs**: Every exported function, type, constant has a doc comment starting with the symbol name
+- [ ] **Complex logic explained**: Non-obvious algorithms or business rules have inline comments
+- [ ] **No stale comments**: Comments match current code behavior
 
-## 8. Logging
+## 8. Structured Logging
 
-| # | Check | Pattern | Sev |
-|---|-------|---------|-----|
-| 8.1 | Structured logger used (slog) | `log/slog` replaces manual `json.Marshal` + `os.Stdout.Write` | **should** |
-| 8.2 | Appropriate log levels | `slog.Error` for errors, `slog.Warn` for warnings, `slog.Info` for info | **should** |
-| 8.3 | Errors logged as attributes | `slog.Error("msg", "error", err)`, not string interpolation | **should** |
-| 8.4 | No `log.Fatal` in library code | `log.Fatal` / `os.Exit` only in `main` | **should** |
+- [ ] **slog (or equivalent) for all logging**: No manual `json.Marshal` + `os.Stdout.Write` for log output
+- [ ] **Log levels appropriate**: `Error`/`Warn` for problems, `Info` for normal operations, `Debug` for development
+- [ ] **Structured attributes**: Log context via `slog.String()`, `slog.Int()`, `slog.Duration()` — not string interpolation
+- [ ] **Request correlation**: Request IDs propagated through all log calls within a request scope
 
 ## 9. Graceful Shutdown
 
-| # | Check | Pattern | Sev |
-|---|-------|---------|-----|
-| 9.1 | Signal handling present | `signal.NotifyContext` handles `SIGINT`/`SIGTERM` | **should** |
-| 9.2 | Shutdown drains active connections | `http.Server.Shutdown()` called on context cancellation | **should** |
-| 9.3 | Shutdown has bounded timeout | `context.WithTimeout` prevents infinite hang | **should** |
-| 9.4 | Cleanup runs on shutdown | Resources (DB connections, file handles) closed in shutdown sequence | **should** |
+- [ ] **Signal handling**: `signal.NotifyContext` (or equivalent) handles `SIGINT`/`SIGTERM`
+- [ ] **Connection draining**: Active HTTP connections allowed to complete before exit
+- [ ] **Shutdown timeout**: Bounded timeout prevents indefinite hanging
+- [ ] **Resource cleanup**: Database connections, file handles closed on shutdown
 
 ## 10. Interface Design
 
-| # | Check | Pattern | Sev |
-|---|-------|---------|-----|
-| 10.1 | Interfaces defined at consumption site | Interface in package that uses it, not implements it | **should** |
-| 10.2 | Small interface (1-3 methods) | Role-focused; >5 methods flagged for splitting | **should** |
-| 10.3 | "Accept interfaces, return structs" | Functions accept interface params, return concrete types | **should** |
-| 10.4 | Interface naming with `-er` suffix | Single-method interfaces: `Reader`, `Writer`, `Logger` | **should** |
+- [ ] **Small interfaces**: Interfaces have 3 or fewer methods for focused roles
+- [ ] **Consumption-side definition**: Interface defined in package that uses it, not package that implements it
+- [ ] **Accept interfaces, return structs**: Function params are interfaces; return values are concrete types
+- [ ] **Interface for testability**: External dependencies abstracted behind interfaces to enable mocking
 
 ## 11. Dead Code
 
-| # | Check | Pattern | Sev |
-|---|-------|---------|-----|
-| 11.1 | Unused exported functions | Function defined but never called outside test file | **should** |
-| 11.2 | Unused methods | Method on struct never called | **should** |
-| 11.3 | Dead code paths in handlers | Functions registered but never routed (e.g., dual `Handler()` method) | **should** |
-| 11.4 | Dead code in test files | Unused test helpers after refactoring | **could** |
+- [ ] **Unused exports detected**: Exported symbols never referenced outside their own test file
+- [ ] **Unreachable code**: Code paths that can never execute
+- [ ] **Unused functions/methods**: Private functions with no callers
+- [ ] **Test-only exported helpers**: Documented or moved to `_test.go` if only called from tests

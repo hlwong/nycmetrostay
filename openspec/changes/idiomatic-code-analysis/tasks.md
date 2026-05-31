@@ -33,23 +33,23 @@
 
 ## 5. React manual deep review
 
-- [ ] 5.1 Audit component composition: identify god components (>250 lines as heuristic), check for hook extraction opportunities, verify composition over inheritance
-- [ ] 5.2 Audit rendering patterns: check key prop stability in lists, `useMemo`/`useCallback` usage appropriateness, avoid inline callbacks in JSX, check for `Math.max(...spread)` with unbounded arrays
-- [ ] 5.3 Audit state management: verify state colocation, no derived state in `useState`, complete `useEffect` dependencies, no stale closure pitfalls
-- [ ] 5.4 Audit TypeScript strictness: check for `any` usage with missing biome-ignore justification, discriminated union opportunities, generic constraint quality, use of `satisfies` operator
-- [ ] 5.5 Audit error handling and boundaries: verify error boundary placement at feature subtree levels, async error user feedback (toast/inline), proper try/catch on async operations. Flag telemetry `.catch(() => {})` fire-and-forget if undocumented.
-- [ ] 5.6a Audit accessibility — semantic HTML: check for landmarks (`<main>`, `<nav>`, `<aside>`), heading hierarchy, and semantic element usage
-- [ ] 5.6b Audit accessibility — keyboard navigation: verify all interactive elements are keyboard-reachable, focus order is logical, focus traps in modals/sheets
-- [ ] 5.6c Audit accessibility — ARIA labels and roles: check that non-semantic interactive elements have `role`, `aria-label`, and keyboard handlers
-- [ ] 5.6d Audit accessibility — images and media: verify all `<img>` elements have `alt` attributes, icons have `aria-hidden` or accessible labels
-- [ ] 5.7 Audit context API usage: verify context provider values are memoized for referential stability, context is not used as a substitute for prop drilling in shallow trees
-- [ ] 5.8 Audit side effect cleanup: verify `useEffect` hooks return cleanup functions for subscriptions/intervals/listeners, all `fetch`/API calls inside `useEffect` pass an `AbortSignal`
-- [ ] 5.9 Record manual findings in `findings/react-findings.md` with severity, file, line range, checklist dimension, and concrete fix recommendation
+- [x] 5.1 Audit component composition: identify god components (>250 lines as heuristic), check for hook extraction opportunities, verify composition over inheritance
+- [x] 5.2 Audit rendering patterns: check key prop stability in lists, `useMemo`/`useCallback` usage appropriateness, avoid inline callbacks in JSX, check for `Math.max(...spread)` with unbounded arrays
+- [x] 5.3 Audit state management: verify state colocation, no derived state in `useState`, complete `useEffect` dependencies, no stale closure pitfalls
+- [x] 5.4 Audit TypeScript strictness: check for `any` usage with missing biome-ignore justification, discriminated union opportunities, generic constraint quality, use of `satisfies` operator
+- [x] 5.5 Audit error handling and boundaries: verify error boundary placement at feature subtree levels, async error user feedback (toast/inline), proper try/catch on async operations. Flag telemetry `.catch(() => {})` fire-and-forget if undocumented.
+- [x] 5.6a Audit accessibility — semantic HTML: check for landmarks (`<main>`, `<nav>`, `<aside>`), heading hierarchy, and semantic element usage
+- [x] 5.6b Audit accessibility — keyboard navigation: verify all interactive elements are keyboard-reachable, focus order is logical, focus traps in modals/sheets
+- [x] 5.6c Audit accessibility — ARIA labels and roles: check that non-semantic interactive elements have `role`, `aria-label`, and keyboard handlers
+- [x] 5.6d Audit accessibility — images and media: verify all `<img>` elements have `alt` attributes, icons have `aria-hidden` or accessible labels
+- [x] 5.7 Audit context API usage: verify context provider values are memoized for referential stability, context is not used as a substitute for prop drilling in shallow trees
+- [x] 5.8 Audit side effect cleanup: verify `useEffect` hooks return cleanup functions for subscriptions/intervals/listeners, all `fetch`/API calls inside `useEffect` pass an `AbortSignal`
+- [x] 5.9 Record manual findings in `findings/react-findings.md` with severity, file, line range, checklist dimension, and concrete fix recommendation
 
 ## 6. Synthesis and backlog
 
-- [ ] 6.1 Categorize all findings by severity: group into critical / should / could tiers
-- [ ] 6.2 Group related findings into thematic task clusters suitable for separate OpenSpec changes (e.g., "fix-go-error-conventions", "extract-app-hooks", "a11y-baseline")
-- [ ] 6.3 Rank task clusters by severity × breadth of impact — produce prioritized backlog
-- [ ] 6.4 Document prioritized backlog in `findings/backlog.md` as a reference table with cluster name, severity tier, file count, and estimated effort
-- [ ] 6.5 Cross-reference findings against existing MuninnDB code review memories — confirm, refine, or supersede prior findings
+- [x] 6.1 Categorize all findings by severity: group into critical / should / could tiers
+- [x] 6.2 Group related findings into thematic task clusters suitable for separate OpenSpec changes (e.g., "fix-go-error-conventions", "extract-app-hooks", "a11y-baseline")
+- [x] 6.3 Rank task clusters by severity × breadth of impact — produce prioritized backlog
+- [x] 6.4 Document prioritized backlog in `findings/backlog.md` as a reference table with cluster name, severity tier, file count, and estimated effort
+- [x] 6.5 Cross-reference findings against existing MuninnDB code review memories — confirm, refine, or supersede prior findings
