@@ -39,7 +39,7 @@ Scoring is unaffected — `"shopping"` is never consumed by `poiScoring()` or `l
 
 **Alternative considered:** Keep the "Shopping" layer name and just narrow the types.
 
-**Rationale:** "Shopping" implies retail — not groceries. After this change, the layer contains only grocery stores and bodegas. The name should match the content. Library/museum/bookstore/airport POIs will still render on the map via their own classifications, but they won't appear in any grouped layer (acceptable — they're low-volume informational POIs).
+**Rationale:** "Shopping" implies retail — not groceries. After this change, the layer contains only grocery stores and bodegas. The name should match the content. Library/museum/bookstore/airport POIs will still render on the map via their own classifications, but they fall to the Dining group with orange color (acceptable — these are low-volume informational POIs, and their original purple/green colors were not critical to their function).
 
 ### Decision 3: Remove redundant `supermarket` and `shopping` entries from frontend constants
 
@@ -58,8 +58,8 @@ Scoring is unaffected — `"shopping"` is never consumed by `poiScoring()` or `l
 - **[Low] Risk:** `classifyPOI()` is called from multiple code paths (`poiDisplay`, `poiScoring`, `collectPOIPoints`). Removing the fallback could have unintended side effects.
     - **Mitigation:** Audit all callers. `poiScoring()` already ignores non-grocery/non-pharmacy results via an explicit `if category != "grocery" && category != "pharmacy"` filter — the fallback output was already discarded. `collectPOIPoints()` and `poiDisplay()` use `classifyPOI()` for categorization; dropping the fallback just means fewer POI types in the result.
 
-- **[Low] Risk:** Library/museum/bookstore/airport POIs lose their grouping on the map (no layer group left for them).
-    - **Mitigation:** These are low-volume categories. They'll still render as ungrouped markers. If needed later, a "Leisure" or "Attractions" layer group can be added. This is acceptable for now.
+- **[Low] Risk:** Library/museum/bookstore/airport POIs fall to the Dining group with orange color after the catch-all is removed.
+    - **Mitigation:** These are low-volume categories. The color change (from purple/green to orange) is cosmetic and acceptable. If needed later, a "Leisure" or "Attractions" layer group can be added with their original colors.
 
 - **[Low] Risk:** Frontend references to `"shopping"` POI type in tests or utility code may cause dead code warnings.
     - **Mitigation:** The `"shopping"` string appears in `poi-constants.ts` (being removed) and `MapViewport.tsx` (being refactored). No test assertions reference the `"shopping"` type string specifically.

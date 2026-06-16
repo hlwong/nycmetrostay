@@ -22,6 +22,12 @@ The backend POI classifier SHALL NOT return a category for OpenStreetMap `shop` 
 - **THEN** `classifyPOI()` returns `"grocery"`
 - **AND** the node is included in POI display as before
 
+#### Scenario: Shopping entry removed from Place ID resolution skip list
+
+- **WHEN** the `categoryFallbacks` slice is inspected after the change
+- **THEN** `"Shopping"` is not present
+- **AND** `"Grocery"` and `"Bodega"` remain present
+
 ### Requirement: Shopping category is removed from frontend POI constants
 
 The frontend SHALL NOT include `"shopping"` or `"supermarket"` as entries in POI color, icon, or label maps. The `"grocery"` and `"bodega"` entries SHALL remain.

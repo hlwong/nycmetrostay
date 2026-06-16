@@ -2,13 +2,13 @@
 
 - [ ] 1.1 Remove `shop != "" && shop != "supermarket" && shop != "grocery" && shop != "convenience" && shop != "books"` → `"shopping"` fallback from `classifyPOI()` in `backend/internal/integrations/poi.go`
 - [ ] 1.2 Remove `"Shopping"` from `categoryFallbacks` slice in `backend/internal/integrations/poi.go`
-- [ ] 1.3 Update test: remove `"shopping should resolve"` case from `TestShouldResolvePlaceIDExcludesTransitTypes` in `backend/internal/integrations/providers_test.go`
+- [ ] 1.3 Update test: remove `"shopping should resolve"` case from `TestShouldResolvePlaceIDExcludesTransitTypes`, add unrecognized shop → `""` regression test to `TestClassifyPOISeparatesCoffeeAndBar` (test `classifyPOI(map[string]string{"shop": "clothes"})` returns empty string)
 - [ ] 1.4 Run `go build ./...` and `go vet ./...` to verify backend compiles cleanly
 
 ## 2. Frontend: Update POI constants
 
 - [ ] 2.1 Remove `shopping` and `supermarket` entries from `POI_COLORS`, `CATEGORY_LABELS`, and `POI_ICONS` in `frontend-v2/src/lib/poi-constants.ts`
-- [ ] 2.2 Remove `ShoppingCartIcon` and `StorefrontIcon` imports if no longer referenced (check: `ShoppingCartIcon` used in `POILegend.tsx`; only remove if legend is updated in task 4.1)
+- [ ] 2.2 Remove unused `StorefrontIcon` import from `poi-constants.ts` if no longer referenced (`ShoppingCartIcon` cleanup deferred to task 4.2)
 
 ## 3. Frontend: Refactor map category groups
 
@@ -19,7 +19,7 @@
 ## 4. Frontend: Update POI legend
 
 - [ ] 4.1 Remove `shopping` entry from `LEGEND_ITEMS` in `frontend-v2/src/components/map/POILegend.tsx`
-- [ ] 4.2 Remove `ShoppingCartIcon` import if no longer used in the legend (grocery already uses `BasketIcon`, bodega uses `StorefrontIcon`)
+- [ ] 4.2 Remove `ShoppingCartIcon` import from both `POILegend.tsx` and `poi-constants.ts` (no longer used after legend item removal; grocery uses `BasketIcon`, bodega uses `StorefrontIcon`)
 
 ## 5. Validation
 
