@@ -2,6 +2,8 @@
 
 **Goal**: Extract refresh lifecycle logic from `server.go` into `RefreshOrchestrator` in a new `orchestrator.go` file. `Server` composes the orchestrator; handlers delegate refresh calls to it.
 
+**Key design decision**: All moved functions live in the same `app` package. Package-level functions (`invalidateAddressDerivedData`, `invalidateForPreferenceChanges`) move as-is (no receiver needed — they only modify apartment fields). Methods (`refreshInBackground`, `recomputeAll`, `setRefreshFailed`) become methods on `RefreshOrchestrator` since they need `store`/`clients`. `writeJSONLog`/`logEvent` stay in `server.go` — same-package access works.
+
 ---
 
 ## STEP 1: Create `orchestrator.go`
@@ -59,27 +61,41 @@ Keep unexported: `func (o *RefreshOrchestrator) setRefreshFailed(apartmentID int
 
 ### Step 1d: Move `recomputeAll` from server.go → orchestrator.go
 
-Copy from `server.go` (lines 592-604).
+Copy the entire function from `server.go` (lines 592-604).
 
 Change receiver: `(s *Server)` → `(o *RefreshOrchestrator)`.
 Replace `s.store` → `o.store`.
 Export it: `func (o *RefreshOrchestrator) RecomputeAll(ctx context.Context, previousPrefs, prefs models.Scoring) error`
 
-### Step 1e: Move `invalidateAddressDerivedData` and `invalidateForPreferenceChanges` from server.go → orchestrator.go
+**Inside `RecomputeAll`**, update the internal call at line ~599. Find:
 
-Copy `invalidateAddressDerivedData` (lines 608-629) and `invalidateForPreferenceChanges` (lines 631-646).
+```go
+ invalidateForPreferenceChanges(&apartment, previousPrefs, prefs)
+```
 
-These are PACKAGE-LEVEL functions (no receiver). No changes needed — just copy them as-is.
+Change to (capital I — matching the exported name in Step 1e):
+
+```go
+ InvalidateForPreferenceChanges(&apartment, previousPrefs, prefs)
+```
+
+### Step 1e: Move invalidation functions — as PACKAGE-LEVEL, EXPORTED
+
+Copy `invalidateAddressDerivedData` (lines 608-629) and `invalidateForPreferenceChanges` (lines 631-646) from `server.go` into `orchestrator.go`.
+
+**Rename to exported**: `invalidateAddressDerivedData` → `InvalidateAddressDerivedData`, `invalidateForPreferenceChanges` → `InvalidateForPreferenceChanges`.
+
+These stay as PACKAGE-LEVEL functions — no receiver. They only modify `*models.Apartment` fields and don't need `store` or `clients`.
 
 ### Step 1f: Handle `refreshApartment` (lines 576-589)
 
-This function has ZERO callers (confirmed by grep). **Delete it** — do NOT move it to `orchestrator.go`.
+This function has ZERO callers. **Delete it** — do NOT move it to `orchestrator.go`.
 
 ### Step 1g: Handle `writeJSONLog` and `logEvent`
 
-These are package-level in `server.go` (lines 789-810 and 900-910). The orchestrator needs them for logging. Since both files are in the same package (`app`), `orchestrator.go` can call them directly without importing. **Do NOT move them** — leave them in `server.go`.
+These are package-level in `server.go` (lines 789-810 and 900-910). **Do NOT move them** — leave them in `server.go`. `orchestrator.go` can call them directly because both files are in the same `app` package.
 
-**Verify**: `go build ./backend/internal/app` compiles. If it fails with "undefined", check that all renamed identifiers match.
+**Verify**: `go build ./backend/internal/app` compiles.
 
 ---
 
@@ -100,13 +116,13 @@ type Server struct {
 }
 ```
 
-Add one line after `clients`:
+Add after `clients`:
 
 ```go
  orchestrator *RefreshOrchestrator
 ```
 
-### Step 2b: Construct orchestrator in `NewServer` (around line 37-45)
+### Step 2b: Construct orchestrator in `NewServer` (around lines 37-48)
 
 Find these lines:
 
@@ -117,9 +133,12 @@ Find these lines:
   clients: integrations.NewClientsWithVendorPolicy(
    nil,
    cfg.GoogleMapsAPIKey,
+   ...
+  ),
+ }
 ```
 
-Change to:
+Change to include `orchestrator`:
 
 ```go
  srv := &Server{
@@ -128,12 +147,25 @@ Change to:
   clients: integrations.NewClientsWithVendorPolicy(
    nil,
    cfg.GoogleMapsAPIKey,
+   ...
+  ),
+ }
+ srv.orchestrator = NewRefreshOrchestrator(store, srv.clients)
 ```
 
-Then add AFTER the `clients` initialization block (after the closing `),`):
+**Note**: Set `orchestrator` after struct literal construction because `srv.clients` must be set first for `NewRefreshOrchestrator(store, srv.clients)`.
+
+### Step 2c: Update `newTestServer` in `server_test.go`
+
+Find the `newTestServer` function. Add `orchestrator` to the `Server` struct literal:
 
 ```go
- srv.orchestrator = NewRefreshOrchestrator(store, srv.clients)
+ return &Server{
+  config:       Config{FrontendOrigin: "http://localhost:5173"},
+  store:        store,
+  clients:      integrations.NewClients(nil, "", "", "", baseURLs...),
+  orchestrator: NewRefreshOrchestrator(store, clients),  // ADD THIS LINE
+ }
 ```
 
 **Verify**: `go build ./backend/internal/app` compiles.
@@ -144,89 +176,29 @@ Then add AFTER the `clients` initialization block (after the closing `),`):
 
 ### Step 3a: `handleCreateApartment` (line 262)
 
-Find:
-
-```go
- s.refreshInBackground(id, []models.RefreshDomain{
-```
-
-Replace with:
-
-```go
- s.orchestrator.RefreshInBackground(id, []models.RefreshDomain{
-```
+Find: `s.refreshInBackground(id, ...` → Replace: `s.orchestrator.RefreshInBackground(id, ...`
 
 ### Step 3b: `handleUpdateApartment` (line 334)
 
-Find:
-
-```go
- s.refreshInBackground(apartment.ID, []models.RefreshDomain{
-```
-
-Replace with:
-
-```go
- s.orchestrator.RefreshInBackground(apartment.ID, []models.RefreshDomain{
-```
+Find: `s.refreshInBackground(apartment.ID, ...` → Replace: `s.orchestrator.RefreshInBackground(apartment.ID, ...`
 
 ### Step 3c: `handleRefreshApartment` (line 517)
 
-Find:
+Find: `s.refreshInBackground(apartment.ID, req.Domains)` → Replace: `s.orchestrator.RefreshInBackground(apartment.ID, req.Domains)`
 
-```go
- s.refreshInBackground(apartment.ID, req.Domains)
-```
+### Step 3d: `handleRefreshBatch` loop (line 572)
 
-Replace with:
-
-```go
- s.orchestrator.RefreshInBackground(apartment.ID, req.Domains)
-```
-
-### Step 3d: `handleRefreshBatch` — the goroutine loop (line 572)
-
-Find:
-
-```go
-  s.refreshInBackground(id, req.Domains)
-```
-
-Replace with:
-
-```go
-  s.orchestrator.RefreshInBackground(id, req.Domains)
-```
+Find: `s.refreshInBackground(id, req.Domains)` → Replace: `s.orchestrator.RefreshInBackground(id, req.Domains)`
 
 ### Step 3e: `handlePutScoring` (line 144)
 
-Find:
-
-```go
- if err := s.recomputeAll(r.Context(), previousPrefs, prefs); err != nil {
-```
-
-Replace with:
-
-```go
- if err := s.orchestrator.RecomputeAll(r.Context(), previousPrefs, prefs); err != nil {
-```
+Find: `s.recomputeAll(r.Context(), previousPrefs, prefs)` → Replace: `s.orchestrator.RecomputeAll(r.Context(), previousPrefs, prefs)`
 
 ### Step 3f: `handleUpdateApartment` invalidation (line 317)
 
-Find:
+Find: `invalidateAddressDerivedData(apartment)` → Replace: `InvalidateAddressDerivedData(apartment)`
 
-```go
-  invalidateAddressDerivedData(apartment)
-```
-
-Replace with:
-
-```go
-  s.orchestrator.InvalidateAddressDerivedData(apartment)
-```
-
-**Export the function**: In `orchestrator.go`, rename `invalidateAddressDerivedData` → `InvalidateAddressDerivedData` (capital I). Also rename `invalidateForPreferenceChanges` → `InvalidateForPreferenceChanges` (capital I), since it's called from `RecomputeAll` which is now exported.
+**Note**: `InvalidateAddressDerivedData` is a package-level exported function in `orchestrator.go`. Since both files are in the `app` package, you call it directly by name (no `s.orchestrator.` prefix). Same-package access.
 
 **Verify**: `go build ./backend/internal/app` compiles.
 
@@ -238,26 +210,18 @@ Replace with:
 
 **Remove** these from `server.go`:
 
-- `func (s *Server) refreshInBackground(...)` — the entire function body (lines 382-475)
-- `func (s *Server) setRefreshFailed(...)` (lines 479-489)
-- `func (s *Server) refreshApartment(...)` (lines 576-589) — DELETED, not moved
-- `func (s *Server) recomputeAll(...)` (lines 592-604)
-- `func invalidateAddressDerivedData(...)` (lines 608-629)
-- `func invalidateForPreferenceChanges(...)` (lines 631-646)
+- `func (s *Server) refreshInBackground(...)` — lines 382-475
+- `func (s *Server) setRefreshFailed(...)` — lines 479-489
+- `func (s *Server) refreshApartment(...)` — lines 576-589 (deleted, not moved)
+- `func (s *Server) recomputeAll(...)` — lines 592-604
+- `func invalidateAddressDerivedData(...)` — lines 608-629
+- `func invalidateForPreferenceChanges(...)` — lines 631-646
 
-### Step 4b: Remove unused imports
+### Step 4b: Imports are fine
 
-Check if `time` is still needed in `server.go`:
+No imports need removal — `time`, `context`, `fmt` are still used by handlers and middleware in `server.go`.
 
-```bash
-grep -n '"time"' backend/internal/app/server.go
-```
-
-If `time` is only used in the moved functions (it is — `withLogging` and `logEvent` use it), keep it (they're still in `server.go`).
-
-The `context` import is still needed by handlers.
-
-### Step 4c: Verify `Server` no longer references moved items
+### Step 4c: Verify no leftover references
 
 ```bash
 grep -n "refreshInBackground\|recomputeAll\|refreshApartment\|setRefreshFailed\|invalidateAddressDerivedData\|invalidateForPreferenceChanges" backend/internal/app/server.go
@@ -265,36 +229,23 @@ grep -n "refreshInBackground\|recomputeAll\|refreshApartment\|setRefreshFailed\|
 
 Should return empty (or only comments).
 
-**Verify**: `go build ./backend/internal/app` compiles with zero errors.
-
 ---
 
 ## STEP 5: Update `server_test.go`
 
 **File**: `backend/internal/app/server_test.go`
 
-### Step 5a: Update invalidation test references
+### Step 5a: Rename invalidation test calls
 
-The tests `TestDisplayRadiusChangeDoesNotChangeLocationFit` and `TestAddressAndCommuteChangesInvalidateTargetedCaches` call package-level invalidation functions directly.
+There are 3 call sites in the tests that reference the old unexported names:
 
-Find these calls:
+| Line | Old call | New call |
+|------|----------|----------|
+| 265 | `invalidateForPreferenceChanges(apartment, prefs, next)` | `InvalidateForPreferenceChanges(apartment, prefs, next)` |
+| 309 | `invalidateAddressDerivedData(apartment)` | `InvalidateAddressDerivedData(apartment)` |
+| 327 | `invalidateForPreferenceChanges(apartment, basePrefs, nextPrefs)` | `InvalidateForPreferenceChanges(apartment, basePrefs, nextPrefs)` |
 
-```go
- invalidateAddressDerivedData(apartment)
-```
-
-```go
- invalidateForPreferenceChanges(apartment, ...)
-```
-
-They are PACKAGE-LEVEL calls (no receiver). After the refactor, the functions in `orchestrator.go` are also package-level (same package). So they should still compile. But if they were renamed to `InvalidateAddressDerivedData` / `InvalidateForPreferenceChanges` (exported), update the test references too.
-
-If the tests need an orchestrator instance to call invalidation methods (depends on whether you made them methods or kept them package-level), create one:
-
-```go
- o := NewRefreshOrchestrator(store, clients)
- o.InvalidateAddressDerivedData(apartment)
-```
+No orchestrator instance needed — these are package-level calls, same package.
 
 ### Step 5b: Verify all existing tests pass
 
@@ -304,11 +255,9 @@ go test ./backend/internal/app/... -count=1
 
 ---
 
-## STEP 6: Add orchestrator tests (optional but recommended)
+## STEP 6: Add orchestrator tests (optional)
 
 **File**: NEW — `backend/internal/app/orchestrator_test.go`
-
-Minimum test:
 
 ```go
 func TestRecomputeAll(t *testing.T) {
@@ -318,15 +267,13 @@ func TestRecomputeAll(t *testing.T) {
  }
  defer store.Close()
 
- // Insert a test apartment via store...
+ // Insert test data, create orchestrator, call RecomputeAll
  o := NewRefreshOrchestrator(store, nil)
  prefs := models.DefaultScoring()
  err = o.RecomputeAll(context.Background(), prefs, prefs)
- // Assert: no error, apartment scores recomputed
+ // Assert no error
 }
 ```
-
-**Verify**: `go test ./backend/internal/app/... -run TestRecomputeAll` passes.
 
 ---
 
