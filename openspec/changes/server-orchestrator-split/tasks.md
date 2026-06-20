@@ -1,15 +1,15 @@
 ## 1. Create orchestrator module
 
-- [ ] 1.1 Create `backend/internal/app/orchestrator.go` with `RefreshOrchestrator` struct holding `store *data.Store` and `clients *integration.Clients`
-- [ ] 1.2 Move `refreshInBackground`, `setRefreshFailed`, `recomputeAll`, `invalidateAddressDerivedData`, `invalidateForPreferenceChanges` from `server.go` to `orchestrator.go` as methods on `RefreshOrchestrator`. Note: `refreshApartment` is dead code (zero callers). Move it or remove it — either is acceptable, but verify no callers first
-- [ ] 1.3 Move `writeJSONLog`, `logEvent` to `orchestrator.go` (or shared `logging.go`) — ensure both `Server` and `Orchestrator` can call the same helper
+- [ ] 1.1 Create `backend/internal/app/orchestrator.go` with `RefreshOrchestrator` struct holding `store *data.Store` and `clients *integrations.Clients`
+- [ ] 1.2 Move `refreshInBackground`, `setRefreshFailed`, `recomputeAll` from `server.go` to `orchestrator.go` as methods on `RefreshOrchestrator`. Move `invalidateAddressDerivedData`, `invalidateForPreferenceChanges` as package-level exported functions (no receiver — they only mutate `*models.Apartment`). Delete `refreshApartment` (zero callers, dead code)
+- [ ] 1.3 Keep `writeJSONLog`, `logEvent` in `server.go` (same-package access from `orchestrator.go` — no need to move)
 
 ## 2. Wire orchestrator into Server
 
 - [ ] 2.1 Add `orchestrator *RefreshOrchestrator` field to `Server` struct
 - [ ] 2.2 Construct orchestrator in `NewServer` alongside existing `store` and `clients`
 - [ ] 2.3 Keep `s.store` on `Server` for handler methods that access the store directly (e.g., `lookupApartment`, review handler, `GetScoring` calls). The orchestrator holds its own reference for refresh operations. No duplication issue in same-package code
-- [ ] 2.4 Update `server_test.go` invalidation tests (`TestDisplayRadiusChangeDoesNotChangeLocationFit`, `TestAddressAndCommuteChangesInvalidateTargetedCaches`) to call methods on an orchestrator instance instead of bare package-level functions
+- [ ] 2.4 Update `server_test.go`: add `orchestrator: NewRefreshOrchestrator(store, clients)` to `newTestServer` struct literal. Rename invalidation test calls from `invalidateAddressDerivedData(...)` → `InvalidateAddressDerivedData(...)` and `invalidateForPreferenceChanges(...)` → `InvalidateForPreferenceChanges(...)` (package-level, no orchestrator instance needed)
 
 ## 3. Update handler delegation
 
@@ -18,8 +18,8 @@
 - [ ] 3.3 `handleRefreshApartment`: replace `s.refreshInBackground(apartment.ID, req.Domains)` with orchestrator call
 - [ ] 3.4 `handleRefreshBatch`: replace `s.refreshInBackground(id, req.Domains)` loop with orchestrator calls
 - [ ] 3.5 `handlePutScoring`: replace `s.recomputeAll(ctx, previousPrefs, prefs)` with `s.orchestrator.RecomputeAll(ctx, previousPrefs, prefs)`
-- [ ] 3.6 `handleUpdateApartment` invalidation: replace direct call to `invalidateAddressDerivedData(apartment)` with `s.orchestrator.InvalidateAddressDerivedData(apartment)`. (Note: `applyListingSourceFromURL` stays as-is — it's a URL canonicalization helper, not a refresh concern)
-- [ ] 3.7 `handlePutScoring`: ensure it delegates to `s.orchestrator.RecomputeAll(ctx, previousPrefs, prefs)` (this is the only caller of `recomputeAll`)
+- [ ] 3.6 `handleUpdateApartment` invalidation: replace `invalidateAddressDerivedData(apartment)` with `InvalidateAddressDerivedData(apartment)` (same-package call, no receiver prefix)
+- [ ] 3.7 `handlePutScoring`: ensure it delegates to `s.orchestrator.RecomputeAll(ctx, previousPrefs, prefs)` (this is the only caller of `recomputeAll`). The `RecomputeAll` method internally calls `InvalidateForPreferenceChanges(...)` — verify this call uses the exported name
 
 ## 4. Clean up server.go
 
@@ -30,8 +30,8 @@
 ## 5. Tests
 
 - [ ] 5.1 Add orchestrator unit test in `orchestrator_test.go`: test `RecomputeAll` with in-memory SQLite store
-- [ ] 5.2 If `refreshApartment` is kept (not removed as dead code), add test for it with fake clients
-- [ ] 5.3 Verify existing `server_test.go` tests still pass (HTTP handler tests unchanged)
+- [ ] 5.2 Delete `refreshApartment` (zero callers) — no test needed
+- [ ] 5.3 Verify existing `server_test.go` tests still pass after updating `newTestServer` and renaming invalidation call sites
 
 ## 6. Verification
 

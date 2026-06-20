@@ -34,11 +34,11 @@ Layer 3 is untestable without standing up HTTP. The handlers call `s.refreshInBa
 
 - **New `orchestrator` package**: Would require exporting currently-unexported types (`refreshApartment`, `invalidateAddressDerivedData`). Creates circular dependency risk since the orchestrator needs `models`, `data`, `integrations` — same as `app`. The seam is internal; no external caller needs this package
 
-### 2. Orchestrator owns the logging helper (`writeJSONLog`)
+### 2. `writeJSONLog` stays in `server.go`, shared via same-package access
 
-**Decision**: Move `writeJSONLog` and `logEvent` to the orchestrator file. HTTP middleware logging continues using `writeJSONLog`; it can stay in `server.go` or be shared.
+**Decision**: Keep `writeJSONLog` and `logEvent` in `server.go`. `orchestrator.go` can call them directly because both files are in the `app` package — no import needed.
 
-**Rationale**: `refreshInBackground` calls `writeJSONLog` ~6 times. The orchestrator should be self-contained for its own logging. Since `writeJSONLog` is a package-level helper (not a method), both `Server` and `Orchestrator` can call the same function.
+**Rationale**: `writeJSONLog` is used by HTTP middleware (`withLogging`) and non-refresh handlers in `server.go`. Moving it would require `server.go` to import from a shared location for functions it still needs. Same-package access is simpler and avoids unnecessary file churn.
 
 ### 3. No interface abstraction — test with real structs and fake dependencies
 
