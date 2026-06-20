@@ -177,9 +177,9 @@ func invalidateForPreferenceChanges(apartment *models.Apartment, previousPrefs, 
 ## STEP 4: Update `providers.go` to set typed fields alongside JSON writes
 
 **File**: `backend/internal/integrations/providers.go`
-**Function**: `(c *Clients) Refresh` (starts around line 145)
+**Function**: `(c *Clients) Refresh` (starts around line 187)
 
-### Step 4a: After commute write (around line 240-244)
+### Step 4a: After commute write (around lines 270-275)
 
 Find:
 
@@ -195,7 +195,7 @@ Add ONE line after `apartment.CommuteRefreshedAt = &now`:
    apartment.CommuteResult = commute  // ADD THIS LINE
 ```
 
-### Step 4b: After subway scoring write (around line 248-252)
+### Step 4b: After subway scoring write (around lines 279-285)
 
 Find:
 
@@ -212,7 +212,7 @@ Add ONE line after `apartment.SubwayRefreshedAt = &now`:
    apartment.SubwayScoringResult = subway  // ADD THIS LINE
 ```
 
-### Step 4c: After POI writes (around lines 257-268)
+### Step 4c: After POI writes (around lines 287-310)
 
 Find:
 
@@ -255,7 +255,7 @@ And:
   }
 ```
 
-### Step 4d: Zero typed fields on coordinate change (around lines 230-238)
+### Step 4d: Zero typed fields on coordinate change (around lines 252-268)
 
 Find:
 
@@ -342,11 +342,41 @@ Remove this line from the imports at the top:
 
 ---
 
-## STEP 6: Update tests
+## STEP 6B: Update `server_test.go` — add typed fields to `seededApartment`
 
-**File**: `backend/internal/scoring/scoring_test.go`
+**File**: `backend/internal/app/server_test.go`
+**Function**: `seededApartment` (line 336)
 
-### Step 6a: Replace JSON string assignments with typed field assignments
+Find the `seededApartment` function. After the existing JSON-string field assignments, add typed-field versions of the same data. This is required because after the refactor, `scoring.Apply` reads typed fields (not JSON strings), but the test also calls `scoring.Apply` directly.
+
+**Current code** (lines 351-355):
+
+```go
+  SubwayScoringPayloadJSON: `{"nearestMinutes":7,"nearbyLines":2}`,
+  POIScoringPayloadJSON:    `{"nearestMinutes":{"grocery":6,"pharmacy":11},"essentialsNearbyCount":3}`,
+  POIDisplayPayloadJSON:    `{"radiusMiles":1,"counts":{"grocery":2,"pharmacy":1,"restaurant":10},"nearestMinutes":{"grocery":6,"pharmacy":11,"restaurant":3}}`,
+  CommutePayloadJSON:       `{"minutes":38}`,
+ }
+```
+
+**Add these fields** INSIDE the struct literal (same block, before the closing `}`):
+
+```go
+  SubwayScoringResult:  models.SubwayScoringResult{NearestMinutes: 7, NearbyLines: 2},
+  POIScoringResult:     models.POIScoringResult{NearestMinutes: map[string]int{"grocery": 6, "pharmacy": 11}, EssentialsNearbyCount: 3},
+  POIDisplayResult:     models.POIDisplayResult{RadiusMiles: 1, Counts: map[string]int{"grocery": 2, "pharmacy": 1, "restaurant": 10}, NearestMinutes: map[string]int{"grocery": 6, "pharmacy": 11, "restaurant": 3}},
+  CommuteResult:        models.CommuteResult{Minutes: 38},
+```
+
+**Important**: Keep the existing `*PayloadJSON` fields — the invalidation tests (`TestAddressAndCommuteChangesInvalidateTargetedCaches`, `TestDisplayRadiusChangeDoesNotChangeLocationFit`) check that JSON strings are cleared. Do NOT remove the JSON string assignments.
+
+Also find `TestScoresRecomputedFromStoredData` (line 409) and add typed field assignments alongside its JSON strings using the same pattern.
+
+**Verify**: `go test ./backend/internal/app/...` — all 4 test functions still pass.
+
+---
+
+## STEP 6C: Update `scoring_test.go`: Replace JSON string assignments with typed field assignments
 
 Find ALL test cases that set apartment payload JSON strings. For each, replace:
 
@@ -368,7 +398,7 @@ Do the same for:
 - `POIScoringPayloadJSON` / `POIPayloadJSON` → `apartment.POIScoringResult = models.POIScoringResult{...}`
 - `POIDisplayPayloadJSON` / `POIPayloadJSON` → `apartment.POIDisplayResult = models.POIDisplayResult{...}`
 
-### Step 6b: For `VendorPayloadJSON`, keep the existing pattern of setting `apartment.VendorSuggestion = &models.VendorResult{...}` directly. Tests may already do this — if any test still sets `VendorPayloadJSON`, replace with `VendorSuggestion`
+### Also for `VendorPayloadJSON`, keep the existing pattern of setting `apartment.VendorSuggestion = &models.VendorResult{...}` directly. Tests may already do this — if any test still sets `VendorPayloadJSON`, replace with `VendorSuggestion`
 
 **Verify**: `go test ./backend/internal/scoring/...` — all tests pass with identical assertions.
 
