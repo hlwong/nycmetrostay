@@ -1,6 +1,6 @@
 ## 1. Create useApartmentStore hook
 
-- [ ] 1.1 Create `frontend-v2/src/hooks/useApartmentStore.ts` with signature `useApartmentStore(faro?: FaroInstance)` returning `{ apartments, status, error, actions: { saveApartment, refresh, clearError } }`
+- [ ] 1.1 Create `frontend-v2/src/hooks/useApartmentStore.ts` with signature `useApartmentStore(faro?: FaroInstance)` returning `{ apartments, status, error, saveApartment, refresh, clearError }` (flat return — no nested `actions` object)
 - [ ] 1.2 Extract `apartments` state, `status` (idle/loading/loaded), `error` state, and `loadApartments()` effect from `useWorkspaceFilters.ts`
 - [ ] 1.3 Extract `saveApartment` action with optimistic update, API call via `saveApartmentWithResult`, snapshot rollback, and background geo-poll via `pollForCompletion`
 - [ ] 1.4 Extract `refresh` action (reloads apartments from API)
