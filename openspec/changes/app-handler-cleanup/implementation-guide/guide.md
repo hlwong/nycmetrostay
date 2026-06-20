@@ -228,7 +228,7 @@ onPriceRangeChange={(value) => {
 }}
 ```
 
-**`handleSelectApartment`** (line 219): Delete function. Change `onSelect={handleSelectApartment}` to:
+**`handleSelectApartment`** (line 219): Delete function. Change `onSelect={handleSelectApartment}` to `onSelect={...}`. Also replace ALL `onSelectApartment={handleSelectApartment}` references (at lines ~403, ~527, ~606, ~685 — MapViewport ×3, CompareSheet ×1) with the same inline arrow function:
 
 ```typescript
 onSelect={(id) => {
