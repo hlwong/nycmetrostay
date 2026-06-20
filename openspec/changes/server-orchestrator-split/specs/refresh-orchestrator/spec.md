@@ -18,6 +18,18 @@ The HTTP server SHALL delegate refresh operations to the orchestrator rather tha
 - **THEN** the handler calls `s.orchestrator.RefreshInBackground(apartmentID, domains)`
 - **AND** the orchestrator performs the same refresh sequence as before the refactor
 
+#### Scenario: Goroutine panic sets refresh status to failed
+
+- **WHEN** a background refresh goroutine panics
+- **THEN** the orchestrator recovers and sets the apartment's refresh status to `RefreshFailed`
+- **AND** logs the panic
+
+#### Scenario: All refresh domains fail sets status to failed
+
+- **WHEN** every requested refresh domain fails for an apartment
+- **THEN** the orchestrator sets the apartment's refresh status to `RefreshFailed`
+- **AND** the apartment's existing data is preserved (not erased)
+
 ### Requirement: Invalidation logic SHALL move to the orchestrator
 
 The system SHALL implement address-derived data invalidation (`invalidateAddressDerivedData`) and preference-change invalidation (`invalidateForPreferenceChanges`) within the orchestrator module.
