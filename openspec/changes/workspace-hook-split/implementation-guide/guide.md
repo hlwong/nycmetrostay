@@ -72,64 +72,11 @@ export function useApartmentStore(faro: FaroInstance | undefined): ApartmentStor
         })
     }, [])
 
-    // Save with optimistic update + rollback
-    const apartmentsSnapshotRef = useRef<Apartment[]>([])
-    const saveApartment = useCallback(
-        async (input: ApartmentInput): Promise<{ success: boolean; error?: string }> => {
-            setError(undefined)
-            const isNew = !input.id
-            const now = Date.now()
-            setApartments(prev => {
-                apartmentsSnapshotRef.current = prev
-                const optimistic: Apartment = {
-                    ...prev[0],
-                    id: input.id ?? -(now),
-                    addressInput: input.addressInput,
-                    listingUrl: input.listingUrl || "",
-                    // etc — fill in optimistic fields from input
-                } as unknown as Apartment
-                return isNew ? [optimistic, ...prev] : prev.map(a => a.id === input.id ? optimistic : a)
-            })
-            try {
-                const result = await saveApartmentWithResult(
-                    (input as any).id ? { ...input } : { ...input, id: undefined }
-                )
-                if (result.success && result.apartment) {
-                    const serverApt = result.apartment
-                    setApartments(prev =>
-                        prev.map(a => (a.id === optimistic.id || a.id === serverApt.id)
-                            ? serverApt : a)
-                    )
-                    if (isNew || result.created) {
-                        pollForGeoData(serverApt.id)
-                    } else {
-                        if (serverApt.refreshStatus === "pending") {
-                            pollForGeoData(serverApt.id)
-                        }
-                    }
-                    return { success: true }
-                }
-            } catch (err) {
-                // Rollback
-                setApartments(apartmentsSnapshotRef.current)
-                const message = err instanceof Error ? err.message : String(err)
-                try {
-                    faro?.api.pushEvent("flow_event", {
-                        event_name: "apartment_save_failed",
-                        flow_name: "workspace_lifecycle",
-                        outcome: "failure",
-                        context: message,
-                        request_id: REQUEST_ID
-                    })
-                } catch { /* noop */ }
-                return { success: false, error: message }
-            }
-            // Fallback rollback
-            setApartments(apartmentsSnapshotRef.current)
-            return { success: false, error: "Unexpected save result" }
-        },
-        [apartments, pollForGeoData, faro]
-    )
+    // Copy saveApartmentAction VERBATIM from useWorkspaceFilters.ts lines 422-525.
+    // Key details: snapshot captured BEFORE setApartments callback,
+    // saveApartmentWithResult(apiBody, isNew, input.id) takes 3 args,
+    // result check uses result.source === "api", not result.success,
+    // rollback uses apartmentsSnapshotRef.current.
 
     const refresh = useCallback(() => {
         loadApartments().then(result => {
@@ -178,16 +125,19 @@ export function useWorkspaceFilters(
 
 ### Step 2b: Remove CRUD state and effects
 
-**Delete** these lines from the hook body:
+**Delete** these items from the hook body:
 
+- `const fallbackData: Apartment[] = allApartments ?? []` — line 272 (dead after signature change)
 - `const [apartments, setApartments]` — line 275 (the prop replaces it)
 - `const [status, setStatus]` — line 309
 - `const [error, setError]` — line 310
-- The entire `useEffect` that calls `loadApartments()` (lines 317-395)
-- `const pollForGeoData` callback (lines 398-420)
-- `const saveApartmentAction` callback (lines 422-530)
-- `const openAddApartment` stub (lines 532-534)
-- `const openEditApartment` stub (lines 535-537)
+- The entire `useEffect` that calls `loadApartments()` — lines 316-357. **Be precise**: the effect block ends at `}, [])` on line 357. Lines 358-394 contain `filteredApartments`, `visibleApartments`, `medianRent` — do NOT delete these
+- `const apartmentsSnapshotRef = useRef<Apartment[]>([])` — line 395
+- `const pollForGeoData` callback — lines 398-420
+- `const saveApartmentAction` callback — lines 422-525 (ends at `}, [apartments, pollForGeoData, faro])`)
+- `const openAddApartment` stub — lines 532-534
+- `const openEditApartment` stub — lines 535-537
+- `const clearError` callback — lines 539-541
 
 ### Step 2c: Remove the status guard in `filteredApartments`
 
@@ -257,7 +207,8 @@ Remove:
 - `saveApartmentWithResult` from `@/api/client` import
 - `type FaroInstance` import
 - `generateRequestId` from `@/api/request-id`
-- `ApartmentCreateRequest`, `ApartmentUpdateRequest` from `@/types` (if only used in save)
+- `toast` from `"sonner"` (only used by pollForGeoData)
+- `useRef` from `"react"` (only used by apartmentsSnapshotRef)
 
 **Verify**: `npx tsc --noEmit` compiles.
 
