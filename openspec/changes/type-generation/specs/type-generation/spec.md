@@ -15,11 +15,11 @@ The system SHALL provide an automated mechanism to generate `frontend-v2/src/typ
 - **WHEN** a new field is added to a Go struct in `models.go` with a `json:"fieldName"` tag
 - **THEN** running `make generate-types` adds the corresponding TypeScript property
 
-#### Scenario: `json:"-"` fields are excluded from TypeScript output
+#### Scenario: Generated types include all Go fields including payload storage
 
-- **WHEN** a Go struct field has `json:"-"` tag
-- **THEN** the generated TypeScript interface does not include that field
-- **AND** the frontend cannot access internal storage fields
+- **WHEN** `make generate-types` is run
+- **THEN** the generated TypeScript interfaces include all Go struct fields regardless of `json:"-"` tags
+- **AND** existing mock/test data that constructs full `Apartment` objects with payload fields continues to compile
 
 ### Requirement: UI-only types SHALL be preserved separately
 

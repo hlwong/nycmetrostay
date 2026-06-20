@@ -34,31 +34,39 @@ Currently these are manually synced. `tygo` reads Go structs and their JSON tags
 - **Manual sync checklist**: What we do now. The friction is low but accumulates
 - **quicktype**: JSON schema-based, requires an intermediate format
 
-### 2. Config filters out `json:"-"` fields
+### 2. Config generates all fields, including `json:"-"`
 
-**Decision**: `tygo.yaml` includes a filter to exclude Go fields tagged `json:"-"` from TypeScript output. This matches the current `index.ts` behavior where internal payload fields (`VendorPayloadJSON`, etc.) are not exposed.
+**Decision**: `tygo.yaml` generates all Go struct fields including those tagged `json:"-"`. No exclusion filter.
 
-**Rationale**: Go fields like `VendorPayloadJSON string \`json:"-"\`` are internal storage — they shouldn't appear in the frontend type definitions.
+**Rationale**: The current `types/index.ts` already includes payload fields (`VendorPayloadJSON`, `GeocodePayloadJSON`, etc.) and they are actively used in mock data (`mocks/handlers.ts`, `data/mock-apartments.ts`, `test-utils/mockApartment.ts` — ~96 lines across 4 files). The `json:"-"` tag is a Go serialization concern; TypeScript interfaces don't enforce serialization behavior. Excluding these fields would break the existing mock/test code and produce a non-drop-in replacement.
 
 ### 3. Generated file replaces `types/index.ts` in-place
 
 **Decision**: `tygo` output overwrites `types/index.ts` directly. The existing file is committed as-is; after generation, the diff shows any drift.
 
-**Rationale**: No separate `generated/` directory — the types file is the single source of frontend truth. Manual additions (like `ApartmentInput`, `BedroomFilter`, `SortFilter` which don't exist in Go) are preserved either by adding them to a separate `types/ui.ts` or by configuring tygo to append to a generated base.
+**Rationale**: No separate `generated/` directory — the types file is the single source of frontend truth. Manual additions (like `ApartmentInput`, `BedroomFilter`, `SortFilter` which don't exist in Go) are preserved in a separate `types/ui.ts` that re-exports as needed.
+
+### 4. `APIResponse<T>` and `APIEnvelope<T>` coexist
+
+**Decision**: `tygo` generates `APIResponse<T>` matching Go's `APIResponse[T any]`. The frontend's local `APIEnvelope<T>` in `api/client.ts` remains unchanged — they're used internally for response unwrapping and don't need to match the generated type name.
+
+**Rationale**: These serve different purposes: `APIResponse` is the wire contract, `APIEnvelope` is an internal helper. No conflict.
 
 ## Risks / Trade-offs
 
-- **tygo may not handle all Go type patterns used in models.go** → If generation produces incorrect types, manual post-processing may be needed. Mitigation: diff the generated output against the existing file
-- **Manual type extensions (UI-only types) need a home** → `ApartmentInput`, `BedroomFilter`, `SortFilter`, `APIEnvelope` don't exist in Go. These can live in a separate `types/ui.ts` that imports from the generated `types/index.ts`
+- **tygo may not handle Go generics (APIResponse[T any])** → If generation fails for generic types, the manual `APIResponse` definition is kept in `types/ui.ts`. Mitigation: verify generics support before committing to full generation
+- **Manual type extensions (UI-only types) need a home** → `ApartmentInput`, `BedroomFilter`, `SortFilter`, `APIEnvelope` don't exist in Go. These live in `types/ui.ts`
+- **`RefreshRequest.force` is missing from current TS types** → Generation will add it, fixing existing drift
 
 ## Migration Plan
 
-1. Install `tygo` via `go install` or `go.mod` tool directive
+1. Install `tygo` via Go tool directive
 2. Create `tygo.yaml` config targeting `backend/internal/models` → `frontend-v2/src/types/index.ts`
 3. Run `tygo generate`, compare diff against current `types/index.ts`
-4. Move UI-only types to `types/ui.ts`, add re-exports as needed
-5. Update `Makefile` with `generate-types` target
-6. Verify `npx tsc --noEmit` passes
+4. Move UI-only types to `types/ui.ts`, add re-exports
+5. Update mock/test files if generated types differ (e.g., new `force` field)
+6. Verify `npx tsc --noEmit` and `npx vitest run` pass
+7. Update `Makefile` with `generate-types` target
 
 ## Open Questions
 
