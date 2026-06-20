@@ -6,11 +6,13 @@
 ## 2. Integrate hook into App.tsx
 
 - [ ] 2.1 Import and invoke `useTelemetryTracker(faro)` in `App` component
-- [ ] 2.2 Replace `pushFlowEvent(...)` calls in `handleCompareSelectedIdsChange`, `handleCompareOpenChange`, `handleApartmentSheetOpenChange` with `track(...)`
-- [ ] 2.3 Replace `pushFlowEvent(...)` in `handleSaveApartment` with `track(...)` (if any — verify)
+- [ ] 2.2 Replace `pushFlowEvent(...)` calls in `handleCompareSelectedIdsChange` and `handleCompareOpenChange` with `track(...)`
+- [ ] 2.3 Verify `handleSaveApartment` has no `pushFlowEvent` calls (no changes needed; it uses toast, not telemetry)
 - [ ] 2.4 Replace inline `faro?.api.pushEvent(...)` calls in map-popup compare add/remove callbacks with `track(...)`
 
 ## 3. Inline pass-through handlers
+
+For handlers that currently call `pushFlowEvent`, replace with `track()` when inlining.
 
 - [ ] 3.1 Inline `handleSearchQueryChange` → `onSearchQueryChange` JSX prop
 - [ ] 3.2 Inline `handleBedroomsChange` → `onBedroomsChange` JSX prop
@@ -28,7 +30,7 @@
 
 - [ ] 4.1 Remove `pushFlowEvent` function from `App.tsx`
 - [ ] 4.2 Remove dead handler function declarations
-- [ ] 4.3 Remove unused `useCallback`/`useMemo` imports if no longer needed
+- [ ] 4.3 Remove dead imports: `generateRequestId` (from `@/api/request-id`), `pushFlowEvent` function, and `useFaro` if unused after hook adoption
 
 ## 5. Verification
 

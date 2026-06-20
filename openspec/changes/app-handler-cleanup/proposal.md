@@ -7,8 +7,8 @@ Extract a `useTelemetryTracker` hook for the repeated `faro?.api.pushEvent("flow
 ## What Changes
 
 - Create `frontend-v2/src/hooks/useTelemetryTracker.ts` — returns `track(eventName, context)` helper
-- Inline 10 pure-pass-through handlers into JSX: `handleSearchQueryChange`, `handleBedroomsChange`, `handlePriceRangeChange`, `handleSortChange`, `handleAmenityToggle`, `handleTransitToggle`, `handleExclusionToggle`, `handleSelectApartment`, `handleSaveFilters`, `handleRecenter`, `handleTogglePins`
-- Simplify `handleCompareSelectedIdsChange`, `handleCompareOpenChange`, `handleApartmentSheetOpenChange` to use `track()`
+- Inline 11 pure-pass-through handlers into JSX: `handleSearchQueryChange`, `handleBedroomsChange`, `handlePriceRangeChange`, `handleSortChange`, `handleAmenityToggle`, `handleTransitToggle`, `handleExclusionToggle`, `handleSelectApartment`, `handleSaveFilters`, `handleRecenter`, `handleTogglePins`
+- Simplify `handleCompareSelectedIdsChange` and `handleCompareOpenChange` to use `track()`
 - Replace `pushFlowEvent` helper in `handleSaveApartment` and inline map-popup calls with `track()`
 - Remove `pushFlowEvent` function from `App.tsx`
 - No behavior change — identical telemetry events, identical UX

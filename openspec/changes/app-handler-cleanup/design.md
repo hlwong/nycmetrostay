@@ -14,7 +14,7 @@ function handleSearchQueryChange(value: string) {
 The `pushFlowEvent` helper (5 lines) and `useFaro()` call (1 line) are the scaffolding that prevents these from being inline JSX callbacks. The handlers fall into three categories:
 
 1. **Pure pass-through + telemetry** (10 handlers): set state + optional track
-2. **Local state + telemetry** (3 handlers): `setCompareOpen`, `setCompareSelectedIds`, `setApartmentSheetOpen` + track
+2. **Local state + telemetry** (2 handlers): `setCompareOpen`, `setCompareSelectedIds` + track
 3. **Complex** (4 handlers): `handleSaveApartment`, `openAddApartment`, `openEditApartment`, `openDetails` — have significant logic, not inlined
 
 ## Goals / Non-Goals
@@ -55,9 +55,7 @@ onSearchQueryChange={(v) => {
 
 **Rationale**: These handlers have no local state, no complex logic. Inlining removes indirection without reducing readability — the JSX tells you what happens on the event.
 
-### 3. Category 2 handlers stay named but use `track()`
-
-**Decision**: `handleCompareSelectedIdsChange`, `handleCompareOpenChange`, `handleApartmentSheetOpenChange` keep their handler names but use `track()` instead of `pushFlowEvent()`.
+### 3. Category 2 handlers (`handleCompareSelectedIdsChange`, `handleCompareOpenChange`) keep named but use `track()`
 
 **Rationale**: These handlers manage local state (`setCompareSelectedIds`, `setCompareOpen`) that changes across renders. Inlining would require `useCallback` wrappers — keeping them named is cleaner.
 
