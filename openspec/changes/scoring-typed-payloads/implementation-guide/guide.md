@@ -96,6 +96,24 @@ Add AFTER it (before the `parseNullTime` calls):
 
 ---
 
+## STEP 2B: Add data-layer test for legacy fallback
+
+**File**: `backend/internal/data/store_test.go`
+
+Add a test function that:
+
+1. Inserts an apartment with only legacy `SubwayPayloadJSON` and `POIPayloadJSON` set
+2. Reads it back via `GetApartment` (which calls `scanApartment`)
+3. Asserts `apartment.SubwayScoringResult` is populated from legacy `SubwayPayloadJSON`
+4. Asserts `apartment.POIScoringResult` is populated from legacy `POIPayloadJSON`
+5. Asserts `apartment.POIDisplayResult` is populated from legacy `POIPayloadJSON`
+
+Then inserts another apartment with BOTH dedicated and legacy payloads set (different values), reads back, and asserts the DEDICATED payload wins (not the legacy).
+
+**Verify**: `go test ./backend/internal/data/... -run TestScanApartmentLegacyFallback` passes.
+
+---
+
 ## STEP 3: Zero typed fields in `server.go` invalidation functions
 
 **File**: `backend/internal/app/server.go`
@@ -278,7 +296,7 @@ Add these 4 zero-value assignments at the END of the if-block (before the closin
  poiDisplay := parsePOIDisplay(firstNonEmptyJSON(apartment.POIDisplayPayloadJSON, apartment.POIPayloadJSON))
 ```
 
-**REPLACE WITH** these 5 lines:
+**REPLACE WITH** these 7 lines (vendor becomes a pointer, nil-guarded to prevent panics):
 
 ```go
  vendor := apartment.VendorSuggestion
@@ -292,39 +310,25 @@ Add these 4 zero-value assignments at the END of the if-block (before the closin
  poiDisplay := apartment.POIDisplayResult
 ```
 
-**Note**: The `vendor` variable was previously `models.VendorResult` (value). Now it's `*models.VendorResult` (pointer). The `confidence()` function call below takes `vendor` as a value — we already dereference with `*vendor` there. Check that `confidence()` receives `vendor` correctly: the existing call is `confidence(apartment, vendor, commute, subway, poiScoring)` on line ~52. Change `vendor` to `*vendor` in that call. Actually, looking more carefully:
-
-Find line 51:
-
-```go
- apartment.Confidence = confidence(apartment, vendor, commute, subway, poiScoring)
-```
-
-The `confidence` function signature is:
-
-```go
-func confidence(apartment *models.Apartment, vendor models.VendorResult, commute models.CommuteResult, ...) models.Confidence
-```
-
-Since `vendor` is now `*models.VendorResult`, change the call to:
+Then find the `confidence()` call on line ~52 and change it to dereference the pointer:
 
 ```go
  apartment.Confidence = confidence(apartment, *vendor, commute, subway, poiScoring)
 ```
 
-### Step 5b: Remove parsing helper functions (lines ~297-356)
+### Step 5b: Remove parsing helper functions (lines 506-565)
 
-**DELETE** these functions entirely:
+**DELETE** these 7 functions entirely. Find each by its exact line in `scoring.go`:
 
-- `parseVendor` (around line 297)
-- `parseCommute` (around line 303)
-- `parseSubwayScoring` (around line 309)
-- `parsePOIScoring` (around line 315)
-- `parsePOIDisplay` (around line 326)
-- `firstNonEmptyJSON` (around line 338)
-- `scoringPayloadOrLegacy` (around line 348)
+- `func parseVendor` — line 506
+- `func parseCommute` — line 512
+- `func parseSubwayScoring` — line 518
+- `func parsePOIScoring` — line 524
+- `func parsePOIDisplay` — line 533
+- `func firstNonEmptyJSON` — line 545
+- `func scoringPayloadOrLegacy` — line 557
 
-**DELETE location**: Find the block from `func parseVendor` through the end of `func scoringPayloadOrLegacy` and delete it all.
+**DELETE**: Select from the start of `func parseVendor` through the closing `}` of `func scoringPayloadOrLegacy` (line ~565). Delete the entire selection.
 
 ### Step 5c: Remove `encoding/json` import
 
