@@ -24,7 +24,6 @@ JSON payloads are the stored form (database columns). Parsing them is a data-lay
 - No database migration (payload columns remain as-is)
 - No API contract change (the JSON response already includes `computed` breakdown, not raw payloads)
 - No frontend changes
-- No changes to `integrations/providers.go` (it writes JSON strings to the apartment struct, and those are still stored)
 
 ## Decisions
 
@@ -57,7 +56,19 @@ JSON payloads are the stored form (database columns). Parsing them is a data-lay
 
 **Decision**: The new typed fields use `json:"-"` tag (excluded from JSON serialization), matching `VendorPayloadJSON` and other raw payload fields.
 
-**Rationale**: The API response already exposes `computed` breakdowns from these payloads. Exposing raw parsed structs would duplicate data and break the existing API contract. Callers who need the raw data can parse the JSON payloads themselves (existing behavior).
+**Rationale**: The API response already exposes `computed` breakdowns from these payloads. Exposing raw parsed structs would duplicate data and break the existing API contract.
+
+### 5. Providers.go must update typed fields alongside JSON
+
+**Decision**: `integrations/providers.go` `RefreshApartment` must set typed result fields when it writes fresh JSON payloads, and zero typed fields when it clears JSON on coordinate changes.
+
+**Rationale**: After the refactor, `scoring.Apply` reads typed fields. If `RefreshApartment` writes fresh JSON but doesn't update the typed fields, the next scoring pass uses stale values from the DB read. The same applies to the invalidation functions in `server.go` (`invalidateAddressDerivedData`, `invalidateForPreferenceChanges`).
+
+**Alternatives considered**:
+
+- **Have Apply re-parse if typed fields are zero**: Defeats the purpose — parsing would still happen for refresh paths
+- **Parse in Apply, cache in typed fields**: Adds complexity (nil checks, dirty flags) with no benefit over doing it once at the source
+- **Lazy-load typed fields in accessor methods**: Over-engineered for 4 fields — simpler to set them at write time
 
 ## Risks / Trade-offs
 

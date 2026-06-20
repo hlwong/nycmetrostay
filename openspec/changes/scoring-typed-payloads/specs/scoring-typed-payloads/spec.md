@@ -25,3 +25,25 @@ The legacy payload fallback (dedicated scoring payload > legacy shared payload) 
 - **WHEN** an apartment has empty or absent payload JSON for a given domain
 - **THEN** `scanApartment` sets the corresponding typed result field to its zero value
 - **AND** scoring handles the zero-value identically to how it handled a parse-failure before the refactor
+
+### Requirement: Typed fields stay in sync with JSON payloads during mutation
+
+The system SHALL update typed result fields whenever the corresponding JSON payload fields are mutated, ensuring `scoring.Apply` reads fresh data.
+
+#### Scenario: Address change invalidation zeros typed fields
+
+- **WHEN** an apartment's address changes and `invalidateAddressDerivedData` clears payload JSON
+- **THEN** the corresponding typed result fields (`CommuteResult`, `SubwayScoringResult`, `POIScoringResult`, `POIDisplayResult`) are also zeroed
+- **AND** subsequent scoring produces results consistent with the cleared data
+
+#### Scenario: Preference change invalidation zeros commute typed field
+
+- **WHEN** commute preferences change and `invalidateForPreferenceChanges` clears `CommutePayloadJSON`
+- **THEN** `CommuteResult` is also zeroed
+- **AND** subsequent scoring uses the zero-value commute until a refresh repopulates it
+
+#### Scenario: Provider refresh sets typed fields alongside JSON writes
+
+- **WHEN** a provider refresh successfully writes new payload JSON
+- **THEN** the corresponding typed result field is set to the same value
+- **AND** `scoring.Apply` reads the fresh typed field without re-parsing JSON

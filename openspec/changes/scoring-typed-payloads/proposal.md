@@ -28,6 +28,8 @@ None — no spec-level requirement changes. Scoring behavior, confidence trackin
 
 - **models/models.go**: add 4 typed result fields to `Apartment` struct
 - **data/store.go**: extend `scanApartment` to parse payload JSON into the new typed fields
+- **app/server.go**: `invalidateAddressDerivedData` and `invalidateForPreferenceChanges` must zero typed fields alongside JSON payloads when invalidating
+- **integrations/providers.go**: `RefreshApartment` must set typed fields when writing fresh payload JSON, and zero typed fields when clearing on coordinate change
 - **scoring/scoring.go**: remove JSON parsing helpers, read typed fields from `apartment.*Result` instead
 - **scoring/scoring_test.go**: update tests to populate typed fields instead of JSON strings
 - No API change, no database migration, no frontend changes
