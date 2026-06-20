@@ -239,11 +239,11 @@ Should return empty (or only comments).
 
 There are 3 call sites in the tests that reference the old unexported names:
 
-| Line | Old call | New call |
-|------|----------|----------|
-| 265 | `invalidateForPreferenceChanges(apartment, prefs, next)` | `InvalidateForPreferenceChanges(apartment, prefs, next)` |
-| 309 | `invalidateAddressDerivedData(apartment)` | `InvalidateAddressDerivedData(apartment)` |
-| 327 | `invalidateForPreferenceChanges(apartment, basePrefs, nextPrefs)` | `InvalidateForPreferenceChanges(apartment, basePrefs, nextPrefs)` |
+| Line | Old call                                                          | New call                                                          |
+| ---- | ----------------------------------------------------------------- | ----------------------------------------------------------------- |
+| 265  | `invalidateForPreferenceChanges(apartment, prefs, next)`          | `InvalidateForPreferenceChanges(apartment, prefs, next)`          |
+| 309  | `invalidateAddressDerivedData(apartment)`                         | `InvalidateAddressDerivedData(apartment)`                         |
+| 327  | `invalidateForPreferenceChanges(apartment, basePrefs, nextPrefs)` | `InvalidateForPreferenceChanges(apartment, basePrefs, nextPrefs)` |
 
 No orchestrator instance needed — these are package-level calls, same package.
 
