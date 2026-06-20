@@ -8,7 +8,7 @@
 - [ ] 2.1 Import and invoke `useTelemetryTracker(faro)` in `App` component
 - [ ] 2.2 Replace `pushFlowEvent(...)` calls in `handleCompareSelectedIdsChange` and `handleCompareOpenChange` with `track(...)`
 - [ ] 2.3 Verify `handleSaveApartment` has no `pushFlowEvent` calls (no changes needed; it uses toast, not telemetry)
-- [ ] 2.4 Replace inline `faro?.api.pushEvent(...)` calls in map-popup compare add/remove callbacks with `track(...)`
+- [ ] 2.4 Replace inline `pushFlowEvent(...)` calls in map-popup compare add/remove callbacks with `track(...)`
 
 ## 3. Inline pass-through handlers
 
