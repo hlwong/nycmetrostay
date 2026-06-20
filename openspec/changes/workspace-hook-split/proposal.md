@@ -6,8 +6,7 @@ Splitting into `useApartmentStore` (CRUD + lifecycle) and `useWorkspaceFilters` 
 
 ## What Changes
 
-- Extract `useApartmentStore(faro)` from `useWorkspaceFilters` → new `hooks/useApartmentStore.ts`
-  - Manages: `apartments` state, `status` (idle→loading→loaded), `error`, API loading, `saveApartment` with optimistic update + rollback, `refresh`, `clearError`, background geo-data polling
+- Extract `useApartmentStore(faro)` from `useWorkspaceFilters` → new `hooks/useApartmentStore.ts` (~200 lines extracted from ~600-line hook)
 - `useWorkspaceFilters` accepts `apartments: Apartment[]` instead of internally managing them
   - Manages: filter state, localStorage persistence, derived computations (filtering, sorting, median rent)
 - `App.tsx` composes both hooks: `const aptStore = useApartmentStore(faro); const workspace = useWorkspaceFilters(aptStore.apartments)`
@@ -26,7 +25,7 @@ None — no spec-level requirement changes. Filtering, scoring, and apartment CR
 ## Impact
 
 - **hooks/useApartmentStore.ts**: new file (~200 lines extracted from useWorkspaceFilters)
-- **hooks/useWorkspaceFilters.ts**: shrink from ~500 to ~250 lines (remove CRUD, keep filters)
-- **App.tsx**: ~30 line changes (dual hook invocation + reference renames: `workspace.apartments` → `aptStore.apartments`, etc.)
-- **components/workspace/AddApartmentSheet.tsx**: may reference `onRefreshComplete` which maps to `aptStore.refresh`
+- **hooks/useWorkspaceFilters.ts**: shrink from ~600 to ~350 lines (remove CRUD, keep filters)
+- **hooks/useWorkspaceFilters.hook.test.ts**: split CRUD tests to `useApartmentStore.test.ts`, keep filter-only tests
+- **App.tsx**: ~30 line changes (dual hook invocation + reference renames)
 - No API change, no behavior change
