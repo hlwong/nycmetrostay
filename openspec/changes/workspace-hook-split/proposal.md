@@ -8,7 +8,7 @@ Splitting into `useApartmentStore` (CRUD + lifecycle) and `useWorkspaceFilters` 
 
 - Extract `useApartmentStore(faro)` from `useWorkspaceFilters` → new `hooks/useApartmentStore.ts` (~200 lines extracted from ~600-line hook)
 - `useWorkspaceFilters` accepts `apartments: Apartment[]` instead of internally managing them
-  - Manages: filter state, localStorage persistence, derived computations (filtering, sorting, median rent)
+    - Manages: filter state, localStorage persistence, derived computations (filtering, sorting, median rent)
 - `App.tsx` composes both hooks: `const aptStore = useApartmentStore(faro); const workspace = useWorkspaceFilters(aptStore.apartments)`
 - Remove apartment CRUD state, API loading, polling, and optimistic update logic from `useWorkspaceFilters.ts`
 
