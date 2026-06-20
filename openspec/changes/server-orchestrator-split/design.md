@@ -15,7 +15,7 @@ Layer 3 is untestable without standing up HTTP. The handlers call `s.refreshInBa
 - Extract all refresh lifecycle logic into a `RefreshOrchestrator` struct behind a testable interface
 - `Server` composes the orchestrator; handlers delegate via `s.orchestrator.RefreshInBackground(...)`
 - Orchestrator is unit-testable with fake `Store` and fake `Clients` (no HTTP, no goroutines in tests)
-- `server.go` shrinks from ~600 to ~450 lines
+- `server.go` shrinks by ~170 lines
 
 **Non-Goals:**
 
@@ -58,7 +58,7 @@ Layer 3 is untestable without standing up HTTP. The handlers call `s.refreshInBa
 ## Risks / Trade-offs
 
 - **`RefreshInBackground` uses goroutines** → Tests must verify orchestrator behavior before the goroutine spawns (status set to `pending`, etc.) and verify state after goroutine completion via polling. The goroutine itself can be replaced with a synchronous call in tests by making the spawn mechanism configurable
-- **Orchestrator doubles `Server` struct size** → Negligible. `RefreshOrchestrator` is 3 fields (store, clients, config). Server goes from 4 fields to 4 fields (orchestrator replaces direct store/clients if composed that way)
+- **Orchestrator struct size** → Negligible. `RefreshOrchestrator` is 2 fields (store, clients). Server goes from 4 fields to 5 (adds `orchestrator`)
 - **Logging function location** → If `writeJSONLog` stays in `server.go`, the orchestrator file needs it. Either move to a shared `logging.go` or keep as package-level in `server.go` and access from `orchestrator.go`. Same package = direct access; no issue
 
 ## Migration Plan

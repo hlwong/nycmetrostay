@@ -19,7 +19,7 @@
 - [ ] 3.4 `handleRefreshBatch`: replace `s.refreshInBackground(id, req.Domains)` loop with orchestrator calls
 - [ ] 3.5 `handlePutScoring`: replace `s.recomputeAll(ctx, previousPrefs, prefs)` with `s.orchestrator.RecomputeAll(ctx, previousPrefs, prefs)`
 - [ ] 3.6 `handleUpdateApartment` invalidation: replace direct call to `invalidateAddressDerivedData(apartment)` with `s.orchestrator.InvalidateAddressDerivedData(apartment)`. (Note: `applyListingSourceFromURL` stays as-is — it's a URL canonicalization helper, not a refresh concern)
-- [ ] 3.7 `recomputeAll` calls in `handleUpdateApartment` (preference-change path) and `handlePutScoring`: ensure both delegate to `s.orchestrator.RecomputeAll(...)`
+- [ ] 3.7 `handlePutScoring`: ensure it delegates to `s.orchestrator.RecomputeAll(ctx, previousPrefs, prefs)` (this is the only caller of `recomputeAll`)
 
 ## 4. Clean up server.go
 
