@@ -7,7 +7,7 @@ Extracting a refresh/recompute orchestrator module shrinks `server.go` to pure H
 ## What Changes
 
 - Create a new `backend/internal/app/orchestrator.go` containing a `RefreshOrchestrator` struct
-- Move `refreshInBackground`, `recomputeAll`, `refreshApartment`, `invalidateAddressDerivedData`, `invalidateForPreferenceChanges` from `server.go` to the orchestrator
+- Move `refreshInBackground`, `recomputeAll`, `invalidateAddressDerivedData`, `invalidateForPreferenceChanges` from `server.go` to the orchestrator (note: `refreshApartment` is dead code with zero callers — remove it)
 - Move `setRefreshFailed` to the orchestrator
 - `Server` struct composes `RefreshOrchestrator` instead of holding refresh logic inline
 - HTTP handlers delegate to `s.orchestrator.RefreshInBackground(...)` and `s.orchestrator.RecomputeAll(...)` instead of calling `s.refreshInBackground(...)`

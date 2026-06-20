@@ -67,7 +67,7 @@ Layer 3 is untestable without standing up HTTP. The handlers call `s.refreshInBa
 2. Add `orchestrator` field to `Server` struct
 3. Replace `s.refreshInBackground(...)` with `s.orchestrator.RefreshInBackground(...)` in handlers
 4. Replace `s.recomputeAll(...)` with `s.orchestrator.RecomputeAll(...)` in `handlePutScoring`
-5. Replace `s.refreshApartment(...)` with `s.orchestrator.RefreshApartment(...)` (used in force-refresh path)
+5. Remove dead `refreshApartment` (zero callers)
 6. Remove moved functions from `server.go`
 7. `go build ./...` + `go test ./...` + `go vet ./...`
 8. No rollback needed — zero behavior change

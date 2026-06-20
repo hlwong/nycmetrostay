@@ -30,7 +30,7 @@
 ## 5. Tests
 
 - [ ] 5.1 Add orchestrator unit test in `orchestrator_test.go`: test `RecomputeAll` with in-memory SQLite store
-- [ ] 5.2 Add test for `refreshApartment` with fake clients (no real API calls)
+- [ ] 5.2 If `refreshApartment` is kept (not removed as dead code), add test for it with fake clients
 - [ ] 5.3 Verify existing `server_test.go` tests still pass (HTTP handler tests unchanged)
 
 ## 6. Verification
