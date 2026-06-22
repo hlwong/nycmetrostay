@@ -37,7 +37,7 @@ export function useTelemetryTracker(
                     outcome: "success",
                     context,
                     request_id: generateRequestId(),
-                    ...extra
+                    ...extra,
                 })
             } catch {
                 // fire-and-forget
@@ -113,8 +113,10 @@ track("compare_set_changed", `compare_count: ${Math.min(ids.length, 3)}`)
 **`handleCompareOpenChange`** (line 251): Replace `pushFlowEvent({...})` with:
 
 ```typescript
-track(open ? "compare_mode_entered" : "compare_mode_exited",
-      `compare_count: ${normalizedCompareSelectedIds.length}`)
+track(
+    open ? "compare_mode_entered" : "compare_mode_exited",
+    `compare_count: ${normalizedCompareSelectedIds.length}`
+)
 ```
 
 ### Step 2d: Replace `pushFlowEvent` in map-popup inline callbacks (line 551, 571, 610)
@@ -136,8 +138,10 @@ track("compare_set_removed", "surface: map_popup")
 **Table compare button** (line 610): Replace the `pushFlowEvent({...})` block with:
 
 ```typescript
-track("compare_mode_entered",
-      `compare_count: ${normalizedCompareSelectedIds.length}`)
+track(
+    "compare_mode_entered",
+    `compare_count: ${normalizedCompareSelectedIds.length}`
+)
 ```
 
 ---

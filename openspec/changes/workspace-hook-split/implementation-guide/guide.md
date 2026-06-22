@@ -15,7 +15,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import {
     loadApartments,
     pollForCompletion,
-    saveApartmentWithResult
+    saveApartmentWithResult,
 } from "@/api/client"
 import type { FaroInstance } from "@/observability/faro.config"
 import type { Apartment, ApartmentInput } from "@/types"
@@ -26,14 +26,18 @@ export interface ApartmentStore {
     apartments: Apartment[]
     status: HookStatus
     error: string | undefined
-    saveApartment: (input: ApartmentInput) => Promise<{ success: boolean; error?: string }>
+    saveApartment: (
+        input: ApartmentInput
+    ) => Promise<{ success: boolean; error?: string }>
     refresh: () => void
     clearError: () => void
 }
 
 const REQUEST_ID = "apt-store"
 
-export function useApartmentStore(faro: FaroInstance | undefined): ApartmentStore {
+export function useApartmentStore(
+    faro: FaroInstance | undefined
+): ApartmentStore {
     const [apartments, setApartments] = useState<Apartment[]>([])
     const [status, setStatus] = useState<HookStatus>("loading")
     const [error, setError] = useState<string>()
@@ -41,35 +45,41 @@ export function useApartmentStore(faro: FaroInstance | undefined): ApartmentStor
     // Load on mount
     useEffect(() => {
         setStatus("loading")
-        loadApartments().then(result => {
-            setApartments(result)
-            setStatus("loaded")
-            setError(undefined)
-        }).catch(err => {
-            const message = err instanceof Error ? err.message : String(err)
-            setError(message)
-            setStatus("idle")
-            try {
-                faro?.api.pushEvent("flow_event", {
-                    event_name: "apartment_load_failed",
-                    flow_name: "workspace_lifecycle",
-                    outcome: "failure",
-                    context: message,
-                    request_id: REQUEST_ID
-                })
-            } catch { /* noop */ }
-        })
+        loadApartments()
+            .then((result) => {
+                setApartments(result)
+                setStatus("loaded")
+                setError(undefined)
+            })
+            .catch((err) => {
+                const message = err instanceof Error ? err.message : String(err)
+                setError(message)
+                setStatus("idle")
+                try {
+                    faro?.api.pushEvent("flow_event", {
+                        event_name: "apartment_load_failed",
+                        flow_name: "workspace_lifecycle",
+                        outcome: "failure",
+                        context: message,
+                        request_id: REQUEST_ID,
+                    })
+                } catch {
+                    /* noop */
+                }
+            })
     }, [faro])
 
     // Geo-data polling
     const pollForGeoData = useCallback((apartmentId: number) => {
-        pollForCompletion(apartmentId, REQUEST_ID, 120000).then(pollResult => {
-            if (pollResult) {
-                loadApartments().then(reload => {
-                    setApartments(reload)
-                })
+        pollForCompletion(apartmentId, REQUEST_ID, 120000).then(
+            (pollResult) => {
+                if (pollResult) {
+                    loadApartments().then((reload) => {
+                        setApartments(reload)
+                    })
+                }
             }
-        })
+        )
     }, [])
 
     // Copy saveApartmentAction VERBATIM from useWorkspaceFilters.ts lines 422-525.
@@ -79,7 +89,7 @@ export function useApartmentStore(faro: FaroInstance | undefined): ApartmentStor
     // rollback uses apartmentsSnapshotRef.current.
 
     const refresh = useCallback(() => {
-        loadApartments().then(result => {
+        loadApartments().then((result) => {
             setApartments(result)
         })
     }, [])
@@ -239,14 +249,14 @@ const workspace = useWorkspaceFilters(aptStore.apartments)
 
 Find-and-replace these 9 patterns in `App.tsx`:
 
-| Old | New |
-|-----|-----|
-| `workspace.apartments` | `aptStore.apartments` |
-| `workspace.status` | `aptStore.status` |
-| `workspace.error` | `aptStore.error` |
+| Old                                    | New                           |
+| -------------------------------------- | ----------------------------- |
+| `workspace.apartments`                 | `aptStore.apartments`         |
+| `workspace.status`                     | `aptStore.status`             |
+| `workspace.error`                      | `aptStore.error`              |
 | `workspace.actions.saveApartment(...)` | `aptStore.saveApartment(...)` |
-| `workspace.actions.refresh()` | `aptStore.refresh()` |
-| `workspace.actions.clearError()` | `aptStore.clearError()` |
+| `workspace.actions.refresh()`          | `aptStore.refresh()`          |
+| `workspace.actions.clearError()`       | `aptStore.clearError()`       |
 
 ### Step 3c: Update AddApartmentSheet prop
 

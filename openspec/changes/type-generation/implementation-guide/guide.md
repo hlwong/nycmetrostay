@@ -33,18 +33,18 @@ tygo --help
 
 ```yaml
 packages:
-  - path: "backend/internal/models"
-    output_path: "frontend-v2/src/types/index.ts"
-    type_mappings:
-      time.Time: "string // ISO 8601"
-      float64: "number"
-      int64: "number"
-    frontmatter: |
-      // Auto-generated from backend/internal/models/models.go by tygo.
-      // Run `make generate-types` to regenerate.
-      // DO NOT EDIT MANUALLY.
-    exclude:
-      # Keep all fields — including json:"-" payload fields used by mock/test data
+    - path: "backend/internal/models"
+      output_path: "frontend-v2/src/types/index.ts"
+      type_mappings:
+          time.Time: "string // ISO 8601"
+          float64: "number"
+          int64: "number"
+      frontmatter: |
+          // Auto-generated from backend/internal/models/models.go by tygo.
+          // Run `make generate-types` to regenerate.
+          // DO NOT EDIT MANUALLY.
+      exclude:
+          # Keep all fields — including json:"-" payload fields used by mock/test data
 ```
 
 **Important**: Do NOT add a filter for `json:"-"` fields. The current `types/index.ts` includes payload fields (`vendorPayloadJSON`, `geocodePayloadJSON`, etc.) and they are actively used in `mocks/handlers.ts`, `data/mock-apartments.ts`, `test-utils/mockApartment.ts`, and `utils/google-maps-url.test.ts` (~96 lines across 4 files).
