@@ -62,7 +62,7 @@ export function SectionCards({
                     </TooltipContent>
                 </Tooltip>
 
-                {/* Best Score card */}
+                {/* Best Scorecard */}
                 <Card className="@container/card">
                     <CardHeader>
                         <span className="text-[11px] text-muted-foreground uppercase tracking-wide">
